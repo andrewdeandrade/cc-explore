@@ -1,0 +1,209 @@
+# GridTelemetry
+
+A secure, scalable multi-service architecture for GPS sensor management built with modern cloud-native technologies.
+
+## =€ Quick Start
+
+### New Developer Setup
+
+**Recommended**: Use our Claude Code setup prompt for personalized, interactive environment setup:
+
+=I **[Developer Setup Guide](docs/DEVELOPER_SETUP.md)** - Complete setup instructions with Claude Code prompt
+
+### Already Have Dependencies?
+
+```bash
+# Clone and setup
+git clone <repository-url>
+cd gridtelemetry
+
+# Generate BUILD files and setup dependencies  
+./build.sh generate
+./build.sh deps
+
+# Build and test
+./build.sh build
+./build.sh test
+
+# Start local development environment
+./build.sh docker-up
+```
+
+## <× Architecture
+
+**Microservice Architecture** with spatial data management:
+
+- **Go Service**: go-kratos framework with gRPC interface
+- **PostgreSQL + PostGIS**: Spatial queries with R-tree indexing
+- **Envoy Proxy**: HTTP REST/gRPC translation
+- **Bazel Build System**: Hermetic, reproducible builds
+- **Docker**: Containerized development and deployment
+- **Kubernetes**: Cloud-native deployment on GKE
+
+### Key Features
+
+ **Spatial Queries** - Bounding box, radius, and polygon searches  
+ **UUIDv7 Sensors** - Animal-based naming with fuzzing support  
+ **Comprehensive Testing** - Table-driven tests with enum-based error types  
+ **Three-Tier Error Handling** - Generic, Validation, and Business errors  
+ **Full Observability** - Prometheus, Grafana, Jaeger tracing  
+ **Production Ready** - Security scanning, linting, comprehensive validation  
+
+## =à Development
+
+### Build System
+
+This project uses **Bazel** for build automation:
+
+```bash
+./build.sh help              # Show all commands
+./build.sh build             # Build service binary
+./build.sh test              # Run all tests
+./build.sh lint              # Run linting tools
+./build.sh docker-build      # Build Docker image
+./build.sh validate          # Full project validation
+```
+
+**Installation**: See `INSTALL_BAZEL.md` for Bazel setup instructions.
+
+### Development Workflow
+
+1. **Environment Setup**: Use `docs/DEVELOPER_SETUP.md` 
+2. **Build and Test**: `./build.sh validate`
+3. **Local Services**: `./build.sh docker-up`
+4. **Make Changes**: Follow `CLAUDE.md` guidelines
+5. **Validate**: `./build.sh test && ./build.sh lint`
+
+## =3 Local Development
+
+### Docker Compose Services
+
+```bash
+# Start all services
+./build.sh docker-up
+
+# Services available:
+# - PostgreSQL + PostGIS: localhost:5432
+# - Redis: localhost:6379  
+# - GridTelemetry Service: localhost:9000 (gRPC), localhost:8000 (HTTP via Envoy)
+# - Prometheus: localhost:9090
+# - Grafana: localhost:3000
+# - Jaeger: localhost:16686
+# - Adminer (DB UI): localhost:8080
+
+# Stop services
+./build.sh docker-down
+```
+
+### Database
+
+PostgreSQL with PostGIS spatial extension:
+
+- **Spatial Indexing**: GIST indexes for fast geographic queries
+- **Sample Data**: 50 test sensors with random locations
+- **Triggers**: Automatic coordinate sync and timestamp updates
+- **Views**: Pre-built queries for common operations
+
+## >ê Testing
+
+### Test Strategy
+
+- **Table-Driven Tests**: Comprehensive coverage with DRY principles
+- **Fuzzing Functions**: Generate test data with animal-based sensor names
+- **Enum-Based Errors**: Precise error testing without random failures
+- **Mock Repository**: Testify framework for isolated unit tests
+
+```bash
+./build.sh test              # All tests
+./build.sh test-unit         # Unit tests only
+./build.sh test-integration  # Integration tests
+./build.sh coverage          # Generate coverage report
+```
+
+## =Ê API
+
+### gRPC Services
+
+- **SensorService**: Full CRUD operations with spatial queries
+- **HealthService**: Service health monitoring with streaming
+- **MetricsService**: Runtime metrics and statistics
+
+### Spatial Query Types
+
+```protobuf
+// Bounding box search
+SearchSensors(BoundingBox{southwest, northeast})
+
+// Radius search  
+SearchSensors(RadiusSearch{center, radius_meters})
+
+// Polygon search
+SearchSensors(PolygonSearch{vertices[]})
+```
+
+### Error Handling
+
+Three-tier error system:
+
+- **Generic Errors**: System-level (timeouts, rate limits)
+- **Validation Errors**: Input validation (invalid coordinates, formats)
+- **Business Errors**: Domain logic (sensor not found, permission denied)
+
+## =' Tools & Dependencies
+
+### Required Tools
+
+- **Bazel 6.0+** - Build system
+- **Go 1.21+** - Programming language  
+- **Docker & Compose** - Containerization
+- **PostgreSQL client** - Database access
+
+### Development Tools
+
+- **golangci-lint** - Go code linting
+- **gitleaks** - Secret detection  
+- **shellcheck** - Shell script linting
+- **protoc** - Protocol buffer compiler
+
+## =¢ Deployment
+
+### Kubernetes (GKE)
+
+Production deployment on Google Kubernetes Engine:
+
+```bash
+# Build and deploy (coming soon)
+./build.sh k8s-deploy
+```
+
+### Docker
+
+```bash
+# Build production image
+./build.sh docker-build
+
+# Run standalone
+docker run -p 8000:8000 -p 9000:9000 gridtelemetry:latest
+```
+
+## =Ú Documentation
+
+- **[Developer Setup](docs/DEVELOPER_SETUP.md)** - Environment setup with Claude Code
+- **[Bazel Installation](INSTALL_BAZEL.md)** - Build system setup
+- **[Development Guidelines](CLAUDE.md)** - Code standards and workflow
+- **[Architecture](docs/ARCHITECTURE.md)** - System design and components _(coming soon)_
+
+## > Contributing
+
+1. **Setup Environment**: Use `docs/DEVELOPER_SETUP.md`
+2. **Follow Guidelines**: See `CLAUDE.md` for development workflow
+3. **Run Tests**: `./build.sh validate` before committing
+4. **Submit PR**: Include tests and documentation updates
+
+## =Ä License
+
+[Add your license here]
+
+---
+
+**<¯ Ready to start?** Follow the [Developer Setup Guide](docs/DEVELOPER_SETUP.md) to get your environment running in minutes!

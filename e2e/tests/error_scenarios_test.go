@@ -1,0 +1,307 @@
+package tests
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	pb "github.com/andrewdeandrade/gridtelemetry/api/v1/proto"
+	pkg "github.com/andrewdeandrade/gridtelemetry/e2e/pkg"
+	"github.com/stretchr/testify/require"
+	"go.uber.org/zap"
+)
+
+// TestErrorScenarios validates error handling across the system
+func TestErrorScenarios(t *testing.T) {
+	logger, _ := zap.NewProduction()
+	defer logger.Sync()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+
+	logger.Info("=== STARTING ERROR SCENARIOS E2E TEST ===")
+	logger.Info("This test validates error handling and edge cases across the system")
+
+	client, err := pkg.NewFakeSensorClient(logger, "http://localhost:8000", "localhost:9000")
+	require.NoError(t, err)
+	defer client.Close()
+
+	t.Run("InvalidSensorData", func(t *testing.T) {
+		logger.Info("--- SUBTEST: Invalid Sensor Data ---")
+
+		// Test invalid location coordinates
+		logger.Info("Step 1: Testing invalid latitude (out of range)")
+		invalidLatReq := pkg.HTTPSensorRequest{
+			Name: "TestSensor",
+			Location: pkg.HTTPLocation{
+				Lat: 91.0, // Invalid: > 90
+				Lng: 0.0,
+			},
+			Tags: []string{"test"},
+		}
+
+		_, err := client.CreateSensorHTTP(ctx, invalidLatReq)
+		require.Error(t, err, "Should reject invalid latitude")
+		logger.Info("Invalid latitude correctly rejected", zap.Error(err))
+
+		// Test invalid longitude coordinates
+		logger.Info("Step 2: Testing invalid longitude (out of range)")
+		invalidLngReq := pkg.HTTPSensorRequest{
+			Name: "TestSensor",
+			Location: pkg.HTTPLocation{
+				Lat: 0.0,
+				Lng: 181.0, // Invalid: > 180
+			},
+			Tags: []string{"test"},
+		}
+
+		_, err = client.CreateSensorHTTP(ctx, invalidLngReq)
+		require.Error(t, err, "Should reject invalid longitude")
+		logger.Info("Invalid longitude correctly rejected", zap.Error(err))
+
+		// Test empty sensor name
+		logger.Info("Step 3: Testing empty sensor name")
+		emptyNameReq := pkg.HTTPSensorRequest{
+			Name: "", // Invalid: empty name
+			Location: pkg.HTTPLocation{
+				Lat: 37.7749,
+				Lng: -122.4194,
+			},
+			Tags: []string{"test"},
+		}
+
+		_, err = client.CreateSensorHTTP(ctx, emptyNameReq)
+		require.Error(t, err, "Should reject empty sensor name")
+		logger.Info("Empty sensor name correctly rejected", zap.Error(err))
+
+		// Test excessively long sensor name
+		logger.Info("Step 4: Testing excessively long sensor name")
+		longName := ""
+		for i := 0; i < 300; i++ { // Create a very long name
+			longName += "a"
+		}
+
+		longNameReq := pkg.HTTPSensorRequest{
+			Name: longName,
+			Location: pkg.HTTPLocation{
+				Lat: 37.7749,
+				Lng: -122.4194,
+			},
+			Tags: []string{"test"},
+		}
+
+		_, err = client.CreateSensorHTTP(ctx, longNameReq)
+		require.Error(t, err, "Should reject excessively long sensor name")
+		logger.Info("Long sensor name correctly rejected", zap.Error(err))
+	})
+
+	t.Run("NonexistentSensorOperations", func(t *testing.T) {
+		logger.Info("--- SUBTEST: Nonexistent Sensor Operations ---")
+
+		// Test getting a nonexistent sensor
+		logger.Info("Step 1: Testing GET on nonexistent sensor")
+		fakeUUID := "12345678-1234-5678-9abc-123456789abc"
+		_, err := client.GetSensorHTTP(ctx, fakeUUID)
+		require.Error(t, err, "Should return error for nonexistent sensor")
+		logger.Info("Nonexistent sensor GET correctly rejected", zap.Error(err))
+
+		// Test updating a nonexistent sensor
+		logger.Info("Step 2: Testing UPDATE on nonexistent sensor")
+		updateReq := pkg.HTTPSensorRequest{
+			Name: "UpdatedSensor",
+			Location: pkg.HTTPLocation{
+				Lat: 40.7128,
+				Lng: -74.0060,
+			},
+			Tags: []string{"updated"},
+		}
+
+		_, err = client.UpdateSensorHTTP(ctx, fakeUUID, updateReq)
+		require.Error(t, err, "Should return error when updating nonexistent sensor")
+		logger.Info("Nonexistent sensor UPDATE correctly rejected", zap.Error(err))
+
+		// Test gRPC operations on nonexistent sensor
+		logger.Info("Step 3: Testing gRPC GET on nonexistent sensor")
+		grpcGetReq := &pb.GetSensorRequest{
+			Uuid: fakeUUID,
+		}
+
+		_, err = client.GetSensorGRPC(ctx, grpcGetReq)
+		require.Error(t, err, "Should return error for nonexistent sensor via gRPC")
+		logger.Info("Nonexistent sensor gRPC GET correctly rejected", zap.Error(err))
+	})
+
+	t.Run("InvalidSpatialQueries", func(t *testing.T) {
+		logger.Info("--- SUBTEST: Invalid Spatial Queries ---")
+
+		// Test bounding box with invalid coordinates
+		logger.Info("Step 1: Testing bounding box with swapped corners")
+		invalidBoundingBox := &pb.BoundingBoxQuery{
+			Southwest: &pb.Location{Lat: 55.0, Lng: 5.0},  // Should be northeast
+			Northeast: &pb.Location{Lat: 45.0, Lng: -5.0}, // Should be southwest
+		}
+
+		searchReq := &pb.SearchSensorsRequest{
+			Query: &pb.SearchSensorsRequest_BoundingBox{
+				BoundingBox: invalidBoundingBox,
+			},
+			Limit: 10,
+		}
+
+		_, err := client.SearchSensorsGRPC(ctx, searchReq)
+		require.Error(t, err, "Should reject invalid bounding box")
+		logger.Info("Invalid bounding box correctly rejected", zap.Error(err))
+
+		// Test radius query with negative radius
+		logger.Info("Step 2: Testing radius query with negative radius")
+		invalidRadiusQuery := &pb.RadiusQuery{
+			Center:       &pb.Location{Lat: 0.0, Lng: 0.0},
+			RadiusMeters: -1000, // Invalid: negative radius
+		}
+
+		searchReq = &pb.SearchSensorsRequest{
+			Query: &pb.SearchSensorsRequest_Radius{
+				Radius: invalidRadiusQuery,
+			},
+			Limit: 10,
+		}
+
+		_, err = client.SearchSensorsGRPC(ctx, searchReq)
+		require.Error(t, err, "Should reject negative radius")
+		logger.Info("Negative radius correctly rejected", zap.Error(err))
+
+		// Test polygon query with insufficient vertices
+		logger.Info("Step 3: Testing polygon query with insufficient vertices")
+		invalidPolygonQuery := &pb.PolygonQuery{
+			Vertices: []*pb.Location{
+				{Lat: 0.0, Lng: 0.0},
+				{Lat: 1.0, Lng: 0.0},
+				// Missing third vertex - polygons need at least 3 vertices
+			},
+		}
+
+		searchReq = &pb.SearchSensorsRequest{
+			Query: &pb.SearchSensorsRequest_Polygon{
+				Polygon: invalidPolygonQuery,
+			},
+			Limit: 10,
+		}
+
+		_, err = client.SearchSensorsGRPC(ctx, searchReq)
+		require.Error(t, err, "Should reject polygon with insufficient vertices")
+		logger.Info("Insufficient polygon vertices correctly rejected", zap.Error(err))
+	})
+
+	t.Run("ConcurrentConflicts", func(t *testing.T) {
+		logger.Info("--- SUBTEST: Concurrent Conflicts ---")
+
+		// First, create a valid sensor
+		sensor := pkg.NewRandomFakeSensor(logger, client)
+		err := sensor.SelfRegister(ctx)
+		require.NoError(t, err, "Initial sensor registration should succeed")
+
+		uuid := sensor.GetState().GetUUID()
+		logger.Info("Created sensor for conflict testing", zap.String("uuid", uuid))
+
+		// Test concurrent updates to the same sensor
+		logger.Info("Step 1: Testing concurrent updates to the same sensor")
+		
+		done := make(chan error, 2)
+		
+		// Concurrent update 1
+		go func() {
+			updateReq := pkg.HTTPSensorRequest{
+				Name: "ConcurrentUpdate1",
+				Location: pkg.HTTPLocation{
+					Lat: 40.0,
+					Lng: -120.0,
+				},
+				Tags: []string{"concurrent1"},
+			}
+			_, err := client.UpdateSensorHTTP(ctx, uuid, updateReq)
+			done <- err
+		}()
+
+		// Concurrent update 2
+		go func() {
+			updateReq := pkg.HTTPSensorRequest{
+				Name: "ConcurrentUpdate2",
+				Location: pkg.HTTPLocation{
+					Lat: 41.0,
+					Lng: -121.0,
+				},
+				Tags: []string{"concurrent2"},
+			}
+			_, err := client.UpdateSensorHTTP(ctx, uuid, updateReq)
+			done <- err
+		}()
+
+		// Wait for both updates to complete
+		err1 := <-done
+		err2 := <-done
+
+		// At least one should succeed (the system should handle concurrent updates gracefully)
+		require.True(t, err1 == nil || err2 == nil, "At least one concurrent update should succeed")
+		logger.Info("Concurrent updates handled",
+			zap.Bool("update1_success", err1 == nil),
+			zap.Bool("update2_success", err2 == nil))
+
+		// Verify final state is consistent
+		finalResp, err := client.GetSensorHTTP(ctx, uuid)
+		require.NoError(t, err, "Should be able to retrieve sensor after concurrent updates")
+		require.NotEmpty(t, finalResp.Name, "Sensor should have a name after updates")
+
+		logger.Info("Final sensor state after concurrent updates",
+			zap.String("final_name", finalResp.Name),
+			zap.Float64("final_lat", finalResp.Location.Lat),
+			zap.Float64("final_lng", finalResp.Location.Lng))
+	})
+
+	t.Run("ServiceUnavailabilityScenarios", func(t *testing.T) {
+		logger.Info("--- SUBTEST: Service Unavailability Scenarios ---")
+
+		// Create a client with an invalid gRPC address to simulate service unavailability
+		invalidClient, err := pkg.NewFakeSensorClient(logger, "http://localhost:8000", "localhost:9999") // Wrong port
+		if err == nil {
+			defer invalidClient.Close()
+
+			// Test gRPC operations with unavailable service
+			logger.Info("Step 1: Testing gRPC operations with unavailable service")
+			createReq := &pb.CreateSensorRequest{
+				Name: "TestSensor",
+				Location: &pb.Location{
+					Lat: 37.7749,
+					Lng: -122.4194,
+				},
+				Tags: []string{"test"},
+			}
+
+			_, err := invalidClient.CreateSensorGRPC(ctx, createReq)
+			require.Error(t, err, "Should fail when gRPC service is unavailable")
+			logger.Info("Unavailable gRPC service correctly handled", zap.Error(err))
+		} else {
+			logger.Info("Invalid client creation failed as expected", zap.Error(err))
+		}
+
+		// Test HTTP operations with wrong base URL
+		logger.Info("Step 2: Testing HTTP operations with wrong base URL")
+		wrongHTTPClient, err := pkg.NewFakeSensorClient(logger, "http://localhost:9999", "localhost:9000") // Wrong HTTP port
+		require.NoError(t, err, "Client creation should succeed even with wrong HTTP URL")
+		defer wrongHTTPClient.Close()
+
+		httpReq := pkg.HTTPSensorRequest{
+			Name: "TestSensor",
+			Location: pkg.HTTPLocation{
+				Lat: 37.7749,
+				Lng: -122.4194,
+			},
+			Tags: []string{"test"},
+		}
+
+		_, err = wrongHTTPClient.CreateSensorHTTP(ctx, httpReq)
+		require.Error(t, err, "Should fail when HTTP service is unavailable")
+		logger.Info("Unavailable HTTP service correctly handled", zap.Error(err))
+	})
+
+	logger.Info("=== ERROR SCENARIOS E2E TEST COMPLETED ===")
+}

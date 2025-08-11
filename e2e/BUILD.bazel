@@ -1,0 +1,17 @@
+load("@io_bazel_rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "e2e",
+    srcs = ["//e2e/pkg:all_go_srcs"],
+    importpath = "github.com/andrewdeandrade/gridtelemetry/e2e",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//api/v1/proto:go_default_library",
+        "//test/fuzzing",
+        "@com_github_stretchr_testify//assert",
+        "@com_github_stretchr_testify//require", 
+        "@org_golang_google_grpc//:go_default_library",
+        "@org_golang_google_grpc//credentials/insecure",
+        "@org_uber_go_zap//:go_default_library",
+    ],
+)

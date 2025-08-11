@@ -1,0 +1,56 @@
+load("@io_bazel_rules_go//go:def.bzl", "go_test")
+
+go_test(
+    name = "sensor_lifecycle_test",
+    srcs = ["sensor_lifecycle_test.go"],
+    deps = [
+        "//api/v1/proto:go_default_library",
+        "//e2e/pkg",
+        "//test/fuzzing",
+        "@com_github_stretchr_testify//require",
+        "@org_uber_go_zap//:go_default_library",
+    ],
+    tags = ["e2e"],
+    size = "medium",
+    timeout = "moderate",
+)
+
+go_test(
+    name = "spatial_queries_test", 
+    srcs = ["spatial_queries_test.go"],
+    deps = [
+        "//api/v1/proto:go_default_library",
+        "//e2e/pkg",
+        "//test/fuzzing",
+        "@com_github_stretchr_testify//require",
+        "@org_uber_go_zap//:go_default_library",
+    ],
+    tags = ["e2e"],
+    size = "medium",
+    timeout = "moderate",
+)
+
+go_test(
+    name = "error_scenarios_test",
+    srcs = ["error_scenarios_test.go"],
+    deps = [
+        "//api/v1/proto:go_default_library",
+        "//e2e/pkg",
+        "@com_github_stretchr_testify//require",
+        "@org_uber_go_zap//:go_default_library",
+    ],
+    tags = ["e2e"],
+    size = "medium", 
+    timeout = "moderate",
+)
+
+# Test suite for all E2E tests
+test_suite(
+    name = "e2e_tests",
+    tests = [
+        ":sensor_lifecycle_test",
+        ":spatial_queries_test", 
+        ":error_scenarios_test",
+    ],
+    tags = ["e2e"],
+)

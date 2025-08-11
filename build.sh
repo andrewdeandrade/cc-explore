@@ -40,12 +40,14 @@ show_help() {
     echo ""
     echo "Available commands:"
     echo "  help              Display this help message"
+    echo "  check-env         Check development environment setup"
     echo "  deps              Update dependencies from go.mod"
     echo "  generate          Generate protobuf files and BUILD files"
     echo "  build             Build the service binary"
     echo "  test              Run all tests"
     echo "  test-unit         Run unit tests only"
     echo "  test-integration  Run integration tests"
+    echo "  test-e2e          Run end-to-end tests"
     echo "  lint              Run linting tools"
     echo "  format            Format code"
     echo "  clean             Clean build artifacts"
@@ -56,6 +58,17 @@ show_help() {
     echo "  security          Run security checks"
     echo "  validate          Validate entire project"
     echo ""
+}
+
+# Check development environment
+check_environment() {
+    print_status "Checking development environment..."
+    if [[ -f "scripts/check-environment.sh" ]]; then
+        ./scripts/check-environment.sh
+    else
+        print_error "Environment check script not found"
+        exit 1
+    fi
 }
 
 # Update dependencies from go.mod
@@ -103,6 +116,18 @@ run_integration_tests() {
     print_status "Running integration tests..."
     bazel test //... --test_tag_filters=integration --test_output=all
     print_success "Integration tests passed"
+}
+
+# Run E2E tests
+run_e2e_tests() {
+    print_status "Running end-to-end tests..."
+    if [[ -x "./e2e/run_tests.sh" ]]; then
+        ./e2e/run_tests.sh run
+        print_success "E2E tests passed"
+    else
+        print_error "E2E test runner not found or not executable"
+        exit 1
+    fi
 }
 
 # Run linting
@@ -239,6 +264,9 @@ case "${1:-help}" in
     help)
         show_help
         ;;
+    check-env)
+        check_environment
+        ;;
     deps)
         update_deps
         ;;
@@ -256,6 +284,9 @@ case "${1:-help}" in
         ;;
     test-integration)
         run_integration_tests
+        ;;
+    test-e2e)
+        run_e2e_tests
         ;;
     lint)
         run_lint

@@ -1,0 +1,295 @@
+package pkg
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"time"
+
+	pb "github.com/andrewdeandrade/gridtelemetry/api/v1/proto"
+	"go.uber.org/zap"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+)
+
+// HTTPSensorRequest represents the HTTP REST API sensor request format
+type HTTPSensorRequest struct {
+	Name     string            `json:"name"`
+	Location HTTPLocation      `json:"location"`
+	Tags     []string          `json:"tags"`
+	Meta     map[string]interface{} `json:"meta,omitempty"`
+}
+
+// HTTPLocation represents location in HTTP REST format
+type HTTPLocation struct {
+	Lat float64 `json:"lat"`
+	Lng float64 `json:"lng"`
+}
+
+// HTTPSensorResponse represents the HTTP REST API sensor response format
+type HTTPSensorResponse struct {
+	UUID     string            `json:"uuid"`
+	Name     string            `json:"name"`
+	Location HTTPLocation      `json:"location"`
+	Tags     []string          `json:"tags"`
+	Meta     map[string]interface{} `json:"meta,omitempty"`
+}
+
+// FakeSensorClient handles communication with GridTelemetry service
+type FakeSensorClient struct {
+	logger      *zap.Logger
+	httpClient  *http.Client
+	grpcClient  pb.SensorServiceClient
+	grpcConn    *grpc.ClientConn
+	httpBaseURL string
+}
+
+// NewFakeSensorClient creates a new client for both HTTP and gRPC communication
+func NewFakeSensorClient(logger *zap.Logger, httpBaseURL, grpcAddress string) (*FakeSensorClient, error) {
+	// Create HTTP client
+	httpClient := &http.Client{
+		Timeout: 30 * time.Second,
+	}
+
+	// Create gRPC connection
+	conn, err := grpc.Dial(grpcAddress, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		return nil, fmt.Errorf("failed to connect to gRPC server: %w", err)
+	}
+
+	grpcClient := pb.NewSensorServiceClient(conn)
+
+	return &FakeSensorClient{
+		logger:      logger,
+		httpClient:  httpClient,
+		grpcClient:  grpcClient,
+		grpcConn:    conn,
+		httpBaseURL: httpBaseURL,
+	}, nil
+}
+
+// Close closes the gRPC connection
+func (c *FakeSensorClient) Close() error {
+	return c.grpcConn.Close()
+}
+
+// CreateSensorHTTP creates a sensor via HTTP REST API
+func (c *FakeSensorClient) CreateSensorHTTP(ctx context.Context, req HTTPSensorRequest) (*HTTPSensorResponse, error) {
+	c.logger.Info("Creating sensor via HTTP REST API",
+		zap.String("name", req.Name),
+		zap.Float64("lat", req.Location.Lat),
+		zap.Float64("lng", req.Location.Lng))
+
+	reqBody, err := json.Marshal(req)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal request: %w", err)
+	}
+
+	httpReq, err := http.NewRequestWithContext(ctx, "POST", c.httpBaseURL+"/sensors", bytes.NewBuffer(reqBody))
+	if err != nil {
+		return nil, fmt.Errorf("failed to create HTTP request: %w", err)
+	}
+
+	httpReq.Header.Set("Content-Type", "application/json")
+
+	resp, err := c.httpClient.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("HTTP request failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusCreated {
+		body, _ := io.ReadAll(resp.Body)
+		return nil, fmt.Errorf("unexpected status code %d: %s", resp.StatusCode, string(body))
+	}
+
+	var sensorResp HTTPSensorResponse
+	if err := json.NewDecoder(resp.Body).Decode(&sensorResp); err != nil {
+		return nil, fmt.Errorf("failed to decode response: %w", err)
+	}
+
+	c.logger.Info("Sensor created successfully via HTTP",
+		zap.String("uuid", sensorResp.UUID),
+		zap.String("name", sensorResp.Name))
+
+	return &sensorResp, nil
+}
+
+// GetSensorHTTP retrieves a sensor via HTTP REST API
+func (c *FakeSensorClient) GetSensorHTTP(ctx context.Context, uuid string) (*HTTPSensorResponse, error) {
+	c.logger.Info("Retrieving sensor via HTTP REST API", zap.String("uuid", uuid))
+
+	httpReq, err := http.NewRequestWithContext(ctx, "GET", c.httpBaseURL+"/sensors/"+uuid, nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create HTTP request: %w", err)
+	}
+
+	resp, err := c.httpClient.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("HTTP request failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		return nil, fmt.Errorf("unexpected status code %d: %s", resp.StatusCode, string(body))
+	}
+
+	var sensorResp HTTPSensorResponse
+	if err := json.NewDecoder(resp.Body).Decode(&sensorResp); err != nil {
+		return nil, fmt.Errorf("failed to decode response: %w", err)
+	}
+
+	c.logger.Info("Sensor retrieved successfully via HTTP",
+		zap.String("uuid", sensorResp.UUID),
+		zap.String("name", sensorResp.Name))
+
+	return &sensorResp, nil
+}
+
+// UpdateSensorHTTP updates a sensor via HTTP REST API
+func (c *FakeSensorClient) UpdateSensorHTTP(ctx context.Context, uuid string, req HTTPSensorRequest) (*HTTPSensorResponse, error) {
+	c.logger.Info("Updating sensor via HTTP REST API",
+		zap.String("uuid", uuid),
+		zap.String("name", req.Name))
+
+	reqBody, err := json.Marshal(req)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal request: %w", err)
+	}
+
+	httpReq, err := http.NewRequestWithContext(ctx, "PUT", c.httpBaseURL+"/sensors/"+uuid, bytes.NewBuffer(reqBody))
+	if err != nil {
+		return nil, fmt.Errorf("failed to create HTTP request: %w", err)
+	}
+
+	httpReq.Header.Set("Content-Type", "application/json")
+
+	resp, err := c.httpClient.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("HTTP request failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		return nil, fmt.Errorf("unexpected status code %d: %s", resp.StatusCode, string(body))
+	}
+
+	var sensorResp HTTPSensorResponse
+	if err := json.NewDecoder(resp.Body).Decode(&sensorResp); err != nil {
+		return nil, fmt.Errorf("failed to decode response: %w", err)
+	}
+
+	c.logger.Info("Sensor updated successfully via HTTP",
+		zap.String("uuid", sensorResp.UUID),
+		zap.String("name", sensorResp.Name))
+
+	return &sensorResp, nil
+}
+
+// CreateSensorGRPC creates a sensor via gRPC
+func (c *FakeSensorClient) CreateSensorGRPC(ctx context.Context, req *pb.CreateSensorRequest) (*pb.CreateSensorResponse, error) {
+	c.logger.Info("Creating sensor via gRPC",
+		zap.String("name", req.Name),
+		zap.Float64("lat", req.Location.Lat),
+		zap.Float64("lng", req.Location.Lng))
+
+	resp, err := c.grpcClient.CreateSensor(ctx, req)
+	if err != nil {
+		return nil, fmt.Errorf("gRPC CreateSensor failed: %w", err)
+	}
+
+	c.logger.Info("Sensor created successfully via gRPC",
+		zap.String("uuid", resp.Sensor.Uuid),
+		zap.String("name", resp.Sensor.Name))
+
+	return resp, nil
+}
+
+// GetSensorGRPC retrieves a sensor via gRPC
+func (c *FakeSensorClient) GetSensorGRPC(ctx context.Context, req *pb.GetSensorRequest) (*pb.GetSensorResponse, error) {
+	c.logger.Info("Retrieving sensor via gRPC", zap.String("uuid", req.Uuid))
+
+	resp, err := c.grpcClient.GetSensor(ctx, req)
+	if err != nil {
+		return nil, fmt.Errorf("gRPC GetSensor failed: %w", err)
+	}
+
+	c.logger.Info("Sensor retrieved successfully via gRPC",
+		zap.String("uuid", resp.Sensor.Uuid),
+		zap.String("name", resp.Sensor.Name))
+
+	return resp, nil
+}
+
+// UpdateSensorGRPC updates a sensor via gRPC
+func (c *FakeSensorClient) UpdateSensorGRPC(ctx context.Context, req *pb.UpdateSensorRequest) (*pb.UpdateSensorResponse, error) {
+	c.logger.Info("Updating sensor via gRPC",
+		zap.String("uuid", req.Uuid),
+		zap.String("name", req.Name))
+
+	resp, err := c.grpcClient.UpdateSensor(ctx, req)
+	if err != nil {
+		return nil, fmt.Errorf("gRPC UpdateSensor failed: %w", err)
+	}
+
+	c.logger.Info("Sensor updated successfully via gRPC",
+		zap.String("uuid", resp.Sensor.Uuid),
+		zap.String("name", resp.Sensor.Name))
+
+	return resp, nil
+}
+
+// SearchSensorsGRPC performs spatial search via gRPC
+func (c *FakeSensorClient) SearchSensorsGRPC(ctx context.Context, req *pb.SearchSensorsRequest) (*pb.SearchSensorsResponse, error) {
+	c.logger.Info("Searching sensors via gRPC")
+
+	resp, err := c.grpcClient.SearchSensors(ctx, req)
+	if err != nil {
+		return nil, fmt.Errorf("gRPC SearchSensors failed: %w", err)
+	}
+
+	c.logger.Info("Sensor search completed via gRPC",
+		zap.Int("result_count", len(resp.Sensors)))
+
+	return resp, nil
+}
+
+// GetNearestSensorHTTP finds the nearest sensor via HTTP REST API
+func (c *FakeSensorClient) GetNearestSensorHTTP(ctx context.Context, lat, lng float64) (*HTTPSensorResponse, error) {
+	c.logger.Info("Finding nearest sensor via HTTP REST API",
+		zap.Float64("query_lat", lat),
+		zap.Float64("query_lng", lng))
+
+	url := fmt.Sprintf("%s/sensors/nearest?lat=%f&lng=%f", c.httpBaseURL, lat, lng)
+	httpReq, err := http.NewRequestWithContext(ctx, "GET", url, nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create HTTP request: %w", err)
+	}
+
+	resp, err := c.httpClient.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("HTTP request failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		return nil, fmt.Errorf("unexpected status code %d: %s", resp.StatusCode, string(body))
+	}
+
+	var sensorResp HTTPSensorResponse
+	if err := json.NewDecoder(resp.Body).Decode(&sensorResp); err != nil {
+		return nil, fmt.Errorf("failed to decode response: %w", err)
+	}
+
+	c.logger.Info("Nearest sensor found via HTTP",
+		zap.String("uuid", sensorResp.UUID),
+		zap.String("name", sensorResp.Name))
+
+	return &sensorResp, nil
+}
