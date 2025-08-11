@@ -11,6 +11,12 @@
 # Output of the go coverage tool, specifically when used with LiteIDE
 *.out
 
+# Additional test artifacts
+*.prof
+*.cover
+test_results/
+testdata/output/
+
 # Dependency directories (remove the comment below to include it)
 vendor/
 
@@ -23,6 +29,15 @@ go.work
 *.swp
 *.swo
 *~
+.*.swp
+.*.swo
+Session.vim
+.vimrc.local
+
+# JetBrains IDEs
+*.iml
+.idea/
+.idea_modules/
 
 # OS generated files
 .DS_Store
@@ -59,4 +74,20 @@ build/
 
 # Temporary files
 tmp/
-temp/bazel-*
+temp/
+
+# Bazel build artifacts (symlinks and output directories)
+bazel-*
+
+# Generated protobuf files
+*.pb.go
+*.pb.gw.go
+
+# Additional temporary patterns
+*.tmp
+*.temp
+.*.tmp
+.*.temp
+*.cache
+__pycache__/
+*.pyc
