@@ -57,6 +57,9 @@ show_help() {
     echo "  coverage          Generate test coverage report"
     echo "  security          Run security checks"
     echo "  validate          Validate entire project"
+    echo "  k8s-setup         Setup GKE cluster"
+    echo "  k8s-deploy        Deploy to Kubernetes"
+    echo "  k8s-status        Check Kubernetes deployment status"
     echo ""
 }
 
@@ -259,6 +262,42 @@ validate_project() {
     print_success "Project validation completed successfully!"
 }
 
+# Setup GKE cluster
+setup_gke_cluster() {
+    print_status "Setting up GKE cluster..."
+    if [[ -x "./scripts/gcp-setup.sh" && -x "./scripts/deploy.sh" ]]; then
+        ./scripts/gcp-setup.sh
+        ./scripts/deploy.sh setup
+        print_success "GKE cluster setup completed"
+    else
+        print_error "Deployment scripts not found or not executable"
+        exit 1
+    fi
+}
+
+# Deploy to Kubernetes
+deploy_to_k8s() {
+    print_status "Deploying to Kubernetes..."
+    if [[ -x "./scripts/deploy.sh" ]]; then
+        ./scripts/deploy.sh deploy
+        print_success "Kubernetes deployment completed"
+    else
+        print_error "Deployment script not found or not executable"
+        exit 1
+    fi
+}
+
+# Check Kubernetes deployment status
+check_k8s_status() {
+    print_status "Checking Kubernetes deployment status..."
+    if [[ -x "./scripts/deploy.sh" ]]; then
+        ./scripts/deploy.sh status
+    else
+        print_error "Deployment script not found or not executable"
+        exit 1
+    fi
+}
+
 # Main script logic
 case "${1:-help}" in
     help)
@@ -314,6 +353,15 @@ case "${1:-help}" in
         ;;
     validate)
         validate_project
+        ;;
+    k8s-setup)
+        setup_gke_cluster
+        ;;
+    k8s-deploy)
+        deploy_to_k8s
+        ;;
+    k8s-status)
+        check_k8s_status
         ;;
     *)
         print_error "Unknown command: $1"

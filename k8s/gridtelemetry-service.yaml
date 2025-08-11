@@ -1,0 +1,186 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gridtelemetry-deployment
+  namespace: gridtelemetry
+  labels:
+    app.kubernetes.io/name: gridtelemetry
+    app.kubernetes.io/component: service
+    app.kubernetes.io/version: "1.0.0"
+spec:
+  replicas: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: gridtelemetry
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: gridtelemetry
+        app.kubernetes.io/component: service
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+        prometheus.io/path: "/metrics"
+    spec:
+      containers:
+      - name: gridtelemetry
+        image: gcr.io/PROJECT_ID/gridtelemetry:latest
+        ports:
+        - containerPort: 8000
+          name: http
+        - containerPort: 9000
+          name: grpc
+        - containerPort: 9090
+          name: metrics
+        env:
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: gridtelemetry-secrets
+              key: db-password
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: gridtelemetry-secrets
+              key: jwt-secret
+        - name: ENVIRONMENT
+          value: "production"
+        - name: LOG_LEVEL
+          value: "info"
+        volumeMounts:
+        - name: config-volume
+          mountPath: /app/configs
+          readOnly: true
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          successThreshold: 1
+          failureThreshold: 3
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          successThreshold: 1
+          failureThreshold: 3
+        resources:
+          limits:
+            cpu: 1000m
+            memory: 1Gi
+          requests:
+            cpu: 500m
+            memory: 512Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          runAsUser: 65534
+          capabilities:
+            drop:
+            - ALL
+      - name: envoy
+        image: envoyproxy/envoy:v1.27-latest
+        ports:
+        - containerPort: 8080
+          name: envoy-http
+        - containerPort: 9901
+          name: envoy-admin
+        command:
+        - /usr/local/bin/envoy
+        args:
+        - -c
+        - /etc/envoy/envoy.yaml
+        - --service-cluster
+        - gridtelemetry
+        - --service-node
+        - gridtelemetry
+        volumeMounts:
+        - name: config-volume
+          mountPath: /etc/envoy
+          readOnly: true
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 9901
+          initialDelaySeconds: 5
+          periodSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /server_info
+            port: 9901
+          initialDelaySeconds: 15
+          periodSeconds: 30
+        resources:
+          limits:
+            cpu: 500m
+            memory: 512Mi
+          requests:
+            cpu: 250m
+            memory: 256Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          runsavatar: 65534
+          capabilities:
+            drop:
+            - ALL
+      volumes:
+      - name: config-volume
+        configMap:
+          name: gridtelemetry-config
+      securityContext:
+        fsGroup: 65534
+        runAsGroup: 65534
+        runAsUser: 65534
+      serviceAccountName: gridtelemetry-service-account
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gridtelemetry-service
+  namespace: gridtelemetry
+  labels:
+    app.kubernetes.io/name: gridtelemetry
+    app.kubernetes.io/component: service
+spec:
+  selector:
+    app.kubernetes.io/name: gridtelemetry
+  ports:
+  - name: http
+    port: 8000
+    targetPort: 8000
+    protocol: TCP
+  - name: grpc
+    port: 9000
+    targetPort: 9000
+    protocol: TCP
+  - name: envoy-http
+    port: 8080
+    targetPort: 8080
+    protocol: TCP
+  - name: metrics
+    port: 9090
+    targetPort: 9090
+    protocol: TCP
+  type: ClusterIP
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: gridtelemetry-service-account
+  namespace: gridtelemetry
+  labels:
+    app.kubernetes.io/name: gridtelemetry
+    app.kubernetes.io/component: service-account
+automountServiceAccountToken: false

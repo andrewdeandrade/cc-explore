@@ -1,0 +1,72 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: gridtelemetry-ingress
+  namespace: gridtelemetry
+  labels:
+    app.kubernetes.io/name: gridtelemetry
+    app.kubernetes.io/component: ingress
+  annotations:
+    kubernetes.io/ingress.class: "gce"
+    kubernetes.io/ingress.global-static-ip-name: "gridtelemetry-ip"
+    networking.gke.io/managed-certificates: "gridtelemetry-ssl-cert"
+    kubernetes.io/ingress.allow-http: "true"
+    cloud.google.com/backend-config: '{"default": "gridtelemetry-backend-config"}'
+    cloud.google.com/neg: '{"ingress": true}'
+spec:
+  rules:
+  - host: api.gridtelemetry.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: gridtelemetry-service
+            port:
+              number: 8080
+  - host: grpc.gridtelemetry.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: gridtelemetry-service
+            port:
+              number: 9000
+---
+apiVersion: networking.gke.io/v1
+kind: ManagedCertificate
+metadata:
+  name: gridtelemetry-ssl-cert
+  namespace: gridtelemetry
+spec:
+  domains:
+    - api.gridtelemetry.com
+    - grpc.gridtelemetry.com
+---
+apiVersion: cloud.google.com/v1
+kind: BackendConfig
+metadata:
+  name: gridtelemetry-backend-config
+  namespace: gridtelemetry
+spec:
+  timeoutSec: 30
+  connectionDraining:
+    drainingTimeoutSec: 30
+  healthCheck:
+    checkIntervalSec: 10
+    timeoutSec: 5
+    healthyThreshold: 1
+    unhealthyThreshold: 3
+    type: HTTP
+    requestPath: /health
+    port: 8000
+  sessionAffinity:
+    affinityType: "CLIENT_IP"
+  cdn:
+    enabled: false
+  logging:
+    enable: true
+    sampleRate: 1.0

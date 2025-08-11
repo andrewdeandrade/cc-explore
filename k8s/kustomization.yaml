@@ -1,0 +1,46 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+metadata:
+  name: gridtelemetry-production
+  namespace: gridtelemetry
+
+resources:
+  - namespace.yaml
+  - secret.yaml
+  - configmap.yaml
+  - rbac.yaml
+  - postgres.yaml
+  - redis.yaml
+  - gridtelemetry-service.yaml
+  - ingress.yaml
+  - monitoring.yaml
+  - network-policy.yaml
+  - hpa.yaml
+  - pdb.yaml
+
+images:
+  - name: gcr.io/PROJECT_ID/gridtelemetry
+    newTag: latest
+
+commonLabels:
+  app.kubernetes.io/part-of: gridtelemetry
+  app.kubernetes.io/managed-by: kustomize
+  environment: production
+
+patchesStrategicMerge:
+  - patches/production-patches.yaml
+
+secretGenerator:
+  - name: gridtelemetry-secrets-generated
+    literals:
+      - db-password=REPLACE_WITH_SECURE_PASSWORD
+      - jwt-secret=REPLACE_WITH_SECURE_JWT_SECRET
+    type: Opaque
+
+configMapGenerator:
+  - name: environment-config
+    literals:
+      - ENVIRONMENT=production
+      - LOG_LEVEL=info
+      - METRICS_ENABLED=true

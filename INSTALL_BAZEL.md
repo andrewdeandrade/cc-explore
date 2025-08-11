@@ -109,19 +109,111 @@ bazel query //...
 bazel clean
 ```
 
+## Version Requirements
+
+GridTelemetry requires **Bazel 6.0 or higher**. You can check your version:
+
+```bash
+bazel version
+```
+
+If you need to upgrade:
+
+```bash
+# macOS
+brew upgrade bazel
+
+# Ubuntu/Debian  
+sudo apt update && sudo apt upgrade bazel
+
+# Manual update - download new binary and replace existing
+```
+
+## Configuration
+
+### Java Requirements
+
+Bazel requires Java 11 or higher:
+
+```bash
+# Check Java version
+java -version
+
+# Install OpenJDK 11 if needed
+# Ubuntu/Debian
+sudo apt install -y openjdk-11-jdk
+
+# macOS
+brew install openjdk@11
+
+# CentOS/RHEL/Fedora
+sudo dnf install -y java-11-openjdk-devel
+```
+
+### Build Tools
+
+Ensure you have required build tools:
+
+```bash
+# Ubuntu/Debian
+sudo apt install -y build-essential
+
+# CentOS/RHEL/Fedora  
+sudo dnf groupinstall -y "Development Tools"
+
+# macOS (install Xcode Command Line Tools)
+xcode-select --install
+```
+
 ## Troubleshooting
 
-### Issue: "command not found: bazel"
-- Ensure Bazel is installed and in your PATH
-- Try using Bazelisk instead of Bazel
+### Common Issues
 
-### Issue: Build failures
-- Run `bazel clean --expunge` to clean all artifacts
-- Check that Go version matches WORKSPACE configuration (1.21.0)
-- Ensure all dependencies are available: `./build.sh deps`
+**"command not found: bazel"**:
+```bash
+# Ensure Bazel is installed and in your PATH
+# Try using Bazelisk instead of Bazel
+```
 
-### Issue: Permission denied on build.sh
-- Make the script executable: `chmod +x build.sh`
+**Java version issues**:
+```bash
+# Set JAVA_HOME if needed
+export JAVA_HOME=/usr/lib/jvm/java-11-openjdk-amd64
+echo 'export JAVA_HOME=/usr/lib/jvm/java-11-openjdk-amd64' >> ~/.bashrc
+```
+
+**Build failures**:
+```bash
+# Run full clean
+bazel clean --expunge
+
+# Check Go version matches WORKSPACE (1.21.0)
+go version
+
+# Update dependencies
+./build.sh deps
+```
+
+**Build failures on macOS**:
+```bash
+# Install Xcode Command Line Tools
+xcode-select --install
+
+# Accept Xcode license
+sudo xcodebuild -license accept
+```
+
+**Permission denied on build.sh**:
+```bash
+# Make the script executable
+chmod +x build.sh
+```
+
+**Network issues**:
+```bash
+# Configure proxy if needed
+bazel build --http_proxy=http://proxy.company.com:8080 //...
+```
 
 ## IDE Integration
 
