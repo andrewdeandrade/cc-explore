@@ -1,239 +1,247 @@
-# End-to-End Testing Framework
+# GridTelemetry Local Development Environment
 
-This directory contains the comprehensive E2E testing framework for GridTelemetry, featuring the **FakeSensor** framework for realistic sensor simulation.
+This guide helps developers set up and work with the complete GridTelemetry development environment, including comprehensive monitoring, logging, and debugging capabilities.
 
-## 🎯 Overview
+## 🚀 Quick Start
 
-The E2E testing framework validates the complete multi-service architecture by running realistic scenarios against the full system stack:
-
-- **HTTP REST API** via Envoy proxy
-- **gRPC services** direct communication  
-- **PostgreSQL + PostGIS** spatial operations
-- **Service mesh** behavior and reliability
-- **Error handling** across all layers
-
-## 🤖 FakeSensor Framework
-
-The FakeSensor framework simulates realistic sensor behavior for comprehensive testing:
-
-### Core Components
-
-- **`FakeSensor`** - Main sensor simulation class with lifecycle management
-- **`FakeSensorState`** - Thread-safe state tracking with update history
-- **`FakeSensorClient`** - Unified HTTP/gRPC client interface
-- **Test Utilities** - Fuzzing functions and test helpers
-
-### Key Features
-
-✅ **Realistic Simulation** - Animal-based naming, fuzzing data generation  
-✅ **Dual Protocol Support** - HTTP REST and gRPC operations  
-✅ **Thread-Safe State** - Concurrent operations with state validation  
-✅ **Update History** - Complete audit trail for testing validation  
-✅ **Literate Style** - Detailed logging for easy debugging  
-
-## 📋 Test Suites
-
-### 1. Sensor Lifecycle Tests (`sensor_lifecycle_test.go`)
-
-Validates complete CRUD operations and sensor management:
-
-- **Self-Registration** - Sensors register themselves via HTTP/gRPC
-- **State Synchronization** - Local vs server state consistency
-- **Update Operations** - Name, location, tags modifications
-- **Parallel Operations** - Multiple sensors concurrent behavior
-- **Data Verification** - End-to-end data integrity
-
-### 2. Spatial Query Tests (`spatial_queries_test.go`)
-
-Validates PostGIS spatial operations and R-tree indexing:
-
-- **Nearest Neighbor** - Distance-based sensor discovery
-- **Bounding Box** - Rectangle area searches
-- **Radius Search** - Circular area queries
-- **Polygon Search** - Complex shape queries
-- **Empty Results** - Edge case handling
-
-### 3. Error Scenario Tests (`error_scenarios_test.go`)
-
-Validates error handling and system resilience:
-
-- **Input Validation** - Invalid coordinates, names, data
-- **Nonexistent Resources** - Missing sensor operations
-- **Spatial Edge Cases** - Invalid geometric queries
-- **Concurrent Conflicts** - Race condition handling
-- **Service Unavailability** - Network failure scenarios
-
-## 📝 Structured Logging with Kafka
-
-The GridTelemetry service produces structured JSON logs to Kafka using uber-go/zap. This enables centralized log aggregation and real-time monitoring during E2E tests.
-
-### Log Infrastructure
-
-- **Kafka Topic**: `gridtelemetry-logs`  
-- **Format**: JSON with structured fields (`timestamp`, `level`, `service`, `message`)
-- **Compression**: Gzip for efficient storage
-- **Async Logging**: Non-blocking log production
-
-### Viewing Logs During E2E Tests
+### Start the Complete Environment
 
 ```bash
-# Show recent structured logs from Kafka
-./e2e/run_tests.sh kafka-logs
+# From project root - starts all services in the background
+./build.sh docker-up
+```
 
-# Follow logs in real-time (like tail -f)
+**Services Started:**
+- **GridTelemetry API**: `localhost:8000` (HTTP), `localhost:9000` (gRPC)
+- **PostgreSQL + PostGIS**: `localhost:5432` (spatial database)
+- **Redis**: `localhost:6379` (caching layer)
+- **Kafka**: `localhost:9092` (log aggregation)
+- **Prometheus**: `localhost:9090` (metrics collection)
+- **Grafana**: `localhost:3000` (metrics visualization)
+- **Jaeger**: `localhost:16686` (distributed tracing)
+- **Kafka UI**: `localhost:8082` (message queue management)
+- **Adminer**: `localhost:8080` (database admin)
+- **Redis Commander**: `localhost:8081` (Redis admin)
+
+### Stop the Environment
+
+```bash
+# Stops and removes all containers and volumes
+./build.sh docker-down
+```
+
+> **Note:** The environment runs in detached mode (background). You cannot stop with Ctrl+C - you must use `docker-down`.
+
+## 📊 Monitoring & Observability
+
+### Grafana Dashboard (Recommended)
+
+**Access:** http://localhost:3000  
+**Login:** admin / admin
+
+Grafana provides unified monitoring of all services:
+- GridTelemetry service metrics (requests, latency, errors)
+- PostgreSQL database metrics
+- Redis performance metrics  
+- Kafka message throughput
+- System resource utilization
+
+### Individual Monitoring Tools
+
+- **Prometheus**: http://localhost:9090 - Raw metrics and queries
+- **Jaeger**: http://localhost:16686 - Distributed request tracing
+- **Kafka UI**: http://localhost:8082 - Message queue monitoring
+- **Adminer**: http://localhost:8080 - Database inspection
+- **Redis Commander**: http://localhost:8081 - Redis data browser
+
+## 📝 Logging & Debugging
+
+### View All Service Logs (Recommended)
+
+```bash
+# Tail logs from ALL services with container name prefixes
+docker-compose -f docker/docker-compose.yaml logs -f
+
+# Recent logs from all services (last 100 lines per service)
+docker-compose -f docker/docker-compose.yaml logs --tail=100
+```
+
+**Output Format:**
+```
+gridtelemetry-postgres  | 2024-01-15 10:30:45 [INFO] Database ready
+gridtelemetry-kafka     | 2024-01-15 10:30:46 [INFO] Topic created: gridtelemetry-logs
+gridtelemetry-service   | 2024-01-15 10:30:47 [INFO] Sensor registered: uuid=123...
+```
+
+### Service-Specific Logs
+
+```bash
+# Individual service logs
+docker-compose -f docker/docker-compose.yaml logs -f postgres
+docker-compose -f docker/docker-compose.yaml logs -f kafka
+docker-compose -f docker/docker-compose.yaml logs -f gridtelemetry-service
+
+# Multiple services
+docker-compose -f docker/docker-compose.yaml logs -f postgres redis kafka
+```
+
+### Structured Application Logs (GridTelemetry Service)
+
+The GridTelemetry service produces structured JSON logs to Kafka for advanced filtering:
+
+```bash
+# Tail structured logs from GridTelemetry service
 ./e2e/run_tests.sh logs-follow
 
 # Filter by log level
-./e2e/run_tests.sh kafka-logs --level=error
+./e2e/run_tests.sh logs-follow --level=error
 ./e2e/run_tests.sh logs-follow --level=warn
 
-# Filter by service component
-./e2e/run_tests.sh kafka-logs --service=gridtelemetry
+# Filter by service component  
 ./e2e/run_tests.sh logs-follow --service=database
+./e2e/run_tests.sh logs-follow --service=gridtelemetry
 
-# Limit number of log messages
+# Show recent logs (batch mode)
 ./e2e/run_tests.sh kafka-logs --lines=50
-
-# Combine filters for precise debugging
-./e2e/run_tests.sh logs-follow --level=error --service=gridtelemetry
+./e2e/run_tests.sh kafka-logs --level=error --service=gridtelemetry
 ```
 
-### Log Format Example
-
+**Structured Log Format:**
 ```json
 {
   "timestamp": "2024-01-15T10:30:45.123Z",
   "level": "info",
   "service": "gridtelemetry",
-  "message": "Sensor registered successfully",
+  "message": "Sensor registered successfully", 
   "sensor_id": "01933f4c-4c4c-7891-9b45-123456789abc",
   "location": {"lat": 37.7749, "lng": -122.4194}
 }
 ```
 
-## 🚀 Quick Start
+## 🔍 Developer Investigation Workflow
 
-### Prerequisites
-
-All services must be running for E2E tests:
-
+### 1. Start Environment & Check Health
 ```bash
-# From project root
 ./build.sh docker-up
+docker-compose -f docker/docker-compose.yaml ps  # Verify all services healthy
 ```
 
-Services started:
-- GridTelemetry: `localhost:8000` (HTTP), `localhost:9000` (gRPC)
-- PostgreSQL: `localhost:5432`
-- Redis: `localhost:6379`
-- Prometheus: `localhost:9090`
-- Grafana: `localhost:3000`
-- Kafka: `localhost:9092` with Kafka UI on `localhost:8082`
+### 2. Open Monitoring Dashboard
+- Open http://localhost:3000 in browser
+- View GridTelemetry Overview dashboard
+- Monitor request rates, errors, and performance
 
-**To stop all services:**
+### 3. Tail Logs in Terminal
 ```bash
-# From project root
-./build.sh docker-down
+# In a dedicated terminal window - shows ALL services
+docker-compose -f docker/docker-compose.yaml logs -f
 ```
 
-> **Note:** The `docker-up` command runs in the background (detached mode). You cannot stop services with Ctrl+C - you must use `docker-down` to properly stop and remove all containers and volumes.
+### 4. Investigate Issues
+- **Performance Issues**: Check Grafana metrics → Prometheus queries
+- **Application Errors**: Filter structured logs by level/service
+- **Database Issues**: Use Adminer web interface or postgres logs
+- **Message Queue Issues**: Check Kafka UI for topic health
+- **Request Tracing**: Use Jaeger for distributed trace analysis
 
-### Running Tests
+### 5. Debug Specific Components
+```bash
+# Deep dive into specific service logs
+docker-compose -f docker/docker-compose.yaml logs -f gridtelemetry-service
+
+# Check database queries and spatial operations  
+docker-compose -f docker/docker-compose.yaml logs -f postgres
+
+# Monitor message production/consumption
+./e2e/run_tests.sh logs-follow --service=kafka
+```
+
+## 🧪 End-to-End Testing
+
+### Run Complete E2E Test Suite
 
 ```bash
-# Run all E2E tests
+# Full E2E test suite (automatically manages environment)
 ./e2e/run_tests.sh run
 
-# Run specific test suites
-./e2e/run_tests.sh lifecycle    # Sensor lifecycle tests
-./e2e/run_tests.sh spatial      # Spatial query tests  
-./e2e/run_tests.sh errors       # Error scenario tests
-
-# Advanced options
-./e2e/run_tests.sh run --verbose      # Detailed output
-./e2e/run_tests.sh setup              # Start services only
-./e2e/run_tests.sh cleanup            # Stop services only
-./e2e/run_tests.sh status             # Check service health
+# Verbose output for debugging test failures
+./e2e/run_tests.sh run --verbose
 ```
 
-## 🔧 Test Framework Usage
-
-### Creating FakeSensors
-
-```go
-// Random sensor with fuzzing
-sensor := pkg.NewRandomFakeSensor(logger, client)
-
-// Specific sensor data
-sensor := pkg.NewFakeSensor(logger, "Eagle_Alpha", location, tags, client)
-
-// Self-register via HTTP
-err := sensor.SelfRegister(ctx)
-
-// Self-register via gRPC  
-err := sensor.SelfRegisterGRPC(ctx)
-```
-
-### Realistic Behavior Simulation
-
-```go
-// Complete lifecycle simulation
-err := sensor.SimulateRealisticBehavior(ctx)
-
-// Manual operations
-err := sensor.UpdateName(ctx, "NewEagleName")
-err := sensor.UpdateLocation(ctx, newLocation)
-err := sensor.UpdateTags(ctx, []string{"updated", "testing"})
-err := sensor.VerifyData(ctx)
-```
-
-### State Tracking and Validation
-
-```go
-// Get current state
-state := sensor.GetState()
-uuid := state.GetUUID()
-location := state.GetLocation()
-updateHistory := state.GetUpdateHistory()
-
-// Validate consistency
-err := sensor.VerifyData(ctx)
-```
-
-## 📊 Test Results and Reporting
-
-### Bazel Test Execution
+### Run Specific Test Categories
 
 ```bash
-# Via Bazel (from project root)
-bazel test //e2e/tests:e2e_tests --test_output=all
-
-# Individual tests
-bazel test //e2e/tests:sensor_lifecycle_test
-bazel test //e2e/tests:spatial_queries_test  
-bazel test //e2e/tests:error_scenarios_test
+./e2e/run_tests.sh lifecycle    # Sensor CRUD operations
+./e2e/run_tests.sh spatial      # PostGIS spatial queries  
+./e2e/run_tests.sh errors       # Error handling scenarios
 ```
 
-### Test Output
+### E2E Test Environment Management
 
-The framework provides detailed structured logging:
-
-```
-=== STARTING SENSOR LIFECYCLE E2E TEST ===
-This test validates the complete sensor lifecycle from registration to data updates
-
---- SUBTEST: Single Sensor Complete Lifecycle ---
-Created fake sensor for testing name="Eagle_Alpha_1234" lat=37.7749 lng=-122.4194
-Step 1: Testing sensor self-registration
-Sensor successfully registered uuid="01933f4c-4c4c-7891-9b45-123456789abc"
-Step 2: Testing initial data verification
-✅ Initial data verification passed
-...
+```bash
+./e2e/run_tests.sh setup        # Start services only (no tests)
+./e2e/run_tests.sh cleanup      # Stop services only  
+./e2e/run_tests.sh status       # Check service health
 ```
 
-## ⚙️ Configuration
+### Monitor Tests in Real-Time
 
-### Test Environment Variables
+```bash
+# Terminal 1: Start environment and run tests
+./e2e/run_tests.sh run --no-cleanup
+
+# Terminal 2: Watch structured logs during testing  
+./e2e/run_tests.sh logs-follow --service=gridtelemetry
+
+# Browser: Monitor metrics during test execution
+# http://localhost:3000 - Grafana dashboard
+```
+
+## 🏗️ Test Framework Details
+
+### FakeSensor Framework
+
+The E2E tests use a sophisticated **FakeSensor** framework for realistic sensor simulation:
+
+#### Core Components
+- **`FakeSensor`** - Main sensor simulation with lifecycle management
+- **`FakeSensorState`** - Thread-safe state tracking and history
+- **`FakeSensorClient`** - Unified HTTP/gRPC client interface
+- **Test Utilities** - Data fuzzing and validation helpers
+
+#### Key Features
+✅ **Realistic Simulation** - Animal-based naming, realistic coordinates  
+✅ **Dual Protocol Support** - HTTP REST and gRPC operations  
+✅ **Thread-Safe Operations** - Concurrent sensor management  
+✅ **Complete Audit Trail** - Update history for validation  
+✅ **Comprehensive Logging** - Detailed test execution logs
+
+### Test Suites
+
+#### 1. Sensor Lifecycle Tests (`sensor_lifecycle_test.go`)
+- **Self-Registration** - Sensors register via HTTP/gRPC
+- **State Synchronization** - Local vs server consistency
+- **Update Operations** - Name, location, metadata changes
+- **Parallel Operations** - Concurrent multi-sensor behavior
+- **Data Integrity** - End-to-end verification
+
+#### 2. Spatial Query Tests (`spatial_queries_test.go`) 
+- **Nearest Neighbor** - Distance-based sensor discovery
+- **Bounding Box Queries** - Rectangle area searches
+- **Radius Searches** - Circular area queries  
+- **Polygon Queries** - Complex geometric shapes
+- **Edge Cases** - Empty results and boundary conditions
+
+#### 3. Error Scenario Tests (`error_scenarios_test.go`)
+- **Input Validation** - Invalid coordinates, data, formats
+- **Resource Not Found** - Missing sensor operations
+- **Spatial Edge Cases** - Invalid geometric queries
+- **Concurrency Conflicts** - Race condition handling
+- **Service Degradation** - Network failure scenarios
+
+## ⚙️ Configuration & Customization
+
+### Environment Variables
 
 ```bash
 # Service endpoints
@@ -246,77 +254,85 @@ export E2E_PARALLEL_SENSORS="5"
 export E2E_VERBOSE="true"
 ```
 
-### Docker Compose Integration
+### Docker Compose Customization
 
-The test runner automatically manages the Docker Compose environment:
+The environment automatically handles:
+- **Health Checks** - Waits for all services to be ready
+- **Volume Management** - Persistent data storage
+- **Network Isolation** - Dedicated gridtelemetry network
+- **Resource Limits** - Optimized for development
 
-- **Setup Phase** - Builds images, starts services, waits for health
-- **Test Phase** - Runs test suites with proper error handling
-- **Cleanup Phase** - Stops services, removes volumes
-
-## 🐛 Debugging and Troubleshooting
+## 🐛 Troubleshooting
 
 ### Common Issues
 
-**Services not ready**:
+**Services not starting:**
 ```bash
 # Check service status
-./e2e/run_tests.sh status
+docker-compose -f docker/docker-compose.yaml ps
 
-# View service logs
-./e2e/run_tests.sh logs
+# View startup logs  
+docker-compose -f docker/docker-compose.yaml logs postgres redis kafka
 
-# Manual service restart
+# Manual restart
 ./build.sh docker-down && ./build.sh docker-up
 ```
 
-**gRPC connection failures**:
+**GridTelemetry service connection failures:**
 ```bash
-# Verify service is listening
-netstat -an | grep 9000
-
-# Check Envoy proxy configuration
+# Verify service is running
 curl http://localhost:8000/health
+
+# Check gRPC endpoint
+grpc_health_probe -addr=localhost:9000
 ```
 
-**Database connection issues**:
+**Database connection issues:**
 ```bash
-# Verify PostgreSQL + PostGIS
-docker exec -it gridtelemetry_postgres psql -U gridtelemetry -d gridtelemetry -c "SELECT PostGIS_Version();"
+# Test PostgreSQL connection
+docker exec -it gridtelemetry-postgres psql -U gridtelemetry -d gridtelemetry -c "SELECT PostGIS_Version();"
+
+# View database logs
+docker-compose -f docker/docker-compose.yaml logs -f postgres
 ```
 
-### Verbose Debugging
+**Kafka/logging problems:**
+```bash
+# Check Kafka health
+./e2e/run_tests.sh kafka-logs --lines=5
+
+# Verify topics exist
+docker exec -it gridtelemetry-kafka kafka-topics --bootstrap-server localhost:9092 --list
+```
+
+### Advanced Debugging
 
 ```bash
-# Enable detailed logging
+# Enable verbose logging for all tests
 ./e2e/run_tests.sh run --verbose
 
-# Individual test with Bazel
+# Debug individual test with Bazel
 bazel test //e2e/tests:sensor_lifecycle_test --test_output=all --test_arg=-v
+
+# Check resource usage
+docker stats
 ```
 
-### Kafka Log Debugging
+### Performance Monitoring
 
 ```bash
-# Check if Kafka is receiving logs
-./e2e/run_tests.sh kafka-logs --lines=10
+# Monitor resource usage during development
+docker-compose -f docker/docker-compose.yaml top
 
-# Monitor logs while running tests (run in separate terminal)
-./e2e/run_tests.sh logs-follow &
-./e2e/run_tests.sh lifecycle --no-cleanup
-
-# Debug specific errors during test execution
-./e2e/run_tests.sh logs-follow --level=error --service=gridtelemetry
-
-# View Kafka topics and messages in web UI
-open http://localhost:8082  # Kafka UI
+# Check database performance
+docker exec -it gridtelemetry-postgres psql -U gridtelemetry -d gridtelemetry -c "SELECT * FROM pg_stat_activity;"
 ```
 
 ## 🏗️ Framework Architecture
 
 ```
 e2e/
-├── pkg/                          # FakeSensor framework
+├── pkg/                          # FakeSensor framework  
 │   ├── fake_sensor.go           # Main sensor simulation
 │   ├── fake_sensor_state.go     # Thread-safe state management
 │   ├── fake_sensor_client.go    # HTTP/gRPC client wrapper
@@ -324,56 +340,18 @@ e2e/
 ├── tests/                        # Test suites
 │   ├── sensor_lifecycle_test.go  # CRUD and lifecycle tests
 │   ├── spatial_queries_test.go   # PostGIS spatial tests
-│   ├── error_scenarios_test.go   # Error handling tests
+│   ├── error_scenarios_test.go   # Error handling tests  
 │   └── BUILD.bazel
 ├── run_tests.sh                  # Test runner script
-└── README.md                     # This documentation
+└── README.md                     # This guide
+
+docker/
+├── docker-compose.yaml           # Multi-service environment
+├── grafana/                      # Monitoring dashboards
+├── prometheus/                   # Metrics collection config
+└── postgres/                     # Database initialization
 ```
-
-## 🔄 CI/CD Integration
-
-### GitHub Actions
-
-```yaml
-- name: Run E2E Tests
-  run: |
-    ./build.sh docker-build
-    ./e2e/run_tests.sh run --no-cleanup
-    
-- name: Collect Test Results
-  if: always()
-  run: |
-    ./e2e/run_tests.sh logs > e2e-logs.txt
-```
-
-### Test Tagging
-
-All E2E tests are tagged with `"e2e"` for selective execution:
-
-```bash
-# Run only E2E tests
-bazel test //... --test_tag_filters=e2e
-
-# Skip E2E tests  
-bazel test //... --test_tag_filters=-e2e
-```
-
-## 📈 Performance and Scalability
-
-### Parallel Test Execution
-
-The framework supports concurrent sensor operations:
-
-- **Parallel Registration** - Multiple sensors register simultaneously
-- **Concurrent Updates** - Race condition testing
-- **Load Testing** - Configurable sensor count for stress testing
-
-### Resource Management
-
-- **Connection Pooling** - Efficient HTTP/gRPC client reuse
-- **State Isolation** - Each test uses isolated sensor instances
-- **Cleanup Automation** - Proper resource cleanup after tests
 
 ---
 
-**🎯 The FakeSensor framework provides comprehensive, realistic E2E testing that validates the complete GridTelemetry system under various conditions and loads.**
+**🎯 This development environment provides everything needed for productive GridTelemetry development: unified logging, comprehensive monitoring, and realistic testing capabilities.**

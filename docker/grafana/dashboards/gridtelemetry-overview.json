@@ -1,0 +1,289 @@
+{
+  "dashboard": {
+    "id": null,
+    "title": "GridTelemetry Overview",
+    "tags": ["gridtelemetry", "development"],
+    "style": "dark",
+    "timezone": "browser",
+    "refresh": "30s",
+    "time": {
+      "from": "now-1h",
+      "to": "now"
+    },
+    "panels": [
+      {
+        "id": 1,
+        "title": "GridTelemetry Service Status",
+        "type": "stat",
+        "targets": [
+          {
+            "expr": "up{job=\"gridtelemetry-service\"}",
+            "refId": "A",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus-uid"
+            }
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+        "options": {
+          "reduceOptions": {
+            "values": false,
+            "calcs": ["lastNotNull"],
+            "fields": ""
+          },
+          "orientation": "auto",
+          "text": {},
+          "textMode": "auto",
+          "colorMode": "value",
+          "graphMode": "area",
+          "justifyMode": "auto"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "custom": {
+              "displayMode": "list",
+              "filterable": false
+            },
+            "mappings": [
+              {
+                "options": {
+                  "0": {
+                    "text": "DOWN",
+                    "color": "red"
+                  },
+                  "1": {
+                    "text": "UP",
+                    "color": "green"
+                  }
+                },
+                "type": "value"
+              }
+            ],
+            "color": {
+              "mode": "thresholds"
+            },
+            "thresholds": {
+              "steps": [
+                {
+                  "color": "red",
+                  "value": null
+                },
+                {
+                  "color": "green",
+                  "value": 1
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": 2,
+        "title": "HTTP Request Rate",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "rate(http_requests_total{job=\"gridtelemetry-service\"}[5m])",
+            "refId": "A",
+            "legendFormat": "{{method}} {{endpoint}}",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus-uid"
+            }
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+        "yAxes": [
+          {
+            "label": "requests/sec",
+            "show": true
+          },
+          {
+            "show": true
+          }
+        ],
+        "legend": {
+          "show": true,
+          "values": false,
+          "alignAsTable": false
+        },
+        "tooltip": {
+          "shared": true,
+          "sort": 0,
+          "value_type": "individual"
+        }
+      },
+      {
+        "id": 3,
+        "title": "Database Connections",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "pg_stat_database_numbackends{datname=\"gridtelemetry\"}",
+            "refId": "A",
+            "legendFormat": "Active Connections",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus-uid"
+            }
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+        "yAxes": [
+          {
+            "label": "connections",
+            "show": true
+          },
+          {
+            "show": true
+          }
+        ],
+        "legend": {
+          "show": true
+        }
+      },
+      {
+        "id": 4,
+        "title": "Response Time (95th percentile)",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.95, rate(http_request_duration_seconds_bucket{job=\"gridtelemetry-service\"}[5m]))",
+            "refId": "A",
+            "legendFormat": "95th percentile",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus-uid"
+            }
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+        "yAxes": [
+          {
+            "label": "seconds",
+            "show": true
+          },
+          {
+            "show": true
+          }
+        ]
+      },
+      {
+        "id": 5,
+        "title": "Error Rate",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "rate(http_requests_total{job=\"gridtelemetry-service\",code!~\"2..\"}[5m])",
+            "refId": "A",
+            "legendFormat": "{{code}} errors/sec",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus-uid"
+            }
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16},
+        "yAxes": [
+          {
+            "label": "errors/sec",
+            "show": true
+          },
+          {
+            "show": true
+          }
+        ],
+        "thresholds": [
+          {
+            "value": 0.1,
+            "colorMode": "critical",
+            "fill": true,
+            "fillColor": "rgba(234, 112, 112, 0.22)",
+            "op": "gt"
+          }
+        ]
+      },
+      {
+        "id": 6,
+        "title": "Active Sensors",
+        "type": "stat",
+        "targets": [
+          {
+            "expr": "sensors_active_total{job=\"gridtelemetry-service\"}",
+            "refId": "A",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus-uid"
+            }
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 16},
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "mode": "palette-classic"
+            },
+            "custom": {
+              "displayMode": "list",
+              "filterable": false
+            },
+            "unit": "short"
+          }
+        }
+      },
+      {
+        "id": 7,
+        "title": "Kafka Message Rate",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "rate(kafka_producer_record_send_total{job=\"gridtelemetry-service\"}[5m])",
+            "refId": "A",
+            "legendFormat": "Messages/sec",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus-uid"
+            }
+          }
+        ],
+        "gridPos": {"h": 8, "w": 24, "x": 0, "y": 24},
+        "yAxes": [
+          {
+            "label": "messages/sec",
+            "show": true
+          },
+          {
+            "show": true
+          }
+        ]
+      }
+    ],
+    "templating": {
+      "list": []
+    },
+    "annotations": {
+      "list": [
+        {
+          "builtIn": 1,
+          "datasource": "-- Grafana --",
+          "enable": true,
+          "hide": true,
+          "iconColor": "rgba(0, 211, 255, 1)",
+          "name": "Annotations & Alerts",
+          "type": "dashboard"
+        }
+      ]
+    },
+    "editable": true,
+    "gnetId": null,
+    "graphTooltip": 0,
+    "hideControls": false,
+    "links": [],
+    "liveNow": false,
+    "panels": [],
+    "schemaVersion": 27,
+    "version": 1,
+    "weekStart": ""
+  }
+}

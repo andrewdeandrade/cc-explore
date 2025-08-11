@@ -20,23 +20,23 @@ scrape_configs:
     static_configs:
       - targets: ['localhost:9090']
 
-  # PostgreSQL metrics (if postgres_exporter is added)
-  - job_name: 'postgres'
+  # Kafka metrics (built-in JMX metrics)
+  - job_name: 'kafka'
     static_configs:
-      - targets: ['postgres-exporter:9187']
+      - targets: ['kafka:9092']
+    metrics_path: '/metrics'
     scrape_interval: 30s
 
-  # Redis metrics (if redis_exporter is added)
-  - job_name: 'redis'
-    static_configs:
-      - targets: ['redis-exporter:9121']
-    scrape_interval: 30s
+  # Future exporters (commented out until added)
+  # - job_name: 'postgres'
+  #   static_configs:
+  #     - targets: ['postgres-exporter:9187']
+  #   scrape_interval: 30s
 
-  # Node metrics (if node_exporter is added)
-  - job_name: 'node'
-    static_configs:
-      - targets: ['node-exporter:9100']
-    scrape_interval: 30s
+  # - job_name: 'redis'
+  #   static_configs:
+  #     - targets: ['redis-exporter:9121']
+  #   scrape_interval: 30s
 
 alerting:
   alertmanagers:
