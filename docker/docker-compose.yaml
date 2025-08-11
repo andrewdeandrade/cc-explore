@@ -176,38 +176,38 @@ services:
     networks:
       - gridtelemetry
 
-  gridtelemetry-service:
-    build:
-      context: ..
-      dockerfile: docker/Dockerfile.bazel
-    container_name: gridtelemetry-service
-    ports:
-      - "8000:8000"
-      - "9000:9000"
-    environment:
-      - DATABASE_URL=postgres://gridtelemetry:gridtelemetry@postgres:5432/gridtelemetry?sslmode=disable
-      - REDIS_URL=redis://redis:6379/0
-      - KAFKA_BROKERS=kafka:9092
-      - LOG_LEVEL=info
-      - LOG_FORMAT=json
-      - METRICS_ENABLED=true
-      - METRICS_PORT=9000
-    volumes:
-      - ../configs:/app/configs
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      kafka:
-        condition: service_healthy
-    networks:
-      - gridtelemetry
-    healthcheck:
-      test: ["CMD", "grpc_health_probe", "-addr=:9000"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+  # gridtelemetry-service:
+  #   build:
+  #     context: ..
+  #     dockerfile: docker/Dockerfile.bazel
+  #   container_name: gridtelemetry-service
+  #   ports:
+  #     - "8000:8000"
+  #     - "9000:9000"
+  #   environment:
+  #     - DATABASE_URL=postgres://gridtelemetry:gridtelemetry@postgres:5432/gridtelemetry?sslmode=disable
+  #     - REDIS_URL=redis://redis:6379/0
+  #     - KAFKA_BROKERS=kafka:9092
+  #     - LOG_LEVEL=info
+  #     - LOG_FORMAT=json
+  #     - METRICS_ENABLED=true
+  #     - METRICS_PORT=9000
+  #   volumes:
+  #     - ../configs:/app/configs
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #     redis:
+  #       condition: service_healthy
+  #     kafka:
+  #       condition: service_healthy
+  #   networks:
+  #     - gridtelemetry
+  #   healthcheck:
+  #     test: ["CMD", "grpc_health_probe", "-addr=:9000"]
+  #     interval: 10s
+  #     timeout: 5s
+  #     retries: 5
 
   # envoy:
   #   image: envoyproxy/envoy:v1.27-latest
