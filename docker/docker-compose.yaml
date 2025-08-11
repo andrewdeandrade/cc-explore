@@ -1,0 +1,164 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgis/postgis:15-3.3
+    container_name: gridtelemetry-postgres
+    environment:
+      POSTGRES_DB: gridtelemetry
+      POSTGRES_USER: gridtelemetry
+      POSTGRES_PASSWORD: gridtelemetry
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gridtelemetry -d gridtelemetry"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - gridtelemetry
+
+  redis:
+    image: redis:7.2-alpine
+    container_name: gridtelemetry-redis
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - gridtelemetry
+
+  adminer:
+    image: adminer:4.8.1
+    container_name: gridtelemetry-adminer
+    ports:
+      - "8080:8080"
+    environment:
+      ADMINER_DEFAULT_SERVER: postgres
+      ADMINER_DESIGN: flat
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - gridtelemetry
+
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: gridtelemetry-redis-commander
+    ports:
+      - "8081:8081"
+    environment:
+      REDIS_HOSTS: redis:gridtelemetry-redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - gridtelemetry
+
+  prometheus:
+    image: prom/prometheus:v2.47.0
+    container_name: gridtelemetry-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--web.enable-lifecycle'
+      - '--storage.tsdb.retention.time=30d'
+    networks:
+      - gridtelemetry
+
+  grafana:
+    image: grafana/grafana:10.1.0
+    container_name: gridtelemetry-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: false
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning
+      - ./grafana/dashboards:/var/lib/grafana/dashboards
+    depends_on:
+      - prometheus
+    networks:
+      - gridtelemetry
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.49
+    container_name: gridtelemetry-jaeger
+    ports:
+      - "16686:16686"
+      - "14268:14268"
+    environment:
+      COLLECTOR_OTLP_ENABLED: true
+    networks:
+      - gridtelemetry
+
+  envoy:
+    image: envoyproxy/envoy:v1.27-latest
+    container_name: gridtelemetry-envoy
+    ports:
+      - "8000:8000"
+      - "9901:9901"
+    volumes:
+      - ./envoy/envoy.yaml:/etc/envoy/envoy.yaml
+    networks:
+      - gridtelemetry
+    depends_on:
+      - gridtelemetry-service
+
+  gridtelemetry-service:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: gridtelemetry-service
+    ports:
+      - "9000:9000"
+    environment:
+      - DATABASE_URL=postgres://gridtelemetry:gridtelemetry@postgres:5432/gridtelemetry?sslmode=disable
+      - REDIS_URL=redis://redis:6379/0
+    volumes:
+      - ../configs:/app/configs
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - gridtelemetry
+    healthcheck:
+      test: ["CMD", "grpc_health_probe", "-addr=:9000"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  prometheus_data:
+    driver: local
+  grafana_data:
+    driver: local
+
+networks:
+  gridtelemetry:
+    driver: bridge
