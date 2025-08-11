@@ -1,0 +1,42 @@
+title = "GridTelemetry Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[[rules]]
+description = "AWS Access Key ID"
+id = "aws-access-key-id"
+regex = '''AKIA[0-9A-Z]{16}'''
+
+[[rules]]
+description = "AWS Secret Access Key"
+id = "aws-secret-access-key"
+regex = '''aws(.{0,20})?['\"][0-9a-zA-Z\/+]{40}['\"]'''
+
+[[rules]]
+description = "Google Cloud Service Account Key"
+id = "gcp-service-account-key"
+regex = '''\"type\":\s*\"service_account\"'''
+
+[[rules]]
+description = "PostgreSQL Connection String"
+id = "postgres-connection"
+regex = '''postgres://[a-zA-Z0-9]+:[a-zA-Z0-9]+@[a-zA-Z0-9.-]+:[0-9]+/[a-zA-Z0-9]+'''
+
+[[rules]]
+description = "Generic API Key"
+id = "generic-api-key"
+regex = '''[aA][pP][iI][_]?[kK][eE][yY].*['\"][0-9a-zA-Z]{32,45}['\"]'''
+
+[allowlist]
+description = "Allowlist for test files and documentation"
+files = [
+    '''.*_test\.go''',
+    '''.*\.md''',
+    '''example\.env''',
+]
+paths = [
+    '''test/''',
+    '''docs/''',
+    '''examples/''',
+]
