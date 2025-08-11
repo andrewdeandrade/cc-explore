@@ -1,0 +1,74 @@
+syntax = "proto3";
+
+package gridtelemetry.v1;
+
+option go_package = "github.com/andrewdeandrade/gridtelemetry/api/v1/proto";
+
+// ErrorType defines the category of error
+enum ErrorType {
+  ERROR_TYPE_UNSPECIFIED = 0;
+  ERROR_TYPE_GENERIC = 1;
+  ERROR_TYPE_VALIDATION = 2;
+  ERROR_TYPE_BUSINESS = 3;
+}
+
+// GenericError represents system-level errors
+enum GenericError {
+  GENERIC_ERROR_UNSPECIFIED = 0;
+  GENERIC_ERROR_INTERNAL_SERVER = 1;
+  GENERIC_ERROR_SERVICE_UNAVAILABLE = 2;
+  GENERIC_ERROR_TIMEOUT = 3;
+  GENERIC_ERROR_RATE_LIMIT_EXCEEDED = 4;
+  GENERIC_ERROR_UNAUTHORIZED = 5;
+  GENERIC_ERROR_FORBIDDEN = 6;
+  GENERIC_ERROR_DATABASE_CONNECTION = 7;
+  GENERIC_ERROR_EXTERNAL_SERVICE = 8;
+}
+
+// ValidationError represents input validation errors
+enum ValidationError {
+  VALIDATION_ERROR_UNSPECIFIED = 0;
+  VALIDATION_ERROR_REQUIRED_FIELD = 1;
+  VALIDATION_ERROR_INVALID_FORMAT = 2;
+  VALIDATION_ERROR_OUT_OF_RANGE = 3;
+  VALIDATION_ERROR_INVALID_LENGTH = 4;
+  VALIDATION_ERROR_DUPLICATE_ENTRY = 5;
+  VALIDATION_ERROR_INVALID_COORDINATES = 6;
+  VALIDATION_ERROR_INVALID_UUID = 7;
+  VALIDATION_ERROR_INVALID_ENUM = 8;
+}
+
+// BusinessError represents domain-specific business logic errors
+enum BusinessError {
+  BUSINESS_ERROR_UNSPECIFIED = 0;
+  BUSINESS_ERROR_SENSOR_NOT_FOUND = 1;
+  BUSINESS_ERROR_SENSOR_ALREADY_EXISTS = 2;
+  BUSINESS_ERROR_SENSOR_INACTIVE = 3;
+  BUSINESS_ERROR_SENSOR_PERMISSION_DENIED = 4;
+  BUSINESS_ERROR_LOCATION_OUT_OF_BOUNDS = 5;
+  BUSINESS_ERROR_CONCURRENT_MODIFICATION = 6;
+  BUSINESS_ERROR_QUOTA_EXCEEDED = 7;
+  BUSINESS_ERROR_OPERATION_NOT_ALLOWED = 8;
+}
+
+// ErrorDetail provides structured error information
+message ErrorDetail {
+  ErrorType type = 1;
+  string code = 2;
+  string message = 3;
+  string field = 4;
+  map<string, string> metadata = 5;
+  
+  oneof error_specific {
+    GenericError generic_error = 10;
+    ValidationError validation_error = 11;
+    BusinessError business_error = 12;
+  }
+}
+
+// ErrorResponse is the standard error response format
+message ErrorResponse {
+  repeated ErrorDetail errors = 1;
+  string request_id = 2;
+  int64 timestamp = 3;
+}

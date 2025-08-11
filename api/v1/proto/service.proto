@@ -1,0 +1,77 @@
+syntax = "proto3";
+
+package gridtelemetry.v1;
+
+option go_package = "github.com/andrewdeandrade/gridtelemetry/api/v1/proto";
+
+import "google/protobuf/empty.proto";
+import "api/v1/proto/sensor.proto";
+import "api/v1/proto/common.proto";
+
+// SensorService provides GPS sensor management operations
+service SensorService {
+  // CreateSensor creates a new GPS sensor
+  rpc CreateSensor(CreateSensorRequest) returns (CreateSensorResponse);
+  
+  // GetSensor retrieves a sensor by ID
+  rpc GetSensor(GetSensorRequest) returns (GetSensorResponse);
+  
+  // UpdateSensor updates an existing sensor
+  rpc UpdateSensor(UpdateSensorRequest) returns (UpdateSensorResponse);
+  
+  // DeleteSensor removes a sensor
+  rpc DeleteSensor(DeleteSensorRequest) returns (DeleteSensorResponse);
+  
+  // ListSensors lists sensors with filtering and pagination
+  rpc ListSensors(ListSensorsRequest) returns (ListSensorsResponse);
+  
+  // SearchSensors performs spatial queries on sensor locations
+  rpc SearchSensors(SearchSensorsRequest) returns (SearchSensorsResponse);
+  
+  // UpdateSensorLocation updates GPS coordinates for a sensor
+  rpc UpdateSensorLocation(UpdateSensorLocationRequest) returns (UpdateSensorLocationResponse);
+  
+  // BatchUpdateSensors updates multiple sensors in a single request
+  rpc BatchUpdateSensors(BatchUpdateSensorsRequest) returns (BatchUpdateSensorsResponse);
+}
+
+// HealthRequest for health check endpoint
+message HealthRequest {}
+
+// HealthResponse provides service health information
+message HealthResponse {
+  HealthStatus status = 1;
+  string version = 2;
+  int64 uptime_seconds = 3;
+  map<string, string> checks = 4; // Component health checks
+}
+
+// HealthService provides service health monitoring
+service HealthService {
+  // Check returns the current health status
+  rpc Check(HealthRequest) returns (HealthResponse);
+  
+  // Watch provides streaming health status updates
+  rpc Watch(HealthRequest) returns (stream HealthResponse);
+}
+
+// MetricsRequest for metrics endpoint
+message MetricsRequest {}
+
+// MetricsResponse provides service metrics
+message MetricsResponse {
+  int64 total_requests = 1;
+  int64 successful_requests = 2;
+  int64 failed_requests = 3;
+  double average_response_time_ms = 4;
+  int64 active_sensors = 5;
+  int64 total_sensors = 6;
+  map<string, int64> sensor_types_count = 7;
+  map<string, int64> sensor_statuses_count = 8;
+}
+
+// MetricsService provides service metrics
+service MetricsService {
+  // GetMetrics returns current service metrics
+  rpc GetMetrics(MetricsRequest) returns (MetricsResponse);
+}

@@ -1,0 +1,66 @@
+syntax = "proto3";
+
+package gridtelemetry.v1;
+
+option go_package = "github.com/andrewdeandrade/gridtelemetry/api/v1/proto";
+
+import "google/protobuf/timestamp.proto";
+
+// Coordinates represents GPS coordinates with spatial indexing support
+message Coordinates {
+  double latitude = 1;   // Valid range: -90.0 to 90.0
+  double longitude = 2;  // Valid range: -180.0 to 180.0
+  double altitude = 3;   // Optional altitude in meters
+}
+
+// BoundingBox represents a rectangular geographic area
+message BoundingBox {
+  Coordinates southwest = 1;
+  Coordinates northeast = 2;
+}
+
+// PaginationRequest provides cursor-based pagination
+message PaginationRequest {
+  int32 page_size = 1;    // Max items per page (default: 50, max: 1000)
+  string page_token = 2;  // Token for next page
+}
+
+// PaginationResponse contains pagination metadata
+message PaginationResponse {
+  string next_page_token = 1;
+  int32 total_count = 2;
+  bool has_more = 3;
+}
+
+// SensorStatus represents the operational status of a sensor
+enum SensorStatus {
+  SENSOR_STATUS_UNSPECIFIED = 0;
+  SENSOR_STATUS_ACTIVE = 1;
+  SENSOR_STATUS_INACTIVE = 2;
+  SENSOR_STATUS_MAINTENANCE = 3;
+  SENSOR_STATUS_ERROR = 4;
+}
+
+// SensorType categorizes different types of sensors
+enum SensorType {
+  SENSOR_TYPE_UNSPECIFIED = 0;
+  SENSOR_TYPE_GPS_TRACKER = 1;
+  SENSOR_TYPE_WEATHER_STATION = 2;
+  SENSOR_TYPE_VEHICLE_TRACKER = 3;
+  SENSOR_TYPE_IOT_DEVICE = 4;
+}
+
+// SortOrder for query results
+enum SortOrder {
+  SORT_ORDER_UNSPECIFIED = 0;
+  SORT_ORDER_ASC = 1;
+  SORT_ORDER_DESC = 2;
+}
+
+// HealthStatus represents service health
+enum HealthStatus {
+  HEALTH_STATUS_UNSPECIFIED = 0;
+  HEALTH_STATUS_HEALTHY = 1;
+  HEALTH_STATUS_DEGRADED = 2;
+  HEALTH_STATUS_UNHEALTHY = 3;
+}

@@ -1,0 +1,178 @@
+syntax = "proto3";
+
+package gridtelemetry.v1;
+
+option go_package = "github.com/andrewdeandrade/gridtelemetry/api/v1/proto";
+
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/field_mask.proto";
+import "api/v1/proto/common.proto";
+import "api/v1/proto/errors.proto";
+
+// Sensor represents a GPS sensor device
+message Sensor {
+  string id = 1;                              // UUIDv7 format
+  string name = 2;                            // Human-readable name (animal-based)
+  string description = 3;                     // Optional description
+  SensorType type = 4;                        // Type of sensor
+  SensorStatus status = 5;                    // Current operational status
+  Coordinates location = 6;                   // Current GPS coordinates
+  google.protobuf.Timestamp created_at = 7;   // Creation timestamp
+  google.protobuf.Timestamp updated_at = 8;   // Last update timestamp
+  google.protobuf.Timestamp last_seen = 9;    // Last activity timestamp
+  map<string, string> metadata = 10;          // Additional key-value data
+  double battery_level = 11;                  // Battery percentage (0.0-100.0)
+  string firmware_version = 12;               // Current firmware version
+  string owner_id = 13;                       // Owner/tenant identifier
+}
+
+// CreateSensorRequest creates a new sensor
+message CreateSensorRequest {
+  string name = 1;                  // Required: Human-readable name
+  string description = 2;           // Optional description
+  SensorType type = 3;              // Required: Type of sensor
+  Coordinates location = 4;         // Required: Initial GPS coordinates
+  map<string, string> metadata = 5; // Optional additional data
+  string owner_id = 6;              // Required: Owner/tenant identifier
+}
+
+// CreateSensorResponse returns the created sensor
+message CreateSensorResponse {
+  oneof result {
+    Sensor sensor = 1;
+    ErrorResponse error = 2;
+  }
+}
+
+// GetSensorRequest retrieves a sensor by ID
+message GetSensorRequest {
+  string id = 1; // Required: UUIDv7 sensor identifier
+}
+
+// GetSensorResponse returns the requested sensor
+message GetSensorResponse {
+  oneof result {
+    Sensor sensor = 1;
+    ErrorResponse error = 2;
+  }
+}
+
+// UpdateSensorRequest updates an existing sensor
+message UpdateSensorRequest {
+  string id = 1;                              // Required: UUIDv7 sensor identifier
+  string name = 2;                            // Optional: Updated name
+  string description = 3;                     // Optional: Updated description
+  SensorStatus status = 4;                    // Optional: Updated status
+  Coordinates location = 5;                   // Optional: Updated coordinates
+  map<string, string> metadata = 6;           // Optional: Updated metadata
+  double battery_level = 7;                   // Optional: Updated battery level
+  string firmware_version = 8;                // Optional: Updated firmware version
+  google.protobuf.FieldMask update_mask = 9;  // Fields to update
+}
+
+// UpdateSensorResponse returns the updated sensor
+message UpdateSensorResponse {
+  oneof result {
+    Sensor sensor = 1;
+    ErrorResponse error = 2;
+  }
+}
+
+// DeleteSensorRequest deletes a sensor by ID
+message DeleteSensorRequest {
+  string id = 1; // Required: UUIDv7 sensor identifier
+}
+
+// DeleteSensorResponse confirms deletion
+message DeleteSensorResponse {
+  oneof result {
+    bool success = 1;
+    ErrorResponse error = 2;
+  }
+}
+
+// ListSensorsRequest lists sensors with filtering and pagination
+message ListSensorsRequest {
+  PaginationRequest pagination = 1;           // Pagination parameters
+  string owner_id = 2;                        // Filter by owner/tenant
+  repeated SensorStatus statuses = 3;         // Filter by status(es)
+  repeated SensorType types = 4;              // Filter by type(s)
+  BoundingBox bounding_box = 5;              // Geographic filter
+  string name_prefix = 6;                     // Filter by name prefix
+  google.protobuf.Timestamp updated_after = 7; // Filter by update time
+  string sort_by = 8;                         // Sort field (name, created_at, updated_at, location)
+  SortOrder sort_order = 9;                   // Sort direction
+}
+
+// ListSensorsResponse returns a list of sensors
+message ListSensorsResponse {
+  oneof result {
+    SensorList sensors = 1;
+    ErrorResponse error = 2;
+  }
+}
+
+// SensorList contains sensors and pagination info
+message SensorList {
+  repeated Sensor sensors = 1;
+  PaginationResponse pagination = 2;
+}
+
+// SearchSensorsRequest performs spatial queries
+message SearchSensorsRequest {
+  oneof query {
+    BoundingBox bounding_box = 1;     // Rectangle search
+    RadiusSearch radius_search = 2;   // Circle search
+    PolygonSearch polygon_search = 3; // Polygon search
+  }
+  PaginationRequest pagination = 4;
+  repeated SensorStatus statuses = 5;
+  repeated SensorType types = 6;
+  string owner_id = 7;
+}
+
+// RadiusSearch performs circular geographic search
+message RadiusSearch {
+  Coordinates center = 1;
+  double radius_meters = 2;
+}
+
+// PolygonSearch performs polygon-based geographic search
+message PolygonSearch {
+  repeated Coordinates vertices = 1; // Polygon vertices (minimum 3)
+}
+
+// SearchSensorsResponse returns spatially filtered sensors
+message SearchSensorsResponse {
+  oneof result {
+    SensorList sensors = 1;
+    ErrorResponse error = 2;
+  }
+}
+
+// UpdateSensorLocationRequest updates sensor GPS coordinates
+message UpdateSensorLocationRequest {
+  string id = 1;              // Required: UUIDv7 sensor identifier
+  Coordinates location = 2;   // Required: New GPS coordinates
+  double battery_level = 3;   // Optional: Updated battery level
+}
+
+// UpdateSensorLocationResponse confirms location update
+message UpdateSensorLocationResponse {
+  oneof result {
+    Sensor sensor = 1;
+    ErrorResponse error = 2;
+  }
+}
+
+// BatchUpdateSensorsRequest updates multiple sensors
+message BatchUpdateSensorsRequest {
+  repeated UpdateSensorRequest updates = 1; // Batch of updates
+}
+
+// BatchUpdateSensorsResponse returns batch update results
+message BatchUpdateSensorsResponse {
+  repeated UpdateSensorResponse results = 1;
+  int32 successful_updates = 2;
+  int32 failed_updates = 3;
+}
