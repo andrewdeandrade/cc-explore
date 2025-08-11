@@ -37,6 +37,8 @@ print_warning() {
 DOCKER_COMPOSE_FILE="${PROJECT_ROOT}/docker/docker-compose.yaml"
 SERVICE_HTTP_URL="http://localhost:8000"
 SERVICE_GRPC_URL="localhost:9000"
+KAFKA_BROKERS="localhost:9092"
+LOG_TOPIC="gridtelemetry-logs"
 MAX_STARTUP_WAIT=120  # seconds
 HEALTH_CHECK_INTERVAL=5  # seconds
 
@@ -54,7 +56,9 @@ show_help() {
     echo "  setup       Setup test environment only"
     echo "  cleanup     Cleanup test environment only"
     echo "  status      Check service health status"
-    echo "  logs        Show service logs"
+    echo "  logs        Show service logs (Docker Compose)"
+    echo "  kafka-logs  Show structured logs from Kafka"
+    echo "  logs-follow Follow logs in real-time from Kafka"
     echo "  help        Show this help message"
     echo ""
     echo "Options:"
@@ -63,11 +67,19 @@ show_help() {
     echo "  --verbose      Enable verbose output"
     echo "  --parallel     Run tests in parallel (when supported)"
     echo ""
+    echo "Log Options (for kafka-logs and logs-follow):"
+    echo "  --level=LEVEL  Filter by log level (debug,info,warn,error)"
+    echo "  --service=SVC  Filter by service name"
+    echo "  --since=TIME   Show logs since timestamp (e.g., 2024-01-01T10:00:00Z)"
+    echo "  --lines=N      Show last N log messages (default: 100)"
+    echo ""
     echo "Examples:"
     echo "  $0 run                    # Full E2E test suite"
     echo "  $0 lifecycle --verbose    # Lifecycle tests with verbose output"
     echo "  $0 setup                  # Just start services"
     echo "  $0 cleanup                # Just stop services"
+    echo "  $0 kafka-logs --level=error --lines=50    # Show last 50 error logs"
+    echo "  $0 logs-follow --service=gridtelemetry     # Follow logs for specific service"
     echo ""
 }
 
@@ -238,16 +250,182 @@ run_all_tests() {
     fi
 }
 
+# Function to check if Kafka is available
+check_kafka_availability() {
+    print_status "Checking Kafka availability..."
+    
+    # Check if Kafka container is running
+    if ! docker-compose -f "$DOCKER_COMPOSE_FILE" ps kafka | grep -q "Up"; then
+        print_error "Kafka service is not running. Start services first with: $0 setup"
+        return 1
+    fi
+    
+    # Check if Kafka is responding
+    local kafka_check_cmd="docker exec gridtelemetry-kafka kafka-broker-api-versions --bootstrap-server localhost:9092"
+    if ! $kafka_check_cmd >/dev/null 2>&1; then
+        print_error "Kafka is not responding. Please wait for services to fully start."
+        return 1
+    fi
+    
+    return 0
+}
+
+# Function to format JSON log entry for readable output
+format_log_entry() {
+    local json_log="$1"
+    
+    # Extract key fields from JSON log using jq if available, otherwise use sed/grep
+    if command -v jq >/dev/null 2>&1; then
+        local timestamp=$(echo "$json_log" | jq -r '.timestamp // .ts // .time // "N/A"' 2>/dev/null)
+        local level=$(echo "$json_log" | jq -r '.level // .lvl // "INFO"' 2>/dev/null | tr '[:lower:]' '[:upper:]')
+        local service=$(echo "$json_log" | jq -r '.service // .component // "gridtelemetry"' 2>/dev/null)
+        local message=$(echo "$json_log" | jq -r '.message // .msg // .log // .' 2>/dev/null)
+        
+        # Format with colors
+        local level_color=""
+        case "$level" in
+            "ERROR") level_color="$RED" ;;
+            "WARN"|"WARNING") level_color="$YELLOW" ;;
+            "INFO") level_color="$GREEN" ;;
+            "DEBUG") level_color="$BLUE" ;;
+            *) level_color="$NC" ;;
+        esac
+        
+        echo -e "${BLUE}[$timestamp]${NC} ${level_color}[$level]${NC} ${BOLD}[$service]${NC} $message"
+    else
+        # Fallback without jq - just print the raw JSON with basic formatting
+        echo -e "${BLUE}[LOG]${NC} $json_log"
+    fi
+}
+
+# Function to apply log filtering
+should_include_log() {
+    local log_entry="$1"
+    
+    # Filter by log level if specified
+    if [ -n "$LOG_LEVEL" ]; then
+        if command -v jq >/dev/null 2>&1; then
+            local entry_level=$(echo "$log_entry" | jq -r '.level // .lvl // "info"' 2>/dev/null | tr '[:upper:]' '[:lower:]')
+            local filter_level=$(echo "$LOG_LEVEL" | tr '[:upper:]' '[:lower:]')
+            
+            # Simple level filtering (debug < info < warn < error)
+            case "$filter_level" in
+                "debug") ;; # Include all levels
+                "info") 
+                    if [ "$entry_level" = "debug" ]; then return 1; fi ;;
+                "warn"|"warning") 
+                    if [ "$entry_level" = "debug" ] || [ "$entry_level" = "info" ]; then return 1; fi ;;
+                "error") 
+                    if [ "$entry_level" != "error" ]; then return 1; fi ;;
+            esac
+        fi
+    fi
+    
+    # Filter by service if specified
+    if [ -n "$LOG_SERVICE" ]; then
+        if command -v jq >/dev/null 2>&1; then
+            local entry_service=$(echo "$log_entry" | jq -r '.service // .component // "gridtelemetry"' 2>/dev/null)
+            if ! echo "$entry_service" | grep -qi "$LOG_SERVICE"; then
+                return 1
+            fi
+        fi
+    fi
+    
+    return 0
+}
+
+# Function to show Kafka logs (batch mode)
+show_kafka_logs() {
+    if ! check_kafka_availability; then
+        return 1
+    fi
+    
+    print_status "Showing Kafka logs from topic: $LOG_TOPIC"
+    if [ -n "$LOG_LEVEL" ]; then
+        print_status "Filtering by level: $LOG_LEVEL"
+    fi
+    if [ -n "$LOG_SERVICE" ]; then
+        print_status "Filtering by service: $LOG_SERVICE"
+    fi
+    
+    local kafka_cmd="docker exec -i gridtelemetry-kafka kafka-console-consumer --bootstrap-server localhost:9092 --topic $LOG_TOPIC --from-beginning --max-messages $LOG_LINES"
+    
+    # Add timestamp filtering if specified
+    if [ -n "$LOG_SINCE" ]; then
+        print_status "Filtering logs since: $LOG_SINCE"
+        # Note: Kafka doesn't support native timestamp filtering in console consumer
+        # This would require a more sophisticated consumer implementation
+        print_warning "Timestamp filtering not yet implemented for batch mode"
+    fi
+    
+    print_status "Consuming up to $LOG_LINES messages..."
+    echo ""
+    
+    # Process each log line
+    local line_count=0
+    $kafka_cmd 2>/dev/null | while IFS= read -r log_line; do
+        if should_include_log "$log_line"; then
+            format_log_entry "$log_line"
+            line_count=$((line_count + 1))
+        fi
+    done
+    
+    if [ $? -ne 0 ]; then
+        print_error "Failed to consume logs from Kafka. Check if topic '$LOG_TOPIC' exists."
+        return 1
+    fi
+}
+
+# Function to follow Kafka logs (streaming mode)
+follow_kafka_logs() {
+    if ! check_kafka_availability; then
+        return 1
+    fi
+    
+    print_status "Following Kafka logs from topic: $LOG_TOPIC (Press Ctrl+C to stop)"
+    if [ -n "$LOG_LEVEL" ]; then
+        print_status "Filtering by level: $LOG_LEVEL"
+    fi
+    if [ -n "$LOG_SERVICE" ]; then
+        print_status "Filtering by service: $LOG_SERVICE"
+    fi
+    echo ""
+    
+    local kafka_cmd="docker exec -i gridtelemetry-kafka kafka-console-consumer --bootstrap-server localhost:9092 --topic $LOG_TOPIC"
+    
+    # Start from latest messages for follow mode
+    kafka_cmd="$kafka_cmd --offset latest"
+    
+    # Set up signal handling
+    trap 'print_status "Stopping log follow..."; exit 0' INT TERM
+    
+    # Process each log line in real-time
+    $kafka_cmd 2>/dev/null | while IFS= read -r log_line; do
+        if should_include_log "$log_line"; then
+            format_log_entry "$log_line"
+        fi
+    done
+    
+    if [ $? -ne 0 ]; then
+        print_error "Failed to follow logs from Kafka. Check if topic '$LOG_TOPIC' exists."
+        return 1
+    fi
+}
+
 # Parse command line arguments
 COMMAND="run"
 NO_SETUP=false
 NO_CLEANUP=false
 VERBOSE=false
 PARALLEL=false
+LOG_LEVEL=""
+LOG_SERVICE=""
+LOG_SINCE=""
+LOG_LINES="100"
 
 while [[ $# -gt 0 ]]; do
     case $1 in
-        run|lifecycle|spatial|errors|setup|cleanup|status|logs|help)
+        run|lifecycle|spatial|errors|setup|cleanup|status|logs|kafka-logs|logs-follow|help)
             COMMAND="$1"
             shift
             ;;
@@ -265,6 +443,22 @@ while [[ $# -gt 0 ]]; do
             ;;
         --parallel)
             PARALLEL=true
+            shift
+            ;;
+        --level=*)
+            LOG_LEVEL="${1#*=}"
+            shift
+            ;;
+        --service=*)
+            LOG_SERVICE="${1#*=}"
+            shift
+            ;;
+        --since=*)
+            LOG_SINCE="${1#*=}"
+            shift
+            ;;
+        --lines=*)
+            LOG_LINES="${1#*=}"
             shift
             ;;
         *)
@@ -287,6 +481,14 @@ case "$COMMAND" in
         ;;
     logs)
         show_logs
+        exit $?
+        ;;
+    kafka-logs)
+        show_kafka_logs
+        exit $?
+        ;;
+    logs-follow)
+        follow_kafka_logs
         exit $?
         ;;
     setup)

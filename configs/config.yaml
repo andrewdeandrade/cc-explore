@@ -30,4 +30,11 @@ telemetry:
   logging:
     level: info
     format: json
-    output: stdout
+    outputs:
+      - type: stdout
+      - type: kafka
+        brokers: 
+          - localhost:9092
+        topic: gridtelemetry-logs
+        async: true
+        compression: gzip

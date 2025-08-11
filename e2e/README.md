@@ -63,6 +63,54 @@ Validates error handling and system resilience:
 - **Concurrent Conflicts** - Race condition handling
 - **Service Unavailability** - Network failure scenarios
 
+## 📝 Structured Logging with Kafka
+
+The GridTelemetry service produces structured JSON logs to Kafka using uber-go/zap. This enables centralized log aggregation and real-time monitoring during E2E tests.
+
+### Log Infrastructure
+
+- **Kafka Topic**: `gridtelemetry-logs`  
+- **Format**: JSON with structured fields (`timestamp`, `level`, `service`, `message`)
+- **Compression**: Gzip for efficient storage
+- **Async Logging**: Non-blocking log production
+
+### Viewing Logs During E2E Tests
+
+```bash
+# Show recent structured logs from Kafka
+./e2e/run_tests.sh kafka-logs
+
+# Follow logs in real-time (like tail -f)
+./e2e/run_tests.sh logs-follow
+
+# Filter by log level
+./e2e/run_tests.sh kafka-logs --level=error
+./e2e/run_tests.sh logs-follow --level=warn
+
+# Filter by service component
+./e2e/run_tests.sh kafka-logs --service=gridtelemetry
+./e2e/run_tests.sh logs-follow --service=database
+
+# Limit number of log messages
+./e2e/run_tests.sh kafka-logs --lines=50
+
+# Combine filters for precise debugging
+./e2e/run_tests.sh logs-follow --level=error --service=gridtelemetry
+```
+
+### Log Format Example
+
+```json
+{
+  "timestamp": "2024-01-15T10:30:45.123Z",
+  "level": "info",
+  "service": "gridtelemetry",
+  "message": "Sensor registered successfully",
+  "sensor_id": "01933f4c-4c4c-7891-9b45-123456789abc",
+  "location": {"lat": 37.7749, "lng": -122.4194}
+}
+```
+
 ## 🚀 Quick Start
 
 ### Prerequisites
@@ -80,6 +128,7 @@ Services started:
 - Redis: `localhost:6379`
 - Prometheus: `localhost:9090`
 - Grafana: `localhost:3000`
+- Kafka: `localhost:9092` with Kafka UI on `localhost:8082`
 
 ### Running Tests
 
@@ -236,6 +285,23 @@ docker exec -it gridtelemetry_postgres psql -U gridtelemetry -d gridtelemetry -c
 
 # Individual test with Bazel
 bazel test //e2e/tests:sensor_lifecycle_test --test_output=all --test_arg=-v
+```
+
+### Kafka Log Debugging
+
+```bash
+# Check if Kafka is receiving logs
+./e2e/run_tests.sh kafka-logs --lines=10
+
+# Monitor logs while running tests (run in separate terminal)
+./e2e/run_tests.sh logs-follow &
+./e2e/run_tests.sh lifecycle --no-cleanup
+
+# Debug specific errors during test execution
+./e2e/run_tests.sh logs-follow --level=error --service=gridtelemetry
+
+# View Kafka topics and messages in web UI
+open http://localhost:8082  # Kafka UI
 ```
 
 ## 🏗️ Framework Architecture
