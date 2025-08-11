@@ -12,3 +12,21 @@ gazelle(
     ],
     command = "update-repos",
 )
+
+# Convenience aliases for power users who prefer Bazel commands
+# These provide the same functionality as build.sh but via pure Bazel
+
+alias(
+    name = "build",
+    actual = "//cmd/gridtelemetry-service:gridtelemetry-service",
+)
+
+alias(
+    name = "test",
+    actual = "//...:all",
+)
+
+alias(
+    name = "docker-image", 
+    actual = "//cmd/gridtelemetry-service:gridtelemetry-service-image",
+)

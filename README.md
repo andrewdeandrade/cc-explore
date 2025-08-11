@@ -2,7 +2,7 @@
 
 A secure, scalable multi-service architecture for GPS sensor management built with modern cloud-native technologies.
 
-## =€ Quick Start
+## =ï¿½ Quick Start
 
 ### New Developer Setup
 
@@ -29,7 +29,7 @@ cd gridtelemetry
 ./build.sh docker-up
 ```
 
-## <× Architecture
+## <ï¿½ Architecture
 
 **Microservice Architecture** with spatial data management:
 
@@ -49,11 +49,11 @@ cd gridtelemetry
  **Full Observability** - Prometheus, Grafana, Jaeger tracing  
  **Production Ready** - Security scanning, linting, comprehensive validation  
 
-## =à Development
+## =ï¿½ Development
 
 ### Build System
 
-This project uses **Bazel** for build automation:
+This project uses **Bazel** with a developer-friendly wrapper script:
 
 ```bash
 ./build.sh help              # Show all commands
@@ -64,7 +64,39 @@ This project uses **Bazel** for build automation:
 ./build.sh validate          # Full project validation
 ```
 
+**Why use `build.sh` instead of direct Bazel?**
+- **Intuitive commands**: `./build.sh test` vs `bazel test //... --test_output=all`
+- **Workflow automation**: `validate` combines multiple steps
+- **Cross-platform**: Handles OS differences and provides consistent output
+- **Tool integration**: Cleanly manages Docker, deployment, and non-Bazel operations
+
 **Installation**: See `INSTALL_BAZEL.md` for Bazel setup instructions.
+
+#### Advanced Bazel Usage
+
+For power users who prefer direct Bazel commands:
+
+```bash
+# Convenient aliases (same as build.sh commands)
+bazel build //:build                # Build the service
+bazel test //:test --test_output=all # Run all tests  
+bazel build //:docker-image         # Build Docker image
+
+# Full target paths
+bazel build //cmd/gridtelemetry-service:gridtelemetry-service
+bazel test //... --test_output=all
+bazel build //cmd/gridtelemetry-service:gridtelemetry-service-image
+
+# Code generation
+bazel run //:gazelle                # Generate BUILD files
+bazel run //:gazelle-update-repos   # Update Go dependencies
+
+# Utilities
+bazel query //...                   # Query available targets
+bazel clean --expunge               # Clean all artifacts
+```
+
+**Note**: The convenient aliases provide the same core functionality as `build.sh` but without the workflow orchestration, error handling, and tool integrations.
 
 ### Development Workflow
 
@@ -104,7 +136,7 @@ PostgreSQL with PostGIS spatial extension:
 - **Triggers**: Automatic coordinate sync and timestamp updates
 - **Views**: Pre-built queries for common operations
 
-## >ê Testing
+## >ï¿½ Testing
 
 ### Test Strategy
 
@@ -120,7 +152,7 @@ PostgreSQL with PostGIS spatial extension:
 ./build.sh coverage          # Generate coverage report
 ```
 
-## =Ê API
+## =ï¿½ API
 
 ### gRPC Services
 
@@ -165,7 +197,7 @@ Three-tier error system:
 - **shellcheck** - Shell script linting
 - **protoc** - Protocol buffer compiler
 
-## =¢ Deployment
+## =ï¿½ Deployment
 
 ### Kubernetes (GKE)
 
@@ -186,7 +218,7 @@ Production deployment on Google Kubernetes Engine:
 docker run -p 8000:8000 -p 9000:9000 gridtelemetry:latest
 ```
 
-## =Ú Documentation
+## =ï¿½ Documentation
 
 - **[Developer Setup](docs/DEVELOPER_SETUP.md)** - Environment setup with Claude Code
 - **[Bazel Installation](INSTALL_BAZEL.md)** - Build system setup
@@ -200,10 +232,10 @@ docker run -p 8000:8000 -p 9000:9000 gridtelemetry:latest
 3. **Run Tests**: `./build.sh validate` before committing
 4. **Submit PR**: Include tests and documentation updates
 
-## =Ä License
+## =ï¿½ License
 
 [Add your license here]
 
 ---
 
-**<¯ Ready to start?** Follow the [Developer Setup Guide](docs/DEVELOPER_SETUP.md) to get your environment running in minutes!
+**<ï¿½ Ready to start?** Follow the [Developer Setup Guide](docs/DEVELOPER_SETUP.md) to get your environment running in minutes!

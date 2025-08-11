@@ -1,7 +1,17 @@
 #!/bin/bash
 
-# GridTelemetry Bazel Build Script
-# This script replaces the Makefile functionality with Bazel commands
+# GridTelemetry Build Script
+# 
+# This script provides a developer-friendly interface to the Bazel build system.
+# It wraps Bazel commands with intuitive names and handles workflow orchestration.
+#
+# Why use this script instead of direct Bazel commands?
+# - User-friendly commands: `./build.sh test` vs `bazel test //... --test_output=all`
+# - Workflow automation: `validate` runs deps + generate + lint + test + build
+# - Cross-platform compatibility and consistent error handling
+# - Integration with non-Bazel tools (Docker Compose, deployment scripts)
+#
+# For direct Bazel usage, see README.md "Advanced Bazel Usage" section.
 
 set -e
 

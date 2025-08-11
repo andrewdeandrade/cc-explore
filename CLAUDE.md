@@ -13,9 +13,20 @@ This repository implements a comprehensive secure multi-service GridTelemetry ar
 - **Docker containerization** with comprehensive observability stack
 - **Kubernetes deployment** ready for Google Cloud GKE
 
-## Development Commands
+## Build System Design
 
-The project uses **Bazel** build system with a wrapper script:
+The project uses **Bazel** with a developer-friendly wrapper script (`build.sh`).
+
+**Design Decision:** Keep `build.sh` as the primary developer interface rather than requiring direct Bazel commands.
+
+**Rationale:**
+- **Developer Experience**: `./build.sh test` is more intuitive than `bazel test //... --test_output=all`
+- **Workflow Orchestration**: Commands like `validate` combine multiple Bazel operations
+- **Cross-platform Consistency**: Script handles OS differences and provides uniform output
+- **Tool Integration**: Cleanly manages Docker Compose, deployment scripts, and other non-Bazel operations
+- **Industry Practice**: Follows patterns used by major projects (Kubernetes, TensorFlow)
+
+## Development Commands
 
 - `./build.sh build` - Build the service binary
 - `./build.sh test` - Run all tests (unit, integration)
@@ -25,6 +36,7 @@ The project uses **Bazel** build system with a wrapper script:
 - `./build.sh validate` - Full project validation
 - `./build.sh help` - Show all available commands
 
+**Advanced users** can use direct Bazel commands (see README.md "Advanced Bazel Usage").
 **Installation:** See `INSTALL_BAZEL.md` for Bazel installation instructions.
 
 ## Architecture
