@@ -72,8 +72,12 @@ CREATE INDEX IF NOT EXISTS idx_sensors_deleted_at ON sensors (deleted_at);
 CREATE INDEX IF NOT EXISTS idx_sensors_active ON sensors (created_at DESC) 
 WHERE deleted_at IS NULL AND status = 'active';
 
--- Create composite index for spatial queries with filters
-CREATE INDEX IF NOT EXISTS idx_sensors_spatial_filtered ON sensors USING GIST (location, owner_id)
+-- Create spatial index for location queries
+CREATE INDEX IF NOT EXISTS idx_sensors_spatial ON sensors USING GIST (location)
+WHERE deleted_at IS NULL;
+
+-- Create btree index for owner filtering
+CREATE INDEX IF NOT EXISTS idx_sensors_owner ON sensors (owner_id)
 WHERE deleted_at IS NULL;
 
 -- Create GIN index on metadata for JSON queries
@@ -105,7 +109,7 @@ BEGIN
     -- Only update geometry if lat/lng changed but not geometry
     IF (TG_OP = 'UPDATE' AND (OLD.latitude != NEW.latitude OR OLD.longitude != NEW.longitude) AND ST_Equals(OLD.location, NEW.location)) 
        OR (TG_OP = 'INSERT' AND NEW.location IS NULL) THEN
-        NEW.location = ST_SetSRID(ST_MakePoint(NEW.longitude, NEW.latitude, COALESCE(NEW.altitude, 0.0)), 4326);
+        NEW.location = ST_SetSRID(ST_MakePoint(NEW.longitude, NEW.latitude), 4326);
         NEW.updated_at = CURRENT_TIMESTAMP;
     END IF;
     RETURN NEW;
@@ -156,9 +160,9 @@ BEGIN
     -- Only create sample data if no sensors exist
     IF (SELECT COUNT(*) FROM sensors) = 0 THEN
         FOR i IN 1..50 LOOP
-            animal_name := animal_names[1 + (RANDOM() * array_length(animal_names, 1))::INTEGER];
-            sensor_type_val := types[1 + (RANDOM() * array_length(types, 1))::INTEGER];
-            sensor_status_val := statuses[1 + (RANDOM() * array_length(statuses, 1))::INTEGER];
+            animal_name := animal_names[1 + floor(RANDOM() * array_length(animal_names, 1))::INTEGER];
+            sensor_type_val := types[1 + floor(RANDOM() * array_length(types, 1))::INTEGER];
+            sensor_status_val := statuses[1 + floor(RANDOM() * array_length(statuses, 1))::INTEGER];
             
             -- Generate random coordinates (roughly covering world)
             random_lat := -90 + (RANDOM() * 180);

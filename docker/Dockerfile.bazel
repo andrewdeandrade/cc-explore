@@ -1,9 +1,10 @@
 # Multi-stage Dockerfile using Bazel for GridTelemetry service
 
 # Build stage using Bazel
-FROM gcr.io/bazel-public/bazel:6.3.2 AS builder
+FROM gcr.io/bazel-public/bazel:7.4.1 AS builder
 
-# Install additional dependencies
+# Install additional dependencies (run as root)
+USER root
 RUN apt-get update && apt-get install -y \
     git \
     ca-certificates \
@@ -12,9 +13,8 @@ RUN apt-get update && apt-get install -y \
 # Set working directory
 WORKDIR /app
 
-# Copy workspace files
-COPY WORKSPACE BUILD.bazel .bazelrc .bazelignore ./
-COPY deps.bzl ./
+# Copy Bzlmod workspace files
+COPY MODULE.bazel MODULE.bazel.lock BUILD.bazel .bazelrc .bazelignore ./
 
 # Copy source code
 COPY . .

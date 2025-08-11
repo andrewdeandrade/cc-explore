@@ -130,6 +130,14 @@ Services started:
 - Grafana: `localhost:3000`
 - Kafka: `localhost:9092` with Kafka UI on `localhost:8082`
 
+**To stop all services:**
+```bash
+# From project root
+./build.sh docker-down
+```
+
+> **Note:** The `docker-up` command runs in the background (detached mode). You cannot stop services with Ctrl+C - you must use `docker-down` to properly stop and remove all containers and volumes.
+
 ### Running Tests
 
 ```bash
