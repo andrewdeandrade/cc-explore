@@ -1,6 +1,5 @@
 load("@rules_proto//proto:defs.bzl", "proto_library")
 load("@rules_go//proto:def.bzl", "go_proto_library")
-load("@rules_go//go:def.bzl", "go_library")
 
 # Proto libraries
 proto_library(
@@ -13,7 +12,7 @@ proto_library(
     name = "common_proto",
     srcs = ["common.proto"],
     visibility = ["//visibility:public"],
-    deps = ["@com_google_protobuf//:timestamp_proto"],
+    deps = ["@protobuf//:timestamp_proto"],
 )
 
 proto_library(
@@ -23,8 +22,8 @@ proto_library(
     deps = [
         ":common_proto",
         ":errors_proto",
-        "@com_google_protobuf//:field_mask_proto",
-        "@com_google_protobuf//:timestamp_proto",
+        "@protobuf//:field_mask_proto",
+        "@protobuf//:timestamp_proto",
     ],
 )
 
@@ -35,7 +34,7 @@ proto_library(
     deps = [
         ":common_proto",
         ":sensor_proto",
-        "@com_google_protobuf//:empty_proto",
+        "@protobuf//:empty_proto",
     ],
 )
 
@@ -80,14 +79,6 @@ go_proto_library(
     ],
 )
 
-# Combined Go library
-go_library(
-    name = "proto",
-    embed = [":proto_go_proto"],
-    importpath = "github.com/andrewdeandrade/gridtelemetry/api/v1/proto",
-    visibility = ["//visibility:public"],
-)
-
 proto_library(
     name = "proto_proto",
     srcs = [
@@ -98,8 +89,8 @@ proto_library(
     ],
     visibility = ["//visibility:public"],
     deps = [
-        "@com_google_protobuf//:empty_proto",
-        "@com_google_protobuf//:field_mask_proto",
-        "@com_google_protobuf//:timestamp_proto",
+        "@protobuf//:empty_proto",
+        "@protobuf//:field_mask_proto",
+        "@protobuf//:timestamp_proto",
     ],
 )

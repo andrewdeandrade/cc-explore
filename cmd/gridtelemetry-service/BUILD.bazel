@@ -9,7 +9,7 @@ go_library(
     visibility = ["//visibility:private"],
     deps = [
         "//internal/biz",
-        "//internal/conf",
+        "//internal/conf:conf_go_proto",
         "//internal/data",
         "//internal/service",
         "@com_github_go_kratos_kratos_v2//:kratos",
