@@ -1,0 +1,12 @@
+load("@io_bazel_rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "fuzzing",
+    srcs = ["sensor.go"],
+    importpath = "github.com/andrewdeandrade/gridtelemetry/test/fuzzing",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//internal/biz",
+        "@com_github_google_uuid//:uuid",
+    ],
+)

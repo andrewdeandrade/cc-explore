@@ -1,0 +1,22 @@
+load("@io_bazel_rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "service",
+    srcs = [
+        "converter.go",
+        "health.go",
+        "metrics.go",
+        "register.go",
+        "sensor.go",
+    ],
+    importpath = "github.com/andrewdeandrade/gridtelemetry/internal/service",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//api/v1/proto",
+        "//internal/biz",
+        "@com_github_go_kratos_kratos_v2//log",
+        "@com_github_go_kratos_kratos_v2//transport/grpc",
+        "@com_github_go_kratos_kratos_v2//transport/http",
+        "@org_golang_google_protobuf//types/known/timestamppb",
+    ],
+)

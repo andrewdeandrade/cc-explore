@@ -1,0 +1,292 @@
+#!/bin/bash
+
+# GridTelemetry Bazel Build Script
+# This script replaces the Makefile functionality with Bazel commands
+
+set -e
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR"
+
+# Colors for output
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+NC='\033[0m' # No Color
+
+# Helper function to print colored output
+print_status() {
+    echo -e "${BLUE}[GridTelemetry]${NC} $1"
+}
+
+print_success() {
+    echo -e "${GREEN}[SUCCESS]${NC} $1"
+}
+
+print_error() {
+    echo -e "${RED}[ERROR]${NC} $1"
+}
+
+print_warning() {
+    echo -e "${YELLOW}[WARNING]${NC} $1"
+}
+
+# Help function
+show_help() {
+    echo "GridTelemetry Bazel Build Script"
+    echo ""
+    echo "Usage: $0 [command]"
+    echo ""
+    echo "Available commands:"
+    echo "  help              Display this help message"
+    echo "  deps              Update dependencies from go.mod"
+    echo "  generate          Generate protobuf files and BUILD files"
+    echo "  build             Build the service binary"
+    echo "  test              Run all tests"
+    echo "  test-unit         Run unit tests only"
+    echo "  test-integration  Run integration tests"
+    echo "  lint              Run linting tools"
+    echo "  format            Format code"
+    echo "  clean             Clean build artifacts"
+    echo "  docker-build      Build Docker image"
+    echo "  docker-up         Start services with Docker Compose"
+    echo "  docker-down       Stop services with Docker Compose"
+    echo "  coverage          Generate test coverage report"
+    echo "  security          Run security checks"
+    echo "  validate          Validate entire project"
+    echo ""
+}
+
+# Update dependencies from go.mod
+update_deps() {
+    print_status "Updating dependencies from go.mod..."
+    bazel run //:gazelle-update-repos
+    print_success "Dependencies updated"
+}
+
+# Generate protobuf files and BUILD files
+generate() {
+    print_status "Generating protobuf files and BUILD files..."
+    bazel run //:gazelle
+    print_success "Code generation completed"
+}
+
+# Build the service
+build_service() {
+    print_status "Building GridTelemetry service..."
+    bazel build //cmd/gridtelemetry-service:gridtelemetry-service
+    print_success "Service built successfully"
+    
+    # Copy binary to bin/ directory for compatibility
+    mkdir -p bin/
+    cp bazel-bin/cmd/gridtelemetry-service/gridtelemetry-service_/gridtelemetry-service bin/
+    print_status "Binary copied to bin/gridtelemetry-service"
+}
+
+# Run all tests
+run_tests() {
+    print_status "Running all tests..."
+    bazel test //... --test_output=all
+    print_success "All tests passed"
+}
+
+# Run unit tests only
+run_unit_tests() {
+    print_status "Running unit tests..."
+    bazel test //internal/biz:biz_test --test_output=all
+    print_success "Unit tests passed"
+}
+
+# Run integration tests
+run_integration_tests() {
+    print_status "Running integration tests..."
+    bazel test //... --test_tag_filters=integration --test_output=all
+    print_success "Integration tests passed"
+}
+
+# Run linting
+run_lint() {
+    print_status "Running linting tools..."
+    
+    # Go linting with golangci-lint
+    if command -v golangci-lint &> /dev/null; then
+        golangci-lint run ./...
+        print_success "Go linting completed"
+    else
+        print_warning "golangci-lint not found, skipping Go linting"
+    fi
+    
+    # Secret detection with gitleaks
+    if command -v gitleaks &> /dev/null; then
+        gitleaks detect --source . -v
+        print_success "Secret detection completed"
+    else
+        print_warning "gitleaks not found, skipping secret detection"
+    fi
+    
+    # Shell script linting
+    if command -v shellcheck &> /dev/null; then
+        find . -name "*.sh" -type f | xargs shellcheck
+        print_success "Shell script linting completed"
+    else
+        print_warning "shellcheck not found, skipping shell script linting"
+    fi
+}
+
+# Format code
+format_code() {
+    print_status "Formatting code..."
+    
+    # Format Go code
+    bazel run @go_sdk//:bin/gofmt -- -w .
+    
+    # Format BUILD files
+    if command -v buildifier &> /dev/null; then
+        find . -name "BUILD.bazel" -o -name "BUILD" -o -name "*.bzl" | xargs buildifier
+        print_success "BUILD files formatted"
+    else
+        print_warning "buildifier not found, skipping BUILD file formatting"
+    fi
+    
+    print_success "Code formatting completed"
+}
+
+# Clean build artifacts
+clean_artifacts() {
+    print_status "Cleaning build artifacts..."
+    bazel clean --expunge
+    rm -rf bin/ coverage.* 
+    print_success "Build artifacts cleaned"
+}
+
+# Build Docker image
+build_docker() {
+    print_status "Building Docker image..."
+    bazel build //cmd/gridtelemetry-service:gridtelemetry-service-image
+    
+    # Load image into local Docker
+    bazel run //cmd/gridtelemetry-service:gridtelemetry-service-image
+    print_success "Docker image built and loaded"
+}
+
+# Start Docker Compose services
+docker_up() {
+    print_status "Starting services with Docker Compose..."
+    docker-compose -f docker/docker-compose.yaml up -d
+    print_success "Services started"
+}
+
+# Stop Docker Compose services
+docker_down() {
+    print_status "Stopping Docker Compose services..."
+    docker-compose -f docker/docker-compose.yaml down -v
+    print_success "Services stopped"
+}
+
+# Generate test coverage
+generate_coverage() {
+    print_status "Generating test coverage report..."
+    bazel coverage //...
+    
+    # Convert coverage to HTML
+    if command -v genhtml &> /dev/null; then
+        genhtml bazel-out/_coverage/_coverage_report.dat -o coverage_html
+        print_success "Coverage report generated in coverage_html/"
+    else
+        print_success "Coverage data generated in bazel-out/_coverage/"
+    fi
+}
+
+# Run security checks
+run_security() {
+    print_status "Running security checks..."
+    
+    # Go security scanning
+    if command -v gosec &> /dev/null; then
+        gosec ./...
+        print_success "Go security scan completed"
+    else
+        print_warning "gosec not found, skipping Go security scan"
+    fi
+    
+    # Secret detection
+    if command -v gitleaks &> /dev/null; then
+        gitleaks detect --source . -v
+        print_success "Secret detection completed"
+    else
+        print_warning "gitleaks not found, skipping secret detection"
+    fi
+}
+
+# Validate entire project
+validate_project() {
+    print_status "Validating entire project..."
+    
+    update_deps
+    generate
+    run_lint
+    run_tests
+    run_security
+    build_service
+    build_docker
+    
+    print_success "Project validation completed successfully!"
+}
+
+# Main script logic
+case "${1:-help}" in
+    help)
+        show_help
+        ;;
+    deps)
+        update_deps
+        ;;
+    generate)
+        generate
+        ;;
+    build)
+        build_service
+        ;;
+    test)
+        run_tests
+        ;;
+    test-unit)
+        run_unit_tests
+        ;;
+    test-integration)
+        run_integration_tests
+        ;;
+    lint)
+        run_lint
+        ;;
+    format)
+        format_code
+        ;;
+    clean)
+        clean_artifacts
+        ;;
+    docker-build)
+        build_docker
+        ;;
+    docker-up)
+        docker_up
+        ;;
+    docker-down)
+        docker_down
+        ;;
+    coverage)
+        generate_coverage
+        ;;
+    security)
+        run_security
+        ;;
+    validate)
+        validate_project
+        ;;
+    *)
+        print_error "Unknown command: $1"
+        show_help
+        exit 1
+        ;;
+esac

@@ -127,7 +127,7 @@ services:
   gridtelemetry-service:
     build:
       context: ..
-      dockerfile: docker/Dockerfile
+      dockerfile: docker/Dockerfile.bazel
     container_name: gridtelemetry-service
     ports:
       - "9000:9000"

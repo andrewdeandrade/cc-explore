@@ -1,0 +1,36 @@
+load("@io_bazel_rules_go//go:def.bzl", "go_binary", "go_library")
+load("@io_bazel_rules_docker//go:image.bzl", "go_image")
+
+go_library(
+    name = "gridtelemetry-service_lib",
+    srcs = ["main.go"],
+    importpath = "github.com/andrewdeandrade/gridtelemetry/cmd/gridtelemetry-service",
+    visibility = ["//visibility:private"],
+    deps = [
+        "//internal/biz",
+        "//internal/conf",
+        "//internal/data",
+        "//internal/service",
+        "@com_github_go_kratos_kratos_v2//:kratos",
+        "@com_github_go_kratos_kratos_v2//config",
+        "@com_github_go_kratos_kratos_v2//config/file",
+        "@com_github_go_kratos_kratos_v2//log",
+        "@com_github_go_kratos_kratos_v2//middleware/recovery",
+        "@com_github_go_kratos_kratos_v2//middleware/tracing",
+        "@com_github_go_kratos_kratos_v2//transport/grpc",
+        "@com_github_go_kratos_kratos_v2//transport/http",
+    ],
+)
+
+go_binary(
+    name = "gridtelemetry-service",
+    embed = [":gridtelemetry-service_lib"],
+    visibility = ["//visibility:public"],
+)
+
+# Docker image
+go_image(
+    name = "gridtelemetry-service-image",
+    binary = ":gridtelemetry-service",
+    visibility = ["//visibility:public"],
+)

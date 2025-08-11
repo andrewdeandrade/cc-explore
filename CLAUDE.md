@@ -4,15 +4,42 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository Overview
 
-This is a minimal repository containing only a README.md file. The repository appears to be in its initial state with no established build system, dependencies, or code architecture.
+This repository implements a comprehensive secure multi-service GridTelemetry architecture for GPS sensor management using:
+
+- **Go service** with go-kratos framework and gRPC interface
+- **PostgreSQL with PostGIS** for spatial queries and R-tree indexing  
+- **Envoy proxy** for HTTP REST/gRPC translation
+- **Bazel build system** for build automation and dependency management
+- **Docker containerization** with comprehensive observability stack
+- **Kubernetes deployment** ready for Google Cloud GKE
 
 ## Development Commands
 
-No build, test, or lint commands are currently configured. Standard commands would need to be set up based on the technology stack chosen for this project.
+The project uses **Bazel** build system with a wrapper script:
+
+- `./build.sh build` - Build the service binary
+- `./build.sh test` - Run all tests (unit, integration)
+- `./build.sh lint` - Run linting tools (golangci-lint, gitleaks, shellcheck)
+- `./build.sh generate` - Generate protobuf files and BUILD files
+- `./build.sh docker-build` - Build Docker image with Bazel
+- `./build.sh validate` - Full project validation
+- `./build.sh help` - Show all available commands
+
+**Installation:** See `INSTALL_BAZEL.md` for Bazel installation instructions.
 
 ## Architecture
 
-No code architecture is currently established. This repository is a blank slate ready for initial development.
+**Microservice Architecture:**
+- Service layer: gRPC services with comprehensive error handling
+- Business layer: Domain logic with validation and spatial query support
+- Data layer: PostgreSQL with PostGIS spatial indexing
+- API layer: Protobuf-first design with three-tier error system
+
+**Key Components:**
+- UUIDv7 sensor identification with animal-based naming
+- Spatial queries (bounding box, radius, polygon)
+- Comprehensive observability (Prometheus, Grafana, Jaeger)
+- Table-driven tests with fuzzing and enum-based error types
 
 ## Plan & Review
 

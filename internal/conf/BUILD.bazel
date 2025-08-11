@@ -1,0 +1,24 @@
+load("@rules_proto//proto:defs.bzl", "proto_library")
+load("@io_bazel_rules_go//proto:def.bzl", "go_proto_library")
+load("@io_bazel_rules_go//go:def.bzl", "go_library")
+
+proto_library(
+    name = "conf_proto",
+    srcs = ["conf.proto"],
+    visibility = ["//visibility:public"],
+)
+
+go_proto_library(
+    name = "conf_go_proto",
+    compilers = ["@io_bazel_rules_go//proto:go_grpc"],
+    importpath = "github.com/andrewdeandrade/gridtelemetry/internal/conf",
+    proto = ":conf_proto",
+    visibility = ["//visibility:public"],
+)
+
+go_library(
+    name = "conf",
+    embed = [":conf_go_proto"],
+    importpath = "github.com/andrewdeandrade/gridtelemetry/internal/conf",
+    visibility = ["//visibility:public"],
+)
