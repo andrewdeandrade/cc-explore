@@ -87,7 +87,9 @@ check_environment() {
 # Update dependencies from go.mod
 update_deps() {
     print_status "Updating dependencies from go.mod..."
-    bazel run //:gazelle-update-repos
+    # With Bzlmod, dependencies are managed automatically through MODULE.bazel
+    # The go_deps extension reads from go.mod automatically
+    print_status "Dependencies are managed automatically via MODULE.bazel go_deps extension"
     print_success "Dependencies updated"
 }
 

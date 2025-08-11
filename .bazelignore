@@ -3,18 +3,11 @@ node_modules
 .git
 .vscode
 .idea
-*.tmp
-*.swp
-*~
 
-# Docker and temporary files
+# Docker and temporary files  
 docker/data
-.env*
-*.log
 
 # Coverage and test artifacts
-coverage*
-*.out
 test_results
 
 # IDE and editor files

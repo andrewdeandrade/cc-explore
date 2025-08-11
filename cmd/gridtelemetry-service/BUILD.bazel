@@ -1,5 +1,6 @@
-load("@io_bazel_rules_go//go:def.bzl", "go_binary", "go_library")
-load("@io_bazel_rules_docker//go:image.bzl", "go_image")
+load("@rules_go//go:def.bzl", "go_binary", "go_library")
+load("@rules_oci//oci:defs.bzl", "oci_image", "oci_tarball")
+load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
 
 go_library(
     name = "gridtelemetry-service_lib",
@@ -28,9 +29,25 @@ go_binary(
     visibility = ["//visibility:public"],
 )
 
-# Docker image
-go_image(
+# Create a tar layer with the binary
+pkg_tar(
+    name = "gridtelemetry-service-layer",
+    srcs = [":gridtelemetry-service"],
+    package_dir = "/",
+)
+
+# Docker image using OCI rules
+oci_image(
     name = "gridtelemetry-service-image",
-    binary = ":gridtelemetry-service",
+    base = "@distroless_base",
+    entrypoint = ["/gridtelemetry-service"],
+    tars = [":gridtelemetry-service-layer"],
     visibility = ["//visibility:public"],
+)
+
+# Create a tarball for the image
+oci_tarball(
+    name = "gridtelemetry-service-tarball",
+    image = ":gridtelemetry-service-image",
+    repo_tags = ["gridtelemetry:latest"],
 )

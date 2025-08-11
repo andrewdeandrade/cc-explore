@@ -1,16 +1,15 @@
-load("@io_bazel_rules_go//go:def.bzl", "go_library")
+load("@rules_go//go:def.bzl", "go_library")
 
 go_library(
     name = "pkg",
     srcs = [
         "fake_sensor.go",
-        "fake_sensor_client.go", 
+        "fake_sensor_client.go",
         "fake_sensor_state.go",
     ],
     importpath = "github.com/andrewdeandrade/gridtelemetry/e2e/pkg",
     visibility = ["//visibility:public"],
     deps = [
-        "//api/v1/proto:go_default_library",
         "//test/fuzzing",
         "@org_golang_google_grpc//:go_default_library",
         "@org_golang_google_grpc//credentials/insecure",

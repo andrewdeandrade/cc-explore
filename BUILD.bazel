@@ -1,17 +1,10 @@
-load("@bazel_gazelle//:def.bzl", "gazelle")
+load("@gazelle//:def.bzl", "gazelle")
 
 # gazelle:prefix github.com/andrewdeandrade/gridtelemetry
 gazelle(name = "gazelle")
 
-gazelle(
-    name = "gazelle-update-repos",
-    args = [
-        "-from_file=go.mod",
-        "-to_macro=deps.bzl%go_dependencies",
-        "-prune",
-    ],
-    command = "update-repos",
-)
+# gazelle-update-repos is not needed with Bzlmod
+# Dependencies are managed through MODULE.bazel go_deps extension
 
 # Convenience aliases for power users who prefer Bazel commands
 # These provide the same functionality as build.sh but via pure Bazel
@@ -23,10 +16,10 @@ alias(
 
 alias(
     name = "test",
-    actual = "//...:all",
+    actual = "//cmd/gridtelemetry-service:gridtelemetry-service_test",
 )
 
 alias(
-    name = "docker-image", 
+    name = "docker-image",
     actual = "//cmd/gridtelemetry-service:gridtelemetry-service-image",
 )

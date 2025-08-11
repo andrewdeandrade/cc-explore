@@ -1,6 +1,6 @@
 load("@rules_proto//proto:defs.bzl", "proto_library")
-load("@io_bazel_rules_go//proto:def.bzl", "go_proto_library")
-load("@io_bazel_rules_go//go:def.bzl", "go_library")
+load("@rules_go//proto:def.bzl", "go_proto_library")
+load("@rules_go//go:def.bzl", "go_library")
 
 # Proto libraries
 proto_library(
@@ -42,7 +42,7 @@ proto_library(
 # Go proto libraries
 go_proto_library(
     name = "errors_go_proto",
-    compilers = ["@io_bazel_rules_go//proto:go_grpc"],
+    compilers = ["@rules_go//proto:go_grpc"],
     importpath = "github.com/andrewdeandrade/gridtelemetry/api/v1/proto",
     proto = ":errors_proto",
     visibility = ["//visibility:public"],
@@ -50,7 +50,7 @@ go_proto_library(
 
 go_proto_library(
     name = "common_go_proto",
-    compilers = ["@io_bazel_rules_go//proto:go_grpc"],
+    compilers = ["@rules_go//proto:go_grpc"],
     importpath = "github.com/andrewdeandrade/gridtelemetry/api/v1/proto",
     proto = ":common_proto",
     visibility = ["//visibility:public"],
@@ -58,7 +58,7 @@ go_proto_library(
 
 go_proto_library(
     name = "sensor_go_proto",
-    compilers = ["@io_bazel_rules_go//proto:go_grpc"],
+    compilers = ["@rules_go//proto:go_grpc"],
     importpath = "github.com/andrewdeandrade/gridtelemetry/api/v1/proto",
     proto = ":sensor_proto",
     visibility = ["//visibility:public"],
@@ -70,7 +70,7 @@ go_proto_library(
 
 go_proto_library(
     name = "service_go_proto",
-    compilers = ["@io_bazel_rules_go//proto:go_grpc"],
+    compilers = ["@rules_go//proto:go_grpc"],
     importpath = "github.com/andrewdeandrade/gridtelemetry/api/v1/proto",
     proto = ":service_proto",
     visibility = ["//visibility:public"],
@@ -83,12 +83,23 @@ go_proto_library(
 # Combined Go library
 go_library(
     name = "proto",
-    embed = [
-        ":common_go_proto",
-        ":errors_go_proto",
-        ":sensor_go_proto",
-        ":service_go_proto",
-    ],
+    embed = [":proto_go_proto"],
     importpath = "github.com/andrewdeandrade/gridtelemetry/api/v1/proto",
     visibility = ["//visibility:public"],
+)
+
+proto_library(
+    name = "proto_proto",
+    srcs = [
+        "common.proto",
+        "errors.proto",
+        "sensor.proto",
+        "service.proto",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        "@com_google_protobuf//:empty_proto",
+        "@com_google_protobuf//:field_mask_proto",
+        "@com_google_protobuf//:timestamp_proto",
+    ],
 )
