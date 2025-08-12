@@ -17,10 +17,11 @@ alias(
 
 alias(
     name = "test",
-    actual = "//cmd/gridtelemetry-service:gridtelemetry-service_test",
+    actual = "//internal/biz:biz_test",
 )
 
-alias(
-    name = "docker-image",
-    actual = "//cmd/gridtelemetry-service:gridtelemetry-service-image",
-)
+# Docker image alias disabled due to OCI platform configuration issues
+# alias(
+#     name = "docker-image",
+#     actual = "//cmd/gridtelemetry-service:gridtelemetry-service-image",
+# )

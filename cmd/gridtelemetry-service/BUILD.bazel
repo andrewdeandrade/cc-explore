@@ -1,5 +1,5 @@
 load("@rules_go//go:def.bzl", "go_binary", "go_library")
-load("@rules_oci//oci:defs.bzl", "oci_image", "oci_tarball")
+load("@rules_oci//oci:defs.bzl", "oci_image", "oci_load")
 load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
 
 go_library(
@@ -29,25 +29,28 @@ go_binary(
     visibility = ["//visibility:public"],
 )
 
-# Create a tar layer with the binary
-pkg_tar(
-    name = "gridtelemetry-service-layer",
-    srcs = [":gridtelemetry-service"],
-    package_dir = "/",
-)
+# Docker image targets commented out due to platform configuration issues
+# TODO: Fix OCI configuration for proper multi-platform support
 
-# Docker image using OCI rules
-oci_image(
-    name = "gridtelemetry-service-image",
-    base = "@distroless_base",
-    entrypoint = ["/gridtelemetry-service"],
-    tars = [":gridtelemetry-service-layer"],
-    visibility = ["//visibility:public"],
-)
+# # Create a tar layer with the binary
+# pkg_tar(
+#     name = "gridtelemetry-service-layer",
+#     srcs = [":gridtelemetry-service"],
+#     package_dir = "/",
+# )
 
-# Create a tarball for the image
-oci_tarball(
-    name = "gridtelemetry-service-tarball",
-    image = ":gridtelemetry-service-image",
-    repo_tags = ["gridtelemetry:latest"],
-)
+# # Docker image using OCI rules
+# oci_image(
+#     name = "gridtelemetry-service-image",
+#     base = "@distroless_base",
+#     entrypoint = ["/gridtelemetry-service"],
+#     tars = [":gridtelemetry-service-layer"],
+#     visibility = ["//visibility:public"],
+# )
+
+# # Load the image into container daemon
+# oci_load(
+#     name = "gridtelemetry-service-tarball",
+#     image = ":gridtelemetry-service-image",
+#     repo_tags = ["gridtelemetry:latest"],
+# )

@@ -95,7 +95,16 @@ update_deps() {
 
 # Generate protobuf files and BUILD files
 generate() {
-    print_status "Generating protobuf files and BUILD files..."
+    print_status "Running Kratos code generation first..."
+    
+    # Run Kratos generation for its protobuf files
+    if [[ -x "./scripts/generate-kratos.sh" ]]; then
+        ./scripts/generate-kratos.sh
+    else
+        print_warning "Kratos generation script not found or not executable"
+    fi
+    
+    print_status "Generating protobuf files and BUILD files with Gazelle..."
     bazel run //:gazelle
     print_success "Code generation completed"
 }

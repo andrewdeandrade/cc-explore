@@ -1,0 +1,22 @@
+--- a/api/metadata/BUILD.bazel
++++ b/api/metadata/BUILD.bazel
+@@ -25,6 +25,8 @@ proto_library(
+ go_library(
+     name = "metadata",
+     srcs = [
++        "metadata.pb.go",
++        "metadata_grpc.pb.go", 
+         "metadata_http.pb.go",
+         "server.go",
+     ],
+@@ -35,7 +37,9 @@ go_library(
+     visibility = ["//visibility:public"],
+     deps = [
+         "//log",
+-        "//third_party/google/protobuf:descriptorpb",
++        "@org_golang_google_genproto_googleapis_api//annotations",
++        "@org_golang_google_protobuf//runtime/protoimpl",
++        "@org_golang_google_protobuf//types/descriptorpb",
+         "//transport/http",
+         "//transport/http/binding",
+         "@org_golang_google_grpc//:grpc",

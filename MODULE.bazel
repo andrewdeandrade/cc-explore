@@ -3,36 +3,67 @@ module(
     version = "0.1.0",
 )
 
-# Bazel Skylib - common utilities
+# Core Bazel dependencies
 bazel_dep(name = "bazel_skylib", version = "1.7.1")
 
-# Rules for Go
-bazel_dep(name = "rules_go", version = "0.41.0")
-bazel_dep(name = "gazelle", version = "0.32.0")
-
-# Protocol Buffers
-bazel_dep(name = "protobuf", version = "29.0")
+# Go and protobuf rules - using latest versions for better Bzlmod support
+bazel_dep(name = "rules_go", version = "0.50.1")
+bazel_dep(name = "gazelle", version = "0.40.0")
+bazel_dep(name = "protobuf", version = "29.0", repo_name = "com_google_protobuf")
 bazel_dep(name = "rules_proto", version = "7.0.2")
-
-# Docker rules
-bazel_dep(name = "rules_oci", version = "1.4.3")
 bazel_dep(name = "rules_pkg", version = "1.0.1")
+bazel_dep(name = "rules_oci", version = "2.0.0")
+bazel_dep(name = "googleapis", version = "0.0.0-20240326-1c8d509c5")
 
-# Go dependencies from go.mod
+# Go toolchain
+go_sdk = use_extension("@rules_go//go:extensions.bzl", "go_sdk")
+go_sdk.download(version = "1.24.6")
+
+# Go dependencies - exclude problematic protobuf packages that cause cycles
 go_deps = use_extension("@gazelle//:extensions.bzl", "go_deps")
 go_deps.from_file(go_mod = "//:go.mod")
-use_repo(go_deps, "com_github_go_kratos_kratos_v2", "com_github_go_redis_redis_v8", "com_github_google_uuid", "com_github_lib_pq", "com_github_stretchr_testify", "org_golang_google_grpc", "org_golang_google_protobuf", "org_uber_go_zap")
 
-# Register Go toolchain
-go_sdk = use_extension("@rules_go//go:extensions.bzl", "go_sdk")
-go_sdk.download(version = "1.21.0")
+# Let Kratos work as designed - use pre-built packages, avoid internal conflicts
+# Bazel uses the working Go module structure without interfering with Kratos internals
+# Remove module_override since it's not needed - go.mod already specifies the version
 
-# Container base images
+go_deps.gazelle_override(
+    directives = [
+        "gazelle:resolve go github.com/go-kratos/kratos/v2/errors @com_github_go_kratos_kratos_v2//errors",
+        # Let Gazelle ignore Kratos internal packages that have BUILD issues
+        "gazelle:build_file_generation off", 
+    ],
+    path = "github.com/go-kratos/kratos/v2",
+)
+
+# Apply patch to fix missing metadata.pb.go in Kratos BUILD.bazel
+go_deps.module_override(
+    path = "github.com/go-kratos/kratos/v2",
+    patches = ["//patches:kratos-metadata-build.patch"],
+    patch_strip = 1,
+)
+
+use_repo(
+    go_deps,
+    "com_github_go_kratos_kratos_v2",
+    "com_github_go_redis_redis_v8",
+    "com_github_google_uuid",
+    "com_github_lib_pq",
+    "com_github_stretchr_testify",
+    "org_golang_google_genproto_googleapis_api",
+    "org_golang_google_grpc",
+    "org_golang_google_protobuf",
+    "org_uber_go_zap",
+)
+# Note: With proper Bzlmod config and latest rules versions, the circular
+# dependency should be resolved
+
+# OCI images for containerization
 oci = use_extension("@rules_oci//oci:extensions.bzl", "oci")
 oci.pull(
     name = "distroless_base",
-    digest = "sha256:ccaef5ee2f1850270d453fdf700a5392534f8d1a8ca2677f40dc0ed5a6c79e61", 
-    image = "gcr.io/distroless/base",
+    image = "gcr.io/distroless/static-debian11",
     platforms = ["linux/amd64"],
+    tag = "latest",
 )
-use_repo(oci, "distroless_base")
+use_repo(oci, "distroless_base", "distroless_base_linux_amd64")

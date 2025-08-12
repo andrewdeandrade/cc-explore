@@ -1,6 +1,13 @@
 load("@rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
+    name = "errors",
+    srcs = ["errors.go"],
+    importpath = "github.com/andrewdeandrade/gridtelemetry/internal/biz",
+    visibility = ["//visibility:public"],
+)
+
+go_library(
     name = "biz",
     srcs = [
         "errors.go",
@@ -17,6 +24,7 @@ go_test(
     name = "biz_test",
     srcs = ["sensor_test.go"],
     embed = [":biz"],
+    visibility = ["//visibility:public"],
     deps = [
         "@com_github_go_kratos_kratos_v2//log",
         "@com_github_google_uuid//:uuid",
