@@ -293,6 +293,9 @@ func (uc *SensorUsecase) validateSpatialQuery(query *SpatialQuery) error {
 		if err := uc.validateCoordinates(query.BoundingBox.Northeast); err != nil {
 			return err
 		}
+		if err := uc.validateBoundingBox(query.BoundingBox); err != nil {
+			return err
+		}
 	}
 	
 	if query.RadiusSearch != nil {
@@ -315,5 +318,17 @@ func (uc *SensorUsecase) validateSpatialQuery(query *SpatialQuery) error {
 		}
 	}
 	
+	return nil
+}
+
+// validateBoundingBox validates that a bounding box has correct geometry
+func (uc *SensorUsecase) validateBoundingBox(bbox *BoundingBox) error {
+	// Southwest corner should be below and to the left of Northeast corner
+	if bbox.Southwest.Latitude >= bbox.Northeast.Latitude {
+		return NewValidationError("invalid bounding box: southwest latitude must be less than northeast latitude")
+	}
+	if bbox.Southwest.Longitude >= bbox.Northeast.Longitude {
+		return NewValidationError("invalid bounding box: southwest longitude must be less than northeast longitude")
+	}
 	return nil
 }

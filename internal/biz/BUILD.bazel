@@ -1,13 +1,6 @@
 load("@rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
-    name = "errors",
-    srcs = ["errors.go"],
-    importpath = "github.com/andrewdeandrade/gridtelemetry/internal/biz",
-    visibility = ["//visibility:public"],
-)
-
-go_library(
     name = "biz",
     srcs = [
         "errors.go",

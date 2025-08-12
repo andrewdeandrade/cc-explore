@@ -229,6 +229,7 @@ func (c *FakeSensorClient) CreateSensorGRPC(ctx context.Context, req *pb.CreateS
 	case *pb.CreateSensorResponse_Error:
 		c.logger.Warn("Sensor creation returned error via gRPC",
 			zap.String("error", result.Error.Errors[0].Message))
+		return nil, fmt.Errorf("business logic error: %s", result.Error.Errors[0].Message)
 	}
 
 	return resp, nil
@@ -252,6 +253,7 @@ func (c *FakeSensorClient) GetSensorGRPC(ctx context.Context, req *pb.GetSensorR
 	case *pb.GetSensorResponse_Error:
 		c.logger.Warn("Sensor retrieval returned error via gRPC",
 			zap.String("error", result.Error.Errors[0].Message))
+		return nil, fmt.Errorf("business logic error: %s", result.Error.Errors[0].Message)
 	}
 
 	return resp, nil
@@ -277,6 +279,7 @@ func (c *FakeSensorClient) UpdateSensorGRPC(ctx context.Context, req *pb.UpdateS
 	case *pb.UpdateSensorResponse_Error:
 		c.logger.Warn("Sensor update returned error via gRPC",
 			zap.String("error", result.Error.Errors[0].Message))
+		return nil, fmt.Errorf("business logic error: %s", result.Error.Errors[0].Message)
 	}
 
 	return resp, nil
@@ -299,6 +302,7 @@ func (c *FakeSensorClient) SearchSensorsGRPC(ctx context.Context, req *pb.Search
 	case *pb.SearchSensorsResponse_Error:
 		c.logger.Warn("Sensor search returned error via gRPC",
 			zap.String("error", result.Error.Errors[0].Message))
+		return nil, fmt.Errorf("business logic error: %s", result.Error.Errors[0].Message)
 	}
 
 	return resp, nil

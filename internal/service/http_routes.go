@@ -154,9 +154,11 @@ func handleCreateSensor(w http.ResponseWriter, r *http.Request, service *SensorS
 		http.Error(w, result.Error.Errors[0].Message, statusCode)
 		return
 	case *pb.CreateSensorResponse_Sensor:
+		// Convert protobuf sensor to HTTP response format
+		httpResponse := convertSensorToHTTPResponse(result.Sensor)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusCreated)
-		if err := json.NewEncoder(w).Encode(result.Sensor); err != nil {
+		if err := json.NewEncoder(w).Encode(httpResponse); err != nil {
 			http.Error(w, "Failed to encode response", http.StatusInternalServerError)
 			return
 		}
@@ -181,8 +183,10 @@ func handleGetSensor(w http.ResponseWriter, _ *http.Request, service *SensorServ
 		http.Error(w, result.Error.Errors[0].Message, statusCode)
 		return
 	case *pb.GetSensorResponse_Sensor:
+		// Convert protobuf sensor to HTTP response format
+		httpResponse := convertSensorToHTTPResponse(result.Sensor)
 		w.Header().Set("Content-Type", "application/json")
-		if err := json.NewEncoder(w).Encode(result.Sensor); err != nil {
+		if err := json.NewEncoder(w).Encode(httpResponse); err != nil {
 			http.Error(w, "Failed to encode response", http.StatusInternalServerError)
 			return
 		}
@@ -249,8 +253,10 @@ func handleUpdateSensor(w http.ResponseWriter, r *http.Request, service *SensorS
 		http.Error(w, result.Error.Errors[0].Message, statusCode)
 		return
 	case *pb.UpdateSensorResponse_Sensor:
+		// Convert protobuf sensor to HTTP response format
+		httpResponse := convertSensorToHTTPResponse(result.Sensor)
 		w.Header().Set("Content-Type", "application/json")
-		if err := json.NewEncoder(w).Encode(result.Sensor); err != nil {
+		if err := json.NewEncoder(w).Encode(httpResponse); err != nil {
 			http.Error(w, "Failed to encode response", http.StatusInternalServerError)
 			return
 		}
@@ -313,7 +319,12 @@ func handleListSensors(w http.ResponseWriter, r *http.Request, service *SensorSe
 		return
 	case *pb.ListSensorsResponse_Sensors:
 		w.Header().Set("Content-Type", "application/json")
-		if err := json.NewEncoder(w).Encode(result.Sensors.Sensors); err != nil {
+		// Convert protobuf sensors to HTTP response format
+		httpSensors := make([]map[string]interface{}, len(result.Sensors.Sensors))
+		for i, sensor := range result.Sensors.Sensors {
+			httpSensors[i] = convertSensorToHTTPResponse(sensor)
+		}
+		if err := json.NewEncoder(w).Encode(httpSensors); err != nil {
 			http.Error(w, "Failed to encode response", http.StatusInternalServerError)
 			return
 		}
@@ -329,10 +340,16 @@ func getHTTPStatusFromError(errorResp *pb.ErrorResponse) int {
 	switch errorResp.Errors[0].Code {
 	case "VALIDATION_ERROR":
 		return http.StatusBadRequest
-	case "NOT_FOUND":
+	case "SENSOR_NOT_FOUND", "NOT_FOUND":
 		return http.StatusNotFound
-	case "ALREADY_EXISTS":
+	case "SENSOR_ALREADY_EXISTS", "ALREADY_EXISTS":
 		return http.StatusConflict
+	case "SENSOR_PERMISSION_DENIED":
+		return http.StatusForbidden
+	case "CONCURRENT_MODIFICATION":
+		return http.StatusConflict
+	case "LOCATION_OUT_OF_BOUNDS":
+		return http.StatusBadRequest
 	default:
 		return http.StatusInternalServerError
 	}
@@ -419,15 +436,8 @@ func handleNearestSensor(w http.ResponseWriter, r *http.Request, service *Sensor
 			return
 		}
 		
-		// Convert to the expected HTTP response format
-		httpResponse := map[string]interface{}{
-			"uuid": nearestSensor.Id,
-			"name": nearestSensor.Name,
-			"location": map[string]float64{
-				"lat": nearestSensor.Location.Latitude,
-				"lng": nearestSensor.Location.Longitude,
-			},
-		}
+		// Convert protobuf sensor to HTTP response format
+		httpResponse := convertSensorToHTTPResponse(nearestSensor)
 		
 		w.Header().Set("Content-Type", "application/json")
 		if err := json.NewEncoder(w).Encode(httpResponse); err != nil {
@@ -435,4 +445,36 @@ func handleNearestSensor(w http.ResponseWriter, r *http.Request, service *Sensor
 			return
 		}
 	}
+}
+
+// convertSensorToHTTPResponse converts a protobuf sensor to HTTP response format
+func convertSensorToHTTPResponse(sensor *pb.Sensor) map[string]interface{} {
+	response := map[string]interface{}{
+		"uuid": sensor.Id,
+		"name": sensor.Name,
+	}
+	
+	if sensor.Location != nil {
+		response["location"] = map[string]float64{
+			"lat": sensor.Location.Latitude,
+			"lng": sensor.Location.Longitude,
+		}
+		if sensor.Location.Altitude != 0 {
+			response["location"].(map[string]float64)["altitude"] = sensor.Location.Altitude
+		}
+	}
+	
+	// Set empty tags array since protobuf Sensor doesn't have tags field
+	response["tags"] = []string{}
+	
+	if len(sensor.Metadata) > 0 {
+		// Convert protobuf map to interface{} map for JSON
+		meta := make(map[string]interface{})
+		for k, v := range sensor.Metadata {
+			meta[k] = v
+		}
+		response["meta"] = meta
+	}
+	
+	return response
 }
