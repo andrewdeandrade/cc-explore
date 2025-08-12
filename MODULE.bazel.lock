@@ -445,8 +445,8 @@
         "bzlTransitiveDigest": "gwcEmAdKbFqOfpdcwRCUQnpb/qhBsUA3qHMgbQ82zAg=",
         "usagesDigest": "+wWPadg55+9Fb8ZOgGE4jXhj/E76PmW98+7zg121Njw=",
         "recordedFileInputs": {
-          "@@//go.mod": "aa4748643094f73ef06690fdf6492e5178e2b5ec80334dba39a1881a7e9b36c6",
-          "@@//go.sum": "98c3c16bea059cfb82de42b481d45c3d5a52beedb5dcfb078c7797faefe38389",
+          "@@//go.mod": "da9f4053e81fd02ec846f3585097ee7cb33469d9ae752793465c71352a7b02dc",
+          "@@//go.sum": "23fddd17f5f6771a246b3601ba06d68d209022f8b7c21182ada39a216d3a7428",
           "@@gazelle+//go.mod": "bba4cfc2ab0f927f85f142b92843ab4dfb3c0be11aec9c663203a6543c0cde9b",
           "@@gazelle+//go.sum": "7491cc4ce7c344c149d512167d9e580be4d3c1dcd6fbb334e677ead2c2951b3d",
           "@@rules_go+//go.mod": "a7143f329c2a3e0b983ce74a96c0c25b0d0c59d236d75f7e1b069aadd988d55e",
@@ -520,6 +520,19 @@
               "patch_args": []
             }
           },
+          "org_uber_go_zap": {
+            "repoRuleId": "@@gazelle+//internal:go_repository.bzl%go_repository",
+            "attributes": {
+              "importpath": "go.uber.org/zap",
+              "sum": "h1:aJMhYGrd5QSmlpLMr2MftRKl7t8J8PTZPA732ud/XR8=",
+              "replace": "",
+              "version": "v1.27.0",
+              "build_directives": [],
+              "build_file_generation": "auto",
+              "patches": [],
+              "patch_args": []
+            }
+          },
           "org_golang_google_grpc": {
             "repoRuleId": "@@gazelle+//internal:go_repository.bzl%go_repository",
             "attributes": {
@@ -542,6 +555,19 @@
               "sum": "h1:g0LDEJHgrBl9N9r17Ru3sqWhkIx2NB67okBHPwC7hs8=",
               "replace": "",
               "version": "v1.31.0",
+              "build_directives": [],
+              "build_file_generation": "auto",
+              "patches": [],
+              "patch_args": []
+            }
+          },
+          "org_uber_go_multierr": {
+            "repoRuleId": "@@gazelle+//internal:go_repository.bzl%go_repository",
+            "attributes": {
+              "importpath": "go.uber.org/multierr",
+              "sum": "h1:S0h4aNzvfcFsC3dRF1jLoaov7oRaKqRGC/pUEJ2yvPQ=",
+              "replace": "",
+              "version": "v1.10.0",
               "build_directives": [],
               "build_file_generation": "auto",
               "patches": [],
@@ -975,8 +1001,10 @@
                 "com_github_google_uuid": "github.com/google/uuid",
                 "com_github_lib_pq": "github.com/lib/pq",
                 "com_github_stretchr_testify": "github.com/stretchr/testify",
+                "org_uber_go_zap": "go.uber.org/zap",
                 "org_golang_google_grpc": "google.golang.org/grpc",
                 "org_golang_google_protobuf": "google.golang.org/protobuf",
+                "org_uber_go_multierr": "go.uber.org/multierr",
                 "com_github_cespare_xxhash_v2": "github.com/cespare/xxhash/v2",
                 "com_github_davecgh_go_spew": "github.com/davecgh/go-spew",
                 "com_github_dgryski_go_rendezvous": "github.com/dgryski/go-rendezvous",
@@ -1027,6 +1055,7 @@
             "com_github_google_uuid",
             "com_github_lib_pq",
             "com_github_stretchr_testify",
+            "org_uber_go_zap",
             "org_golang_google_grpc",
             "org_golang_google_protobuf"
           ],

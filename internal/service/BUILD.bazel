@@ -12,6 +12,7 @@ go_library(
     importpath = "github.com/andrewdeandrade/gridtelemetry/internal/service",
     visibility = ["//visibility:public"],
     deps = [
+        "//api/v1/proto:go_default_library",
         "//internal/biz",
         "@com_github_go_kratos_kratos_v2//log",
         "@com_github_go_kratos_kratos_v2//transport/grpc",

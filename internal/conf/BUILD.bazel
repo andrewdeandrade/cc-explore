@@ -13,3 +13,10 @@ go_proto_library(
     proto = ":conf_proto",
     visibility = ["//visibility:public"],
 )
+
+# Alias for standard go_default_library naming
+alias(
+    name = "go_default_library",
+    actual = ":conf_go_proto",
+    visibility = ["//visibility:public"],
+)

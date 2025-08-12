@@ -63,6 +63,7 @@ go_test(
         "spatial_queries_test.go",
     ],
     deps = [
+        "//api/v1/proto:go_default_library",
         "//e2e/pkg",
         "//test/fuzzing",
         "@com_github_stretchr_testify//require",

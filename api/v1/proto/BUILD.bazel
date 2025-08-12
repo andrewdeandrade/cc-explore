@@ -79,6 +79,7 @@ go_proto_library(
     ],
 )
 
+# Combined proto library
 proto_library(
     name = "proto_proto",
     srcs = [
@@ -93,4 +94,13 @@ proto_library(
         "@protobuf//:field_mask_proto",
         "@protobuf//:timestamp_proto",
     ],
+)
+
+# Combined Go proto library (default library)
+go_proto_library(
+    name = "go_default_library",
+    compilers = ["@rules_go//proto:go_grpc"],
+    importpath = "github.com/andrewdeandrade/gridtelemetry/api/v1/proto",
+    proto = ":proto_proto",
+    visibility = ["//visibility:public"],
 )
