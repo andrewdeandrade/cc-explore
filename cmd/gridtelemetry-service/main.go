@@ -2,6 +2,7 @@ package main
 
 import (
 	"flag"
+	"fmt"
 	"os"
 
 	"github.com/go-kratos/kratos/v2"
@@ -49,6 +50,23 @@ func newApp(logger log.Logger, gs *grpc.Server, hs *http.Server) *kratos.App {
 
 func main() {
 	flag.Parse()
+	
+	// Step 1: Create config loader with minimal bootstrap logger
+	configLoader := conf.NewConfigLoader()
+	defer func() {
+		if err := configLoader.Close(); err != nil {
+			fmt.Fprintf(os.Stderr, "Failed to close config loader: %v\n", err)
+		}
+	}()
+	
+	// Step 2: Load configuration using config loader
+	bc, err := configLoader.LoadConfig(flagconf)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to load configuration: %v\n", err)
+		panic(err)
+	}
+
+	// Step 3: Create properly configured logger based on loaded configuration
 	logger := log.With(log.NewStdLogger(os.Stdout),
 		"ts", log.DefaultTimestamp,
 		"caller", log.DefaultCaller,
@@ -56,13 +74,9 @@ func main() {
 		"service.name", Name,
 		"service.version", Version,
 	)
-
-	bc, cleanup, err := conf.LoadConfig(flagconf, logger)
-	if err != nil {
-		log.Errorf("Failed to load configuration: %v", err)
-		panic(err)
-	}
-	defer cleanup()
+	
+	// Step 4: Update config loader with the properly configured logger
+	configLoader.SetLogger(logger)
 	
 	// Log successful configuration parsing with non-sensitive details
 	if bc.Data != nil && bc.Data.Database != nil {

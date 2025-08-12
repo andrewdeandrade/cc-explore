@@ -1,4 +1,4 @@
-load("@rules_go//go:def.bzl", "go_library")
+load("@rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
     name = "pkg",
@@ -20,5 +20,14 @@ go_library(
         "@org_golang_google_grpc//:grpc",
         "@org_golang_google_grpc//credentials/insecure",
         "@org_uber_go_zap//:zap",
+    ],
+)
+
+go_test(
+    name = "pkg_test",
+    srcs = ["config_test.go"],
+    embed = [":pkg"],
+    deps = [
+        "@com_github_stretchr_testify//assert",
     ],
 )

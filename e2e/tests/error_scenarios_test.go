@@ -26,10 +26,10 @@ func TestErrorScenarios(t *testing.T) {
 	logger.Info("=== STARTING ERROR SCENARIOS E2E TEST ===")
 	logger.Info("This test validates error handling and edge cases across the system")
 
-	httpUrl, grpcUrl, err := pkg.GetServiceEndpoints()
-	require.NoError(t, err)
+	// Setup test environment using dependency injection (following internal/biz/sensor_test.go patterns)  
+	endpoints := pkg.NewDefaultE2ETestEndpoints()
 	
-	client, err := pkg.NewFakeSensorClient(logger, httpUrl, grpcUrl)
+	client, err := endpoints.NewFakeSensorClientForTest(logger)
 	require.NoError(t, err)
 	defer func() {
 		if err := client.Close(); err != nil {
@@ -272,6 +272,7 @@ func TestErrorScenarios(t *testing.T) {
 		logger.Info("--- SUBTEST: Service Unavailability Scenarios ---")
 
 		// Create a client with an invalid gRPC address to simulate service unavailability
+		httpUrl, _ := endpoints.GetEndpoints()
 		invalidClient, err := pkg.NewFakeSensorClient(logger, httpUrl, "localhost:9999") // Wrong gRPC port
 		if err == nil {
 			defer func() {
@@ -303,6 +304,7 @@ func TestErrorScenarios(t *testing.T) {
 
 		// Test HTTP operations with wrong base URL
 		logger.Info("Step 2: Testing HTTP operations with wrong base URL")
+		_, grpcUrl := endpoints.GetEndpoints()
 		wrongHTTPClient, err := pkg.NewFakeSensorClient(logger, "http://localhost:9999", grpcUrl) // Wrong HTTP port
 		require.NoError(t, err, "Client creation should succeed even with wrong HTTP URL")
 		defer func() {

@@ -28,11 +28,11 @@ func TestSensorLifecycle(t *testing.T) {
 	logger.Info("=== STARTING SENSOR LIFECYCLE E2E TEST ===")
 	logger.Info("This test validates the complete sensor lifecycle from registration to data updates")
 
-	// Setup test environment
-	httpUrl, grpcUrl, err := pkg.GetServiceEndpoints()
-	require.NoError(t, err)
+	// Setup test environment using dependency injection (following internal/biz/sensor_test.go patterns)
+	// This avoids relying on environment variables and makes tests self-contained
+	endpoints := pkg.NewDefaultE2ETestEndpoints()
 	
-	client, err := pkg.NewFakeSensorClient(logger, httpUrl, grpcUrl)
+	client, err := endpoints.NewFakeSensorClientForTest(logger)
 	require.NoError(t, err, "Failed to create sensor client")
 	defer func() {
 		if err := client.Close(); err != nil {

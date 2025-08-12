@@ -28,10 +28,10 @@ func TestSpatialQueries(t *testing.T) {
 	logger.Info("=== STARTING SPATIAL QUERIES E2E TEST ===")
 	logger.Info("This test validates spatial query functionality for nearest neighbor searches")
 
-	httpUrl, grpcUrl, err := pkg.GetServiceEndpoints()
-	require.NoError(t, err)
+	// Setup test environment using dependency injection (following internal/biz/sensor_test.go patterns)
+	endpoints := pkg.NewDefaultE2ETestEndpoints()
 	
-	client, err := pkg.NewFakeSensorClient(logger, httpUrl, grpcUrl)
+	client, err := endpoints.NewFakeSensorClientForTest(logger)
 	require.NoError(t, err)
 	defer func() {
 		if err := client.Close(); err != nil {
