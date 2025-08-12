@@ -73,6 +73,7 @@ show_help() {
     echo "  k8s-setup         Setup GKE cluster"
     echo "  k8s-deploy        Deploy to Kubernetes"
     echo "  k8s-status        Check Kubernetes deployment status"
+    echo "  progress-report   Generate daily development progress report"
     echo ""
 }
 
@@ -446,6 +447,17 @@ check_k8s_status() {
     fi
 }
 
+# Generate development progress report
+generate_progress_report() {
+    print_status "Generating development progress report..."
+    if [[ -x "./scripts/generate-progress-report.sh" ]]; then
+        ./scripts/generate-progress-report.sh "$@"
+    else
+        print_error "Progress report script not found or not executable"
+        exit 1
+    fi
+}
+
 # Main script logic
 case "${1:-help}" in
     help)
@@ -516,6 +528,10 @@ case "${1:-help}" in
         ;;
     k8s-status)
         check_k8s_status
+        ;;
+    progress-report)
+        shift  # Remove 'progress-report' from arguments
+        generate_progress_report "$@"
         ;;
     *)
         print_error "Unknown command: $1"
