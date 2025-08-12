@@ -1,6 +1,9 @@
 package service
 
 import (
+	"context"
+	"errors"
+	"strings"
 	"time"
 	
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -39,18 +42,97 @@ func convertSensorToProto(sensor *biz.Sensor) *pb.Sensor {
 
 // convertErrorToResponse converts business error to protobuf error response
 func convertErrorToResponse(err error) *pb.ErrorResponse {
-	// TODO: Implement proper error conversion based on error types
+	return convertErrorToResponseWithContext(context.Background(), err)
+}
+
+// convertErrorToResponseWithContext converts business error to protobuf error response with context
+func convertErrorToResponseWithContext(ctx context.Context, err error) *pb.ErrorResponse {
+	if err == nil {
+		return nil
+	}
+	
+	// Extract request ID from context if available
+	requestID := extractRequestID(ctx)
+	
+	// Determine error type and code based on error
+	errorType, errorCode := classifyError(err)
+	
 	return &pb.ErrorResponse{
 		Errors: []*pb.ErrorDetail{
 			{
-				Type:    pb.ErrorType_ERROR_TYPE_GENERIC,
-				Code:    "INTERNAL_ERROR",
+				Type:    errorType,
+				Code:    errorCode,
 				Message: err.Error(),
 			},
 		},
-		RequestId: "request-id", // TODO: Get from context
+		RequestId: requestID,
 		Timestamp: time.Now().Unix(),
 	}
+}
+
+// extractRequestID extracts request ID from context
+func extractRequestID(ctx context.Context) string {
+	// Try to get request ID from context
+	if requestID, ok := ctx.Value("request_id").(string); ok {
+		return requestID
+	}
+	
+	// Generate a basic request ID if not found
+	return generateBasicRequestID()
+}
+
+// generateBasicRequestID generates a simple request ID
+func generateBasicRequestID() string {
+	// Simple timestamp-based ID (in production, use proper UUID)
+	return time.Now().Format("20060102150405")
+}
+
+// classifyError determines the error type and code based on the error
+func classifyError(err error) (pb.ErrorType, string) {
+	if err == nil {
+		return pb.ErrorType_ERROR_TYPE_GENERIC, "UNKNOWN"
+	}
+	
+	// Check for specific business errors
+	var bizErr *biz.BusinessError
+	if errors.As(err, &bizErr) {
+		switch bizErr.Type {
+		case "VALIDATION":
+			return pb.ErrorType_ERROR_TYPE_VALIDATION, bizErr.Code
+		case "BUSINESS":
+			return pb.ErrorType_ERROR_TYPE_BUSINESS, bizErr.Code
+		case "GENERIC":
+			return pb.ErrorType_ERROR_TYPE_GENERIC, bizErr.Code
+		default:
+			return pb.ErrorType_ERROR_TYPE_GENERIC, bizErr.Code
+		}
+	}
+	
+	// Check error message for common patterns as fallback
+	errMsg := err.Error()
+	switch {
+	case contains(errMsg, "not found", "does not exist"):
+		return pb.ErrorType_ERROR_TYPE_BUSINESS, "NOT_FOUND"
+	case contains(errMsg, "already exists", "duplicate", "conflict"):
+		return pb.ErrorType_ERROR_TYPE_BUSINESS, "RESOURCE_CONFLICT"
+	case contains(errMsg, "invalid", "validation", "format"):
+		return pb.ErrorType_ERROR_TYPE_VALIDATION, "VALIDATION_FAILED"
+	case contains(errMsg, "permission", "unauthorized", "forbidden"):
+		return pb.ErrorType_ERROR_TYPE_BUSINESS, "ACCESS_DENIED"
+	default:
+		return pb.ErrorType_ERROR_TYPE_GENERIC, "INTERNAL_ERROR"
+	}
+}
+
+// contains checks if any of the substrings are contained in the main string (case insensitive)
+func contains(str string, substrings ...string) bool {
+	lowerStr := strings.ToLower(str)
+	for _, sub := range substrings {
+		if strings.Contains(lowerStr, strings.ToLower(sub)) {
+			return true
+		}
+	}
+	return false
 }
 
 // convertStatusesToBiz converts protobuf statuses to business statuses

@@ -14,7 +14,11 @@ import (
 // TestErrorScenarios validates error handling across the system
 func TestErrorScenarios(t *testing.T) {
 	logger, _ := zap.NewProduction()
-	defer logger.Sync()
+	defer func() {
+		if err := logger.Sync(); err != nil {
+			_ = err // Ignore sync errors in tests
+		}
+	}()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -24,7 +28,11 @@ func TestErrorScenarios(t *testing.T) {
 
 	client, err := pkg.NewFakeSensorClient(logger, "http://localhost:8000", "localhost:9000")
 	require.NoError(t, err)
-	defer client.Close()
+	defer func() {
+		if err := client.Close(); err != nil {
+			t.Errorf("Failed to close client: %v", err)
+		}
+	}()
 
 	t.Run("InvalidSensorData", func(t *testing.T) {
 		logger.Info("--- SUBTEST: Invalid Sensor Data ---")
@@ -263,7 +271,11 @@ func TestErrorScenarios(t *testing.T) {
 		// Create a client with an invalid gRPC address to simulate service unavailability
 		invalidClient, err := pkg.NewFakeSensorClient(logger, "http://localhost:8000", "localhost:9999") // Wrong port
 		if err == nil {
-			defer invalidClient.Close()
+			defer func() {
+				if err := invalidClient.Close(); err != nil {
+					t.Errorf("Failed to close invalid client: %v", err)
+				}
+			}()
 
 			// Test gRPC operations with unavailable service
 			logger.Info("Step 1: Testing gRPC operations with unavailable service")
@@ -290,7 +302,11 @@ func TestErrorScenarios(t *testing.T) {
 		logger.Info("Step 2: Testing HTTP operations with wrong base URL")
 		wrongHTTPClient, err := pkg.NewFakeSensorClient(logger, "http://localhost:9999", "localhost:9000") // Wrong HTTP port
 		require.NoError(t, err, "Client creation should succeed even with wrong HTTP URL")
-		defer wrongHTTPClient.Close()
+		defer func() {
+			if err := wrongHTTPClient.Close(); err != nil {
+				t.Errorf("Failed to close wrong HTTP client: %v", err)
+			}
+		}()
 
 		httpReq := pkg.HTTPSensorRequest{
 			Name: "TestSensor",

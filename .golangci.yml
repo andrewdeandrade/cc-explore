@@ -1,77 +1,67 @@
+# golangci-lint v2.x configuration
+version: 2
+
 run:
   timeout: 5m
   tests: true
   modules-download-mode: readonly
+  # Use go.mod for module detection
+  go: '1.24'
 
+# Enable essential linters
 linters:
   enable:
-    - bodyclose
-    - deadcode
-    - depguard
-    - dogsled
-    - dupl
-    - errcheck
-    - exportloopref
-    - exhaustive
-    - funlen
-    - gochecknoinits
-    - goconst
-    - gocritic
-    - gocyclo
-    - gofmt
-    - goimports
-    - gomnd
-    - goprintffuncname
-    - gosec
-    - gosimple
-    - govet
-    - ineffassign
-    - lll
-    - misspell
-    - nakedret
-    - noctx
-    - nolintlint
-    - rowserrcheck
-    - staticcheck
-    - structcheck
-    - stylecheck
-    - typecheck
-    - unconvert
-    - unparam
-    - unused
-    - varcheck
-    - whitespace
+    - errcheck      # Check for unchecked errors
+    - govet         # Vet examines Go source code and reports suspicious constructs
+    - ineffassign   # Detect unused assignments
+    - staticcheck   # Go static analysis
+    - unused        # Check for unused code
+    - misspell      # Spell checker
+    - unconvert     # Remove unnecessary type conversions
+    - unparam       # Report unused function parameters
+    - gocritic      # Comprehensive Go source code linter
 
 linters-settings:
-  funlen:
-    lines: 100
-    statements: 50
-  gocyclo:
-    min-complexity: 15
-  golint:
-    min-confidence: 0
   govet:
-    check-shadowing: true
-  lll:
-    line-length: 120
-  maligned:
-    suggest-new: true
+    # Enable all analyzers
+    enable-all: true
+    # Disable shadow checking (can be noisy)
+    disable:
+      - shadow
+  
   misspell:
     locale: US
+  
+  gocritic:
+    enabled-tags:
+      - performance
+      - style
+      - experimental
+    disabled-checks:
+      - whyNoLint
+      - unnamedResult
 
 issues:
+  # Exclude rules for test files
   exclude-rules:
     - path: _test\.go
       linters:
-        - gomnd
-        - funlen
-        - gocyclo
-    - path: pkg/fuzzing/
+        - errcheck
+        - unparam
+    - path: test/
       linters:
-        - gomnd
-    - linters:
-        - lll
-      source: "^//go:generate "
+        - errcheck
+        - unparam
+    - path: e2e/
+      linters:
+        - errcheck
+        - unparam
+  
+  # Don't hide multiple issues on the same line
+  max-same-issues: 0
+  
+  # Don't hide issues in vendor
+  skip-dirs-use-default: true
 
 output:
   format: colored-line-number

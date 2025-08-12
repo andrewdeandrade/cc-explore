@@ -16,7 +16,11 @@ import (
 // TestSensorLifecycle validates the complete sensor lifecycle from registration to data updates
 func TestSensorLifecycle(t *testing.T) {
 	logger, _ := zap.NewProduction()
-	defer logger.Sync()
+	defer func() {
+		if err := logger.Sync(); err != nil {
+			_ = err // Ignore sync errors in tests
+		}
+	}()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -27,7 +31,11 @@ func TestSensorLifecycle(t *testing.T) {
 	// Setup test environment
 	client, err := pkg.NewFakeSensorClient(logger, "http://localhost:8000", "localhost:9000")
 	require.NoError(t, err, "Failed to create sensor client")
-	defer client.Close()
+	defer func() {
+		if err := client.Close(); err != nil {
+			t.Errorf("Failed to close client: %v", err)
+		}
+	}()
 
 	t.Run("SingleSensorCompleteLifecycle", func(t *testing.T) {
 		logger.Info("--- SUBTEST: Single Sensor Complete Lifecycle ---")

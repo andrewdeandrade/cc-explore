@@ -20,6 +20,6 @@ func RegisterServices(
 	pb.RegisterHealthServiceServer(grpcServer, healthService)
 	pb.RegisterMetricsServiceServer(grpcServer, metricsService)
 	
-	// TODO: Register HTTP handlers when Envoy proxy is not used
-	// For now, we rely on Envoy for gRPC-to-HTTP translation
+	// Register basic HTTP routes
+	RegisterHTTPRoutes(httpServer, sensorService, healthService, metricsService)
 }

@@ -1,10 +1,15 @@
+# LOCAL DEVELOPMENT CONFIGURATION
+# For production deployment, use k8s/configmap.yaml instead
+# Environment variables can override these values:
+# - REDIS_ADDR: Redis server address for health checks
+
 server:
   http:
-    addr: 0.0.0.0:8000
-    timeout: 1s
+    addr: 0.0.0.0:18080
+    timeout: 1
   grpc:
-    addr: 0.0.0.0:9000
-    timeout: 1s
+    addr: 0.0.0.0:19090
+    timeout: 1
 
 data:
   database:

@@ -17,16 +17,21 @@ import (
 
 // HTTPSensorRequest represents the HTTP REST API sensor request format
 type HTTPSensorRequest struct {
-	Name     string            `json:"name"`
-	Location HTTPLocation      `json:"location"`
-	Tags     []string          `json:"tags"`
-	Meta     map[string]interface{} `json:"meta,omitempty"`
+	Name        string                 `json:"name"`
+	Description string                 `json:"description,omitempty"`
+	Type        string                 `json:"type"`
+	Location    HTTPLocation           `json:"location"`
+	OwnerID     string                 `json:"owner_id"`
+	Metadata    map[string]string      `json:"metadata,omitempty"`
+	Tags        []string               `json:"tags,omitempty"`
+	Meta        map[string]interface{} `json:"meta,omitempty"`
 }
 
-// HTTPLocation represents location in HTTP REST format
+// HTTPLocation represents location in HTTP REST format  
 type HTTPLocation struct {
-	Lat float64 `json:"lat"`
-	Lng float64 `json:"lng"`
+	Lat      float64 `json:"lat"`
+	Lng      float64 `json:"lng"`
+	Altitude float64 `json:"altitude,omitempty"`
 }
 
 // HTTPSensorResponse represents the HTTP REST API sensor response format
@@ -55,7 +60,7 @@ func NewFakeSensorClient(logger *zap.Logger, httpBaseURL, grpcAddress string) (*
 	}
 
 	// Create gRPC connection
-	conn, err := grpc.Dial(grpcAddress, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, err := grpc.NewClient(grpcAddress, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to gRPC server: %w", err)
 	}
@@ -99,7 +104,11 @@ func (c *FakeSensorClient) CreateSensorHTTP(ctx context.Context, req HTTPSensorR
 	if err != nil {
 		return nil, fmt.Errorf("HTTP request failed: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			fmt.Printf("Warning: failed to close response body: %v\n", err)
+		}
+	}()
 
 	if resp.StatusCode != http.StatusCreated {
 		body, _ := io.ReadAll(resp.Body)
@@ -131,7 +140,11 @@ func (c *FakeSensorClient) GetSensorHTTP(ctx context.Context, uuid string) (*HTT
 	if err != nil {
 		return nil, fmt.Errorf("HTTP request failed: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			fmt.Printf("Warning: failed to close response body: %v\n", err)
+		}
+	}()
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
@@ -172,7 +185,11 @@ func (c *FakeSensorClient) UpdateSensorHTTP(ctx context.Context, uuid string, re
 	if err != nil {
 		return nil, fmt.Errorf("HTTP request failed: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			fmt.Printf("Warning: failed to close response body: %v\n", err)
+		}
+	}()
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
@@ -303,7 +320,11 @@ func (c *FakeSensorClient) GetNearestSensorHTTP(ctx context.Context, lat, lng fl
 	if err != nil {
 		return nil, fmt.Errorf("HTTP request failed: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			fmt.Printf("Warning: failed to close response body: %v\n", err)
+		}
+	}()
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)

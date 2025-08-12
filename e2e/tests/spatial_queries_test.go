@@ -16,7 +16,11 @@ import (
 // TestSpatialQueries validates spatial query functionality for nearest neighbor searches
 func TestSpatialQueries(t *testing.T) {
 	logger, _ := zap.NewProduction()
-	defer logger.Sync()
+	defer func() {
+		if err := logger.Sync(); err != nil {
+			_ = err // Ignore sync errors in tests
+		}
+	}()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
@@ -26,7 +30,11 @@ func TestSpatialQueries(t *testing.T) {
 
 	client, err := pkg.NewFakeSensorClient(logger, "http://localhost:8000", "localhost:9000")
 	require.NoError(t, err)
-	defer client.Close()
+	defer func() {
+		if err := client.Close(); err != nil {
+			t.Errorf("Failed to close client: %v", err)
+		}
+	}()
 
 	t.Run("NearestNeighborSearch", func(t *testing.T) {
 		logger.Info("--- SUBTEST: Nearest Neighbor Search ---")

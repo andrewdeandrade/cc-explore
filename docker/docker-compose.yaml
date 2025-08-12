@@ -179,7 +179,7 @@ services:
   gridtelemetry-service:
     build:
       context: ..
-      dockerfile: docker/Dockerfile.simple  # TODO: Replace with real GridTelemetry service Dockerfile
+      dockerfile: docker/Dockerfile  # Use the real service Dockerfile
     container_name: gridtelemetry-service
     ports:
       - "8000:8000"

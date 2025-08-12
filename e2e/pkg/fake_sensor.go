@@ -47,15 +47,24 @@ func (s *FakeSensor) SelfRegister(ctx context.Context) error {
 	s.logger.Info("Sensor attempting self-registration")
 
 	req := HTTPSensorRequest{
-		Name: s.state.GetName(),
+		Name:        s.state.GetName(),
+		Description: "Test sensor created by e2e test framework",
+		Type:        "GPS_TRACKER", // Default sensor type for e2e tests
 		Location: HTTPLocation{
-			Lat: s.state.GetLocation().Latitude,
-			Lng: s.state.GetLocation().Longitude,
+			Lat:      s.state.GetLocation().Latitude,
+			Lng:      s.state.GetLocation().Longitude,
+			Altitude: 0.0,
+		},
+		OwnerID: "test-owner-e2e", // Test owner ID
+		Metadata: map[string]string{
+			"test_sensor":  "true",
+			"created_by":   "fake_sensor_framework",
+			"environment":  "e2e",
 		},
 		Tags: s.state.GetTags(),
 		Meta: map[string]interface{}{
 			"test_sensor": true,
-			"created_by": "fake_sensor_framework",
+			"created_by":  "fake_sensor_framework",
 		},
 	}
 

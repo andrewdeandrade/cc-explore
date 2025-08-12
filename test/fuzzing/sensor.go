@@ -69,8 +69,8 @@ const (
 
 // FuzzValidSensorName generates a valid random sensor name
 func FuzzValidSensorName() string {
-	animal := AnimalNames[rand.Intn(len(AnimalNames))]
-	suffix := rand.Intn(1000)
+	animal := AnimalNames[sensorRand.Intn(len(AnimalNames))]
+	suffix := sensorRand.Intn(1000)
 	return fmt.Sprintf("%s-%d", animal, suffix)
 }
 
@@ -99,12 +99,12 @@ func FuzzValidDescription() string {
 		"IoT device for environmental monitoring",
 		"Asset tracker for supply chain visibility",
 	}
-	return descriptions[rand.Intn(len(descriptions))]
+	return descriptions[sensorRand.Intn(len(descriptions))]
 }
 
 // FuzzValidSensorType generates a valid random sensor type
 func FuzzValidSensorType() biz.SensorType {
-	return SensorTypes[rand.Intn(len(SensorTypes))]
+	return SensorTypes[sensorRand.Intn(len(SensorTypes))]
 }
 
 // FuzzInvalidSensorType generates an invalid sensor type based on type
@@ -123,15 +123,15 @@ func FuzzInvalidSensorType(invalidType InvalidSensorTypeType) biz.SensorType {
 
 // FuzzValidSensorStatus generates a valid random sensor status
 func FuzzValidSensorStatus() biz.SensorStatus {
-	return SensorStatuses[rand.Intn(len(SensorStatuses))]
+	return SensorStatuses[sensorRand.Intn(len(SensorStatuses))]
 }
 
 // FuzzValidCoordinates generates valid random GPS coordinates
 func FuzzValidCoordinates() *biz.Coordinates {
 	return &biz.Coordinates{
-		Latitude:  -90.0 + rand.Float64()*180.0,   // -90 to 90
-		Longitude: -180.0 + rand.Float64()*360.0,  // -180 to 180
-		Altitude:  rand.Float64() * 8848.0,        // 0 to Mount Everest height
+		Latitude:  -90.0 + sensorRand.Float64()*180.0,   // -90 to 90
+		Longitude: -180.0 + sensorRand.Float64()*360.0,  // -180 to 180
+		Altitude:  sensorRand.Float64() * 8848.0,        // 0 to Mount Everest height
 	}
 }
 
@@ -156,8 +156,8 @@ func FuzzInvalidCoordinates(invalidType InvalidCoordinatesType) *biz.Coordinates
 // FuzzValidOwnerID generates a valid owner ID
 func FuzzValidOwnerID() string {
 	prefixes := []string{"user", "org", "team", "project"}
-	prefix := prefixes[rand.Intn(len(prefixes))]
-	suffix := rand.Intn(10000)
+	prefix := prefixes[sensorRand.Intn(len(prefixes))]
+	suffix := sensorRand.Intn(10000)
 	return fmt.Sprintf("%s-%d", prefix, suffix)
 }
 
@@ -169,10 +169,10 @@ func FuzzValidMetadata() map[string]string {
 	values := []string{"us-west", "prod", "staging", "dev", "v1.0", "v2.1", "backend", "frontend"}
 	
 	// Add 1-5 random key-value pairs
-	numPairs := 1 + rand.Intn(5)
+	numPairs := 1 + sensorRand.Intn(5)
 	for i := 0; i < numPairs; i++ {
-		key := keys[rand.Intn(len(keys))]
-		value := values[rand.Intn(len(values))]
+		key := keys[sensorRand.Intn(len(keys))]
+		value := values[sensorRand.Intn(len(values))]
 		metadata[key] = value
 	}
 	
@@ -181,14 +181,14 @@ func FuzzValidMetadata() map[string]string {
 
 // FuzzValidBatteryLevel generates a valid battery level (0.0-100.0)
 func FuzzValidBatteryLevel() float64 {
-	return rand.Float64() * 100.0
+	return sensorRand.Float64() * 100.0
 }
 
 // FuzzValidFirmwareVersion generates a valid firmware version string
 func FuzzValidFirmwareVersion() string {
-	major := rand.Intn(10)
-	minor := rand.Intn(20)
-	patch := rand.Intn(50)
+	major := sensorRand.Intn(10)
+	minor := sensorRand.Intn(20)
+	patch := sensorRand.Intn(50)
 	return fmt.Sprintf("%d.%d.%d", major, minor, patch)
 }
 
@@ -201,7 +201,7 @@ func FuzzValidSensorID() string {
 func FuzzValidTimestamp() time.Time {
 	// Random time within the last year
 	now := time.Now()
-	randomDays := rand.Intn(365)
+	randomDays := sensorRand.Intn(365)
 	return now.AddDate(0, 0, -randomDays)
 }
 
@@ -228,11 +228,11 @@ func FuzzValidSensor() *biz.Sensor {
 // FuzzValidBoundingBox generates a valid bounding box
 func FuzzValidBoundingBox() *biz.BoundingBox {
 	// Generate two points ensuring southwest is actually southwest of northeast
-	lat1 := -90.0 + rand.Float64()*180.0
-	lng1 := -180.0 + rand.Float64()*360.0
+	lat1 := -90.0 + sensorRand.Float64()*180.0
+	lng1 := -180.0 + sensorRand.Float64()*360.0
 	
-	lat2 := lat1 + rand.Float64()*(90.0-lat1)
-	lng2 := lng1 + rand.Float64()*(180.0-lng1)
+	lat2 := lat1 + sensorRand.Float64()*(90.0-lat1)
+	lng2 := lng1 + sensorRand.Float64()*(180.0-lng1)
 	
 	return &biz.BoundingBox{
 		Southwest: &biz.Coordinates{Latitude: lat1, Longitude: lng1},
@@ -244,25 +244,25 @@ func FuzzValidBoundingBox() *biz.BoundingBox {
 func FuzzValidRadiusSearch() *biz.RadiusSearch {
 	return &biz.RadiusSearch{
 		Center:       FuzzValidCoordinates(),
-		RadiusMeters: 1.0 + rand.Float64()*100000.0, // 1m to 100km
+		RadiusMeters: 1.0 + sensorRand.Float64()*100000.0, // 1m to 100km
 	}
 }
 
 // FuzzValidPolygonSearch generates a valid polygon search
 func FuzzValidPolygonSearch() *biz.PolygonSearch {
 	// Generate 3-8 vertices for a polygon
-	numVertices := 3 + rand.Intn(6)
+	numVertices := 3 + sensorRand.Intn(6)
 	vertices := make([]*biz.Coordinates, numVertices)
 	
 	// Generate vertices roughly in a circle to ensure valid polygon
-	centerLat := -45.0 + rand.Float64()*90.0
-	centerLng := -90.0 + rand.Float64()*180.0
-	radius := 0.1 + rand.Float64()*10.0 // Small radius to keep it valid
+	centerLat := -45.0 + sensorRand.Float64()*90.0
+	centerLng := -90.0 + sensorRand.Float64()*180.0
+	radius := 0.1 + sensorRand.Float64()*10.0 // Small radius to keep it valid
 	
 	for i := 0; i < numVertices; i++ {
 		angle := float64(i) * 2.0 * 3.14159 / float64(numVertices)
-		lat := centerLat + radius*0.5*rand.Float64() + 0.1*radius*math.Cos(angle) // Add some randomness
-		lng := centerLng + radius*0.5*rand.Float64() + 0.1*radius*math.Sin(angle)
+		lat := centerLat + radius*0.5*sensorRand.Float64() + 0.1*radius*math.Cos(angle) // Add some randomness
+		lng := centerLng + radius*0.5*sensorRand.Float64() + 0.1*radius*math.Sin(angle)
 		vertices[i] = &biz.Coordinates{
 			Latitude:  lat,
 			Longitude: lng,
@@ -272,7 +272,5 @@ func FuzzValidPolygonSearch() *biz.PolygonSearch {
 	return &biz.PolygonSearch{Vertices: vertices}
 }
 
-// Initialize random seed
-func init() {
-	rand.Seed(time.Now().UnixNano())
-}
+// Random generator for sensor fuzzing
+var sensorRand = rand.New(rand.NewSource(time.Now().UnixNano()))

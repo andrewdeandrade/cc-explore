@@ -1,0 +1,10 @@
+# Simple wrapper script for golangci-lint
+sh_binary(
+    name = "golangci-lint",
+    srcs = ["golangci-lint.sh"],
+    visibility = ["//visibility:public"],
+)
+
+# Alternative: Use the binary directly if available via rules_go
+# This would require setting up golangci-lint as a Go dependency
+# For now, we use the shell wrapper approach

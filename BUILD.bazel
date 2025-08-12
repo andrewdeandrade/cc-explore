@@ -20,8 +20,14 @@ alias(
     actual = "//internal/biz:biz_test",
 )
 
-# Docker image alias disabled due to OCI platform configuration issues
-# alias(
-#     name = "docker-image",
-#     actual = "//cmd/gridtelemetry-service:gridtelemetry-service-image",
-# )
+# Docker image alias for container builds
+alias(
+    name = "docker-image",
+    actual = "//cmd/gridtelemetry-service:gridtelemetry-service-image",
+)
+
+# Linting alias
+alias(
+    name = "lint",
+    actual = "//tools:golangci-lint",
+)

@@ -59,8 +59,8 @@ const (
 
 // generateValidSensorName generates a valid random sensor name
 func generateValidSensorName() string {
-	animal := AnimalNames[rand.Intn(len(AnimalNames))]
-	suffix := rand.Intn(1000)
+	animal := AnimalNames[testRand.Intn(len(AnimalNames))]
+	suffix := testRand.Intn(1000)
 	return fmt.Sprintf("%s-%d", animal, suffix)
 }
 
@@ -85,7 +85,7 @@ func generateValidDescription() string {
 		"Weather monitoring station for agricultural use",
 		"Vehicle tracker with real-time location updates",
 	}
-	return descriptions[rand.Intn(len(descriptions))]
+	return descriptions[testRand.Intn(len(descriptions))]
 }
 
 // generateValidSensorType generates a valid random sensor type
@@ -96,10 +96,11 @@ func generateValidSensorType() SensorType {
 		SensorTypeVehicleTracker,
 		SensorTypeIOTDevice,
 	}
-	return types[rand.Intn(len(types))]
+	return types[testRand.Intn(len(types))]
 }
 
 // generateInvalidSensorType generates an invalid sensor type based on type
+//nolint:unparam // Test helper designed to always return SensorTypeUnspecified
 func generateInvalidSensorType(invalidType InvalidSensorTypeType) SensorType {
 	switch invalidType {
 	case InvalidSensorTypeUnspecified:
@@ -112,9 +113,9 @@ func generateInvalidSensorType(invalidType InvalidSensorTypeType) SensorType {
 // generateValidCoordinates generates valid random GPS coordinates
 func generateValidCoordinates() *Coordinates {
 	return &Coordinates{
-		Latitude:  -90.0 + rand.Float64()*180.0,   // -90 to 90
-		Longitude: -180.0 + rand.Float64()*360.0,  // -180 to 180
-		Altitude:  rand.Float64() * 1000.0,        // 0 to 1000m
+		Latitude:  -90.0 + testRand.Float64()*180.0,   // -90 to 90
+		Longitude: -180.0 + testRand.Float64()*360.0,  // -180 to 180
+		Altitude:  testRand.Float64() * 1000.0,        // 0 to 1000m
 	}
 }
 
@@ -139,8 +140,8 @@ func generateInvalidCoordinates(invalidType InvalidCoordinatesType) *Coordinates
 // generateValidOwnerID generates a valid owner ID
 func generateValidOwnerID() string {
 	prefixes := []string{"user", "org", "team", "project"}
-	prefix := prefixes[rand.Intn(len(prefixes))]
-	suffix := rand.Intn(10000)
+	prefix := prefixes[testRand.Intn(len(prefixes))]
+	suffix := testRand.Intn(10000)
 	return fmt.Sprintf("%s-%d", prefix, suffix)
 }
 
@@ -185,30 +186,9 @@ func generateValidBoundingBox() *BoundingBox {
 	}
 }
 
-// generateValidRadiusSearch generates a valid radius search
-func generateValidRadiusSearch() *RadiusSearch {
-	return &RadiusSearch{
-		Center:       generateValidCoordinates(),
-		RadiusMeters: 1000.0,
-	}
-}
 
-// generateValidPolygonSearch generates a valid polygon search
-func generateValidPolygonSearch() *PolygonSearch {
-	return &PolygonSearch{
-		Vertices: []*Coordinates{
-			{Latitude: 37.7749, Longitude: -122.4194},
-			{Latitude: 37.7849, Longitude: -122.4194},
-			{Latitude: 37.7849, Longitude: -122.4094},
-			{Latitude: 37.7749, Longitude: -122.4094},
-		},
-	}
-}
-
-// Initialize random seed
-func init() {
-	rand.Seed(time.Now().UnixNano())
-}
+// Random generator for tests
+var testRand = rand.New(rand.NewSource(time.Now().UnixNano()))
 
 // MockSensorRepo is a mock implementation of SensorRepo for testing
 type MockSensorRepo struct {

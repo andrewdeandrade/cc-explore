@@ -1,5 +1,5 @@
 # Build stage
-FROM golang:1.21-alpine AS builder
+FROM golang:1.24-alpine AS builder
 
 # Install build dependencies
 RUN apk add --no-cache git ca-certificates
@@ -55,4 +55,4 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
     CMD grpc_health_probe -addr=:9000 || exit 1
 
 # Run the service
-CMD ["./gridtelemetry-service", "-conf", "configs/config.yaml"]
+CMD ["./gridtelemetry-service", "-conf", "configs/docker.yaml"]

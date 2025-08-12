@@ -11,8 +11,8 @@ import (
 
 // FuzzSensorName generates a valid random sensor name using animal names
 func FuzzSensorName() string {
-	animal := AnimalNames[rand.Intn(len(AnimalNames))]
-	suffix := rand.Intn(1000)
+	animal := AnimalNames[fuzzRand.Intn(len(AnimalNames))]
+	suffix := fuzzRand.Intn(1000)
 	return fmt.Sprintf("%s_%d", animal, suffix)
 }
 
@@ -24,9 +24,9 @@ func FuzzKnownAnimalName(index int) string {
 // FuzzProtobufCoordinates generates a valid random coordinates for protobuf
 func FuzzProtobufCoordinates() *pb.Coordinates {
 	return &pb.Coordinates{
-		Latitude:  -90.0 + rand.Float64()*180.0, // -90 to 90
-		Longitude: -180.0 + rand.Float64()*360.0, // -180 to 180
-		Altitude:  rand.Float64() * 8848.86,      // 0 to Mount Everest height
+		Latitude:  -90.0 + fuzzRand.Float64()*180.0, // -90 to 90
+		Longitude: -180.0 + fuzzRand.Float64()*360.0, // -180 to 180
+		Altitude:  fuzzRand.Float64() * 8848.86,      // 0 to Mount Everest height
 	}
 }
 
@@ -40,12 +40,12 @@ func FuzzTags() []string {
 	}
 
 	// Generate 1-5 random tags
-	numTags := 1 + rand.Intn(5)
+	numTags := 1 + fuzzRand.Intn(5)
 	selectedTags := make(map[string]bool)
 	tags := make([]string, 0, numTags)
 
 	for len(tags) < numTags {
-		tag := tagOptions[rand.Intn(len(tagOptions))]
+		tag := tagOptions[fuzzRand.Intn(len(tagOptions))]
 		if !selectedTags[tag] {
 			selectedTags[tag] = true
 			tags = append(tags, tag)
@@ -58,11 +58,11 @@ func FuzzTags() []string {
 // FuzzBoundingBox generates a valid bounding box for spatial queries
 func FuzzBoundingBox() *pb.BoundingBox {
 	// Generate two points ensuring southwest is actually southwest of northeast
-	lat1 := -89.0 + rand.Float64()*178.0 // Leave some margin
-	lng1 := -179.0 + rand.Float64()*358.0
+	lat1 := -89.0 + fuzzRand.Float64()*178.0 // Leave some margin
+	lng1 := -179.0 + fuzzRand.Float64()*358.0
 
-	lat2 := lat1 + rand.Float64()*(89.0-lat1)
-	lng2 := lng1 + rand.Float64()*(179.0-lng1)
+	lat2 := lat1 + fuzzRand.Float64()*(89.0-lat1)
+	lng2 := lng1 + fuzzRand.Float64()*(179.0-lng1)
 
 	return &pb.BoundingBox{
 		Southwest: &pb.Coordinates{Latitude: lat1, Longitude: lng1},
@@ -74,25 +74,25 @@ func FuzzBoundingBox() *pb.BoundingBox {
 func FuzzRadiusSearch() *pb.RadiusSearch {
 	return &pb.RadiusSearch{
 		Center:       FuzzProtobufCoordinates(),
-		RadiusMeters: 1000.0 + rand.Float64()*99000.0, // 1km to 100km
+		RadiusMeters: 1000.0 + fuzzRand.Float64()*99000.0, // 1km to 100km
 	}
 }
 
 // FuzzPolygonSearch generates a valid polygon search for spatial searches
 func FuzzPolygonSearch() *pb.PolygonSearch {
 	// Generate 3-6 vertices for a simple polygon
-	numVertices := 3 + rand.Intn(4)
+	numVertices := 3 + fuzzRand.Intn(4)
 	vertices := make([]*pb.Coordinates, numVertices)
 
 	// Generate vertices roughly in a circle to ensure valid polygon
-	centerLat := -45.0 + rand.Float64()*90.0
-	centerLng := -90.0 + rand.Float64()*180.0
-	radius := 0.5 + rand.Float64()*5.0 // Small radius to keep it valid
+	centerLat := -45.0 + fuzzRand.Float64()*90.0
+	centerLng := -90.0 + fuzzRand.Float64()*180.0
+	radius := 0.5 + fuzzRand.Float64()*5.0 // Small radius to keep it valid
 
 	for i := 0; i < numVertices; i++ {
 		angle := float64(i) * 2.0 * 3.14159 / float64(numVertices)
-		lat := centerLat + radius*0.8*rand.Float64()*0.5 + 0.1*radius*math.Cos(angle) // Add some controlled randomness
-		lng := centerLng + radius*0.8*rand.Float64()*0.5 + 0.1*radius*math.Sin(angle)
+		lat := centerLat + radius*0.8*fuzzRand.Float64()*0.5 + 0.1*radius*math.Cos(angle) // Add some controlled randomness
+		lng := centerLng + radius*0.8*fuzzRand.Float64()*0.5 + 0.1*radius*math.Sin(angle)
 		
 		// Ensure we stay within valid bounds
 		if lat > 89.0 {
@@ -141,11 +141,11 @@ func FuzzUpdateSensorRequest(id string) *pb.UpdateSensorRequest {
 // FuzzSearchSensorsRequest generates a random SearchSensorsRequest
 func FuzzSearchSensorsRequest() *pb.SearchSensorsRequest {
 	// Randomly choose the type of spatial query
-	queryType := rand.Intn(3)
+	queryType := fuzzRand.Intn(3)
 	
 	req := &pb.SearchSensorsRequest{
 		Pagination: &pb.PaginationRequest{
-			PageSize: int32(1 + rand.Intn(50)), // 1-50 results
+			PageSize: int32(1 + fuzzRand.Intn(50)), // 1-50 results
 		},
 		OwnerId: "test-owner-1",
 	}
@@ -209,9 +209,5 @@ func FuzzPredictableCoordinates(seed int) *pb.Coordinates {
 	return &pb.Coordinates{Latitude: lat, Longitude: lng}
 }
 
-// Initialize random seed for protobuf fuzzing
-func init() {
-	if rand.Seed == nil { // Only seed if not already seeded
-		rand.Seed(time.Now().UnixNano())
-	}
-}
+// Random generator for protobuf fuzzing
+var fuzzRand = rand.New(rand.NewSource(time.Now().UnixNano()))

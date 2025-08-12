@@ -62,6 +62,7 @@ go_test(
         "sensor_lifecycle_test.go",
         "spatial_queries_test.go",
     ],
+    tags = ["e2e"],
     deps = [
         "//api/v1/proto:go_default_library",
         "//e2e/pkg",

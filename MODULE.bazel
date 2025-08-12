@@ -31,18 +31,17 @@ go_deps.gazelle_override(
     directives = [
         "gazelle:resolve go github.com/go-kratos/kratos/v2/errors @com_github_go_kratos_kratos_v2//errors",
         # Let Gazelle ignore Kratos internal packages that have BUILD issues
-        "gazelle:build_file_generation off", 
+        "gazelle:build_file_generation off",
     ],
     path = "github.com/go-kratos/kratos/v2",
 )
 
 # Apply patch to fix missing metadata.pb.go in Kratos BUILD.bazel
 go_deps.module_override(
-    path = "github.com/go-kratos/kratos/v2",
-    patches = ["//patches:kratos-metadata-build.patch"],
     patch_strip = 1,
+    patches = ["//patches:kratos-metadata-build.patch"],
+    path = "github.com/go-kratos/kratos/v2",
 )
-
 use_repo(
     go_deps,
     "com_github_go_kratos_kratos_v2",
@@ -50,7 +49,6 @@ use_repo(
     "com_github_google_uuid",
     "com_github_lib_pq",
     "com_github_stretchr_testify",
-    "org_golang_google_genproto_googleapis_api",
     "org_golang_google_grpc",
     "org_golang_google_protobuf",
     "org_uber_go_zap",

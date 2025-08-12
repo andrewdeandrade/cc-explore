@@ -1,6 +1,11 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
+# DEPLOYMENT INSTRUCTIONS:
+# 1. Replace all REPLACE_WITH_* placeholders with actual values
+# 2. Update patches/production-patches.yaml with environment-specific settings
+# 3. Apply with: kubectl apply -k .
+
 metadata:
   name: gridtelemetry-production
   namespace: gridtelemetry
@@ -20,8 +25,8 @@ resources:
   - pdb.yaml
 
 images:
-  - name: gcr.io/PROJECT_ID/gridtelemetry
-    newTag: latest
+  - name: REPLACE_WITH_CONTAINER_REGISTRY/gridtelemetry
+    newTag: REPLACE_WITH_IMAGE_TAG
 
 commonLabels:
   app.kubernetes.io/part-of: gridtelemetry
@@ -34,7 +39,8 @@ patchesStrategicMerge:
 secretGenerator:
   - name: gridtelemetry-secrets-generated
     literals:
-      - db-password=REPLACE_WITH_SECURE_PASSWORD
+      - db-password=REPLACE_WITH_SECURE_DB_PASSWORD
+      - redis-password=REPLACE_WITH_SECURE_REDIS_PASSWORD
       - jwt-secret=REPLACE_WITH_SECURE_JWT_SECRET
     type: Opaque
 

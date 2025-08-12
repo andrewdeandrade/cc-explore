@@ -142,28 +142,75 @@ run_integration_tests() {
     print_success "Integration tests passed"
 }
 
-# Run E2E tests
+# Run E2E tests with Docker lifecycle management
 run_e2e_tests() {
-    print_status "Running end-to-end tests..."
-    if [[ -x "./e2e/run_tests.sh" ]]; then
-        ./e2e/run_tests.sh run
-        print_success "E2E tests passed"
-    else
-        print_error "E2E test runner not found or not executable"
-        exit 1
+    print_status "Running end-to-end tests with Docker services..."
+    
+    local docker_started=false
+    
+    # Function to cleanup Docker services
+    cleanup_e2e() {
+        if [[ "$docker_started" == "true" ]]; then
+            print_status "Cleaning up Docker services..."
+            docker_down
+            print_status "Docker services stopped"
+        fi
+    }
+    
+    # Set trap to cleanup on exit
+    trap cleanup_e2e EXIT
+    
+    # Start Docker services
+    print_status "Starting Docker services for e2e tests..."
+    docker_up
+    docker_started=true
+    
+    # Wait for services to be ready
+    print_status "Waiting for services to be ready..."
+    sleep 10
+    
+    # Check if services are reachable
+    print_status "Verifying service connectivity..."
+    if ! curl -f http://localhost:8000/health >/dev/null 2>&1; then
+        print_warning "HTTP service (port 8000) not responding, checking if it's bound to different interface..."
+        # Try different interfaces
+        for host in "127.0.0.1" "0.0.0.0"; do
+            if curl -f http://$host:8000/health >/dev/null 2>&1; then
+                print_status "Found HTTP service on $host:8000"
+                break
+            fi
+        done
     fi
+    
+    # Run the e2e tests
+    print_status "Running e2e tests..."
+    bazel test //e2e/tests:e2e_tests --test_output=all
+    
+    print_success "E2E tests completed"
 }
 
 # Run linting
 run_lint() {
     print_status "Running linting tools..."
     
-    # Go linting with golangci-lint
-    if command -v golangci-lint &> /dev/null; then
-        golangci-lint run ./...
+    # Ensure golangci-lint is available
+    if ! command -v golangci-lint &> /dev/null; then
+        if [[ -x "$(go env GOPATH)/bin/golangci-lint" ]]; then
+            export PATH="$PATH:$(go env GOPATH)/bin"
+        else
+            print_status "Installing golangci-lint..."
+            curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh | sh -s -- -b "$(go env GOPATH)/bin" latest
+            export PATH="$PATH:$(go env GOPATH)/bin"
+        fi
+    fi
+    
+    # Run golangci-lint with module support
+    print_status "Running Go linting with golangci-lint..."
+    if golangci-lint run ./...; then
         print_success "Go linting completed"
     else
-        print_warning "golangci-lint not found, skipping Go linting"
+        print_error "Go linting failed"
+        return 1
     fi
     
     # Secret detection with gitleaks

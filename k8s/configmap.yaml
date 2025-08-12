@@ -11,10 +11,10 @@ data:
     server:
       http:
         addr: 0.0.0.0:8000
-        timeout: 30s
+        timeout: 30
       grpc:
         addr: 0.0.0.0:9000
-        timeout: 30s
+        timeout: 30
     data:
       database:
         driver: postgres
@@ -103,5 +103,5 @@ data:
             - endpoint:
                 address:
                   socket_address:
-                    address: 127.0.0.1
+                    address: gridtelemetry-service
                     port_value: 9000
