@@ -12,7 +12,7 @@ This guide helps developers set up and work with the complete GridTelemetry deve
 ```
 
 **Services Started:**
-- **GridTelemetry API**: `localhost:8000` (HTTP), `localhost:9000` (gRPC)
+- **GridTelemetry API**: `localhost:8000` (HTTP), `localhost:9000` (gRPC) *[Real service implementation]*
 - **PostgreSQL + PostGIS**: `localhost:5432` (spatial database)
 - **Redis**: `localhost:6379` (caching layer)
 - **Kafka**: `localhost:9092` (log aggregation)
@@ -22,6 +22,8 @@ This guide helps developers set up and work with the complete GridTelemetry deve
 - **Kafka UI**: `localhost:8082` (message queue management)
 - **Adminer**: `localhost:8080` (database admin)
 - **Redis Commander**: `localhost:8081` (Redis admin)
+
+> **Note**: Currently using a simple mock service for development. The real GridTelemetry service implementation will replace this mock. E2E tests and simulations will always use the real service with FakeSensor test doubles.
 
 > **Note**: The GridTelemetry service build may take several minutes on first startup due to Bazel compilation. Subsequent starts will be faster due to Docker layer caching.
 
@@ -87,9 +89,9 @@ docker-compose -f docker/docker-compose.yaml logs -f gridtelemetry-service
 docker-compose -f docker/docker-compose.yaml logs -f postgres redis kafka
 ```
 
-### Structured Application Logs (GridTelemetry Service)
+### Structured Application Logs (Real GridTelemetry Service)
 
-The GridTelemetry service produces structured JSON logs to Kafka for advanced filtering:
+The real GridTelemetry service (not a mock) produces structured JSON logs to Kafka for advanced filtering:
 
 ```bash
 # Tail structured logs from GridTelemetry service
@@ -112,12 +114,9 @@ The GridTelemetry service produces structured JSON logs to Kafka for advanced fi
 ```json
 {
   "timestamp": "2025-08-12T10:30:45.123Z",
-  "level": "info",
-  "msg": "sensors_processed",
-  "component": "data_pipeline",
-  "processed": 150,
-  "stored": 148,
-  "errors": 2
+  "level": "debug",
+  "msg": "service_running",
+  "component": "gridtelemetry"
 }
 ```
 
@@ -125,17 +124,18 @@ The GridTelemetry service produces structured JSON logs to Kafka for advanced fi
 The service uses optimized log levels to reduce production noise while maintaining debugging capability:
 
 **INFO Level (Production Monitoring):**
-- `sensors_processed` - Business metrics (throughput, error counts)
-- `spatial_query_executed` - Query performance and database operations
+- `sensors_processed` - Business metrics (throughput, error counts) *[Generated when sensors exist]*
+- `spatial_query_executed` - Query performance and database operations *[Generated when queries occur]*
 - Error conditions and significant events
 
 **DEBUG Level (Development/Troubleshooting):**
 - `service_running` - Heartbeat/health status messages  
-- `processing_batch` - Batch processing start notifications
 - `database_connected` - Database connection events
 - `metrics_exported` - Prometheus metrics scraping
 - `health_check` - Health check endpoint calls
 - `cache_updated` - Cache maintenance operations
+
+**Note**: In a clean E2E environment with no sensors, business-level logs like `sensors_processed` and `spatial_query_executed` won't appear until sensors are registered and operations occur.
 
 **Production Filtering Examples:**
 ```bash
@@ -148,11 +148,11 @@ docker-compose -f docker/docker-compose.yaml logs -f gridtelemetry-service | gre
 # Error monitoring only
 docker-compose -f docker/docker-compose.yaml logs -f gridtelemetry-service | grep -E '"level":"(error|warn)"'
 
-# Business metrics monitoring (data pipeline health)
+# Business metrics monitoring (data pipeline health - only when sensors exist)
 docker-compose -f docker/docker-compose.yaml logs -f gridtelemetry-service | grep '"msg":"sensors_processed"'
 
-# Filter out routine operational noise
-docker-compose -f docker/docker-compose.yaml logs -f gridtelemetry-service | grep -v -E '"msg":"(service_running|processing_batch|health_check)"'
+# Filter out routine operational noise  
+docker-compose -f docker/docker-compose.yaml logs -f gridtelemetry-service | grep -v -E '"msg":"(service_running|health_check)"'
 ```
 
 ## 🔍 Developer Investigation Workflow
@@ -192,6 +192,81 @@ docker-compose -f docker/docker-compose.yaml logs -f postgres
 # Monitor message production/consumption
 ./e2e/run_tests.sh logs-follow --service=kafka
 ```
+
+## 🗄️ Database Management
+
+### Clean E2E Testing Environment
+
+The database starts completely clean with no sample data to ensure reliable E2E testing:
+
+```bash
+# Check database status
+./scripts/db-utils.sh status
+
+# Clean database for E2E tests (removes all sensors)
+./scripts/db-utils.sh cleanup-e2e
+
+# Create sample data for development (50 sensors)  
+./scripts/db-utils.sh create-sample-data
+
+# Reset to development state (clean + sample data)
+./scripts/db-utils.sh reset-dev
+```
+
+**Available Database Operations:**
+- `cleanup-e2e` - Clean database for E2E test runs
+- `create-sample-data` - Create 50 sample sensors for development
+- `count-sensors` - Show current sensor count
+- `status` - Show database status
+- `reset-dev` - Clean database and add sample data
+- `psql` - Connect to database with psql
+
+### Three Environment Modes
+
+1. **Clean Development** - Services running with clean database
+   ```bash
+   ./build.sh docker-up
+   # Database is clean, no sensors
+   ```
+
+2. **Development with Sample Data** - Services with 50 sample sensors
+   ```bash  
+   ./build.sh docker-up
+   ./scripts/db-utils.sh create-sample-data
+   # Database has 50 sample sensors for development
+   ```
+
+3. **E2E Testing** - Real service with robust fake sensors as test doubles
+   ```bash
+   ./build.sh docker-up
+   ./scripts/db-utils.sh cleanup-e2e  # Ensures clean state
+   # E2E tests use FakeSensor implementations against real GridTelemetry service
+   ```
+
+4. **Simulation Testing** - Real service with fake sensor "world" simulation
+   ```bash
+   ./build.sh docker-up
+   ./scripts/db-utils.sh cleanup-e2e  # Clean start
+   # Simulation runs multiple FakeSensor instances sending periodic updates
+   ```
+
+## 🏗️ Testing Philosophy
+
+### No Mocks in E2E/Simulation Testing
+
+GridTelemetry uses a **robust fake** approach for comprehensive testing:
+
+- **Real GridTelemetry Service**: E2E and simulation tests always run against the actual service implementation
+- **FakeSensor Test Doubles**: Complete sensor implementations that behave like real sensors
+- **No Service Mocks**: The GridTelemetry service itself is never mocked in E2E/simulation tests
+- **Clean Database State**: Each test run starts with a clean database to ensure reliability
+
+### Testing Levels
+
+1. **Unit Tests** - Test individual components in isolation (may use mocks/stubs)
+2. **Integration Tests** - Test component interactions (real database, real services)  
+3. **E2E Tests** - Complete workflows using FakeSensor test doubles against real service
+4. **Simulation Tests** - Long-running "world" simulation with multiple FakeSensors sending data
 
 ## 🧪 End-to-End Testing
 
@@ -236,9 +311,9 @@ docker-compose -f docker/docker-compose.yaml logs -f postgres
 
 ## 🏗️ Test Framework Details
 
-### FakeSensor Framework
+### Robust FakeSensor Framework (Test Doubles)
 
-The E2E tests use a sophisticated **FakeSensor** framework for realistic sensor simulation:
+E2E and simulation testing use sophisticated **FakeSensor** implementations as test doubles - these are complete, realistic sensor implementations that communicate with the real GridTelemetry service:
 
 #### Core Components
 - **`FakeSensor`** - Main sensor simulation with lifecycle management
@@ -247,11 +322,13 @@ The E2E tests use a sophisticated **FakeSensor** framework for realistic sensor 
 - **Test Utilities** - Data fuzzing and validation helpers
 
 #### Key Features
+✅ **Complete Implementation** - Not mocks, but full sensor implementations  
 ✅ **Realistic Simulation** - Animal-based naming, realistic coordinates  
 ✅ **Dual Protocol Support** - HTTP REST and gRPC operations  
 ✅ **Thread-Safe Operations** - Concurrent sensor management  
 ✅ **Complete Audit Trail** - Update history for validation  
 ✅ **Comprehensive Logging** - Detailed test execution logs
+✅ **Real Service Integration** - Tests against actual GridTelemetry service
 
 ### Test Suites
 

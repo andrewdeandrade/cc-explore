@@ -1,4 +1,6 @@
-# Simple Dockerfile for testing purposes
+# TEMPORARY: Simple mock service for development infrastructure testing
+# This will be replaced with the real GridTelemetry service implementation
+# E2E and simulation tests will use the real service, not this mock
 FROM alpine:3.18
 
 # Install runtime dependencies
@@ -19,13 +21,15 @@ RUN echo '#!/bin/sh' > /app/mock-service.sh && \
     echo '# Main application logging loop with optimized levels' >> /app/mock-service.sh && \
     echo 'while true; do' >> /app/mock-service.sh && \
     echo '  echo "{\"timestamp\":\"$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)\",\"level\":\"debug\",\"msg\":\"service_running\",\"component\":\"gridtelemetry\"}"' >> /app/mock-service.sh && \
-    echo '  echo "{\"timestamp\":\"$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)\",\"level\":\"debug\",\"msg\":\"processing_batch\",\"component\":\"sensor_processor\",\"batch_size\":150}"' >> /app/mock-service.sh && \
+    echo '  # Batch processing logs removed - no sensors to process in clean E2E environment' >> /app/mock-service.sh && \
     echo '  sleep 5' >> /app/mock-service.sh && \
     echo '  echo "{\"timestamp\":\"$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)\",\"level\":\"debug\",\"msg\":\"database_connected\",\"component\":\"postgres\",\"connection_pool\":\"active\"}"' >> /app/mock-service.sh && \
     echo '  sleep 3' >> /app/mock-service.sh && \
-    echo '  echo "{\"timestamp\":\"$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)\",\"level\":\"info\",\"msg\":\"spatial_query_executed\",\"component\":\"postgis\",\"query_type\":\"nearest_neighbor\",\"duration_ms\":45}"' >> /app/mock-service.sh && \
+    echo '  # Spatial query logs removed - no sensors to query in clean E2E environment' >> /app/mock-service.sh && \
     echo '  sleep 2' >> /app/mock-service.sh && \
-    echo '  echo "{\"timestamp\":\"$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)\",\"level\":\"info\",\"msg\":\"sensors_processed\",\"component\":\"data_pipeline\",\"processed\":150,\"stored\":148,\"errors\":2}"' >> /app/mock-service.sh && \
+    echo '  # Only log sensor processing if sensors actually exist' >> /app/mock-service.sh && \
+    echo '  # In a real implementation, this would check the database' >> /app/mock-service.sh && \
+    echo '  # For now, we skip fake processing logs to maintain clean E2E testing' >> /app/mock-service.sh && \
     echo '  sleep 15' >> /app/mock-service.sh && \
     echo '  echo "{\"timestamp\":\"$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)\",\"level\":\"debug\",\"msg\":\"cache_updated\",\"component\":\"redis\",\"keys_updated\":24,\"ttl\":300}"' >> /app/mock-service.sh && \
     echo '  echo "{\"timestamp\":\"$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)\",\"level\":\"debug\",\"msg\":\"metrics_exported\",\"component\":\"prometheus\",\"metrics_count\":15,\"endpoint\":\"/metrics\"}"' >> /app/mock-service.sh && \
