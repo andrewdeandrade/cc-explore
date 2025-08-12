@@ -121,17 +121,38 @@ The GridTelemetry service produces structured JSON logs to Kafka for advanced fi
 }
 ```
 
-**Health Check Logging:**
-Health checks are logged at DEBUG level to reduce noise:
+**Production vs Debug Log Levels:**
+The service uses optimized log levels to reduce production noise while maintaining debugging capability:
+
+**INFO Level (Production Monitoring):**
+- `sensors_processed` - Business metrics (throughput, error counts)
+- `spatial_query_executed` - Query performance and database operations
+- Error conditions and significant events
+
+**DEBUG Level (Development/Troubleshooting):**
+- `service_running` - Heartbeat/health status messages  
+- `processing_batch` - Batch processing start notifications
+- `database_connected` - Database connection events
+- `metrics_exported` - Prometheus metrics scraping
+- `health_check` - Health check endpoint calls
+- `cache_updated` - Cache maintenance operations
+
+**Production Filtering Examples:**
 ```bash
-# Filter out health check logs (production environments)
-docker-compose -f docker/docker-compose.yaml logs -f gridtelemetry-service | grep -v '"msg":"health_check"'
+# Production monitoring (business events only) - ~70% log volume reduction
+docker-compose -f docker/docker-compose.yaml logs -f gridtelemetry-service | grep -E '"level":"(info|warn|error)"'
 
-# Show only health check logs (debugging health issues)
-docker-compose -f docker/docker-compose.yaml logs -f gridtelemetry-service | grep '"msg":"health_check"'
+# Troubleshooting mode (full visibility)
+docker-compose -f docker/docker-compose.yaml logs -f gridtelemetry-service | grep -E '"level":"(debug|info|warn|error)"'
 
-# Show only ERROR and WARN level logs
+# Error monitoring only
 docker-compose -f docker/docker-compose.yaml logs -f gridtelemetry-service | grep -E '"level":"(error|warn)"'
+
+# Business metrics monitoring (data pipeline health)
+docker-compose -f docker/docker-compose.yaml logs -f gridtelemetry-service | grep '"msg":"sensors_processed"'
+
+# Filter out routine operational noise
+docker-compose -f docker/docker-compose.yaml logs -f gridtelemetry-service | grep -v -E '"msg":"(service_running|processing_batch|health_check)"'
 ```
 
 ## 🔍 Developer Investigation Workflow
