@@ -9,7 +9,7 @@ go_library(
     visibility = ["//visibility:private"],
     deps = [
         "//internal/biz",
-        "//internal/conf:conf_go_proto",
+        "//internal/conf",
         "//internal/data",
         "//internal/service",
         "@com_github_go_kratos_kratos_v2//:kratos",
@@ -34,8 +34,8 @@ go_binary(
 pkg_tar(
     name = "gridtelemetry-service-layer",
     srcs = [":gridtelemetry-service"],
-    package_dir = "/usr/local/bin",
     mode = "0755",
+    package_dir = "/usr/local/bin",
 )
 
 # Docker image using OCI rules with distroless base
@@ -43,13 +43,13 @@ oci_image(
     name = "gridtelemetry-service-image",
     base = "@distroless_base_linux_amd64",  # Use platform-specific base
     entrypoint = ["/usr/local/bin/gridtelemetry-service"],
-    tars = [":gridtelemetry-service-layer"],
-    visibility = ["//visibility:public"],
     # Set environment variables for the container
     env = {
         "PORT": "8080",
         "GRPC_PORT": "9090",
     },
+    tars = [":gridtelemetry-service-layer"],
+    visibility = ["//visibility:public"],
 )
 
 # Load the image into container daemon

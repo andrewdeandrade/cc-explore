@@ -1,7 +1,8 @@
 load("@gazelle//:def.bzl", "gazelle")
 
 # gazelle:prefix github.com/andrewdeandrade/gridtelemetry
-# gazelle:resolve go github.com/andrewdeandrade/gridtelemetry/api/v1/proto //api/v1/proto:go_default_library
+# gazelle:resolve go github.com/andrewdeandrade/gridtelemetry/api/v1/proto //api/v1/proto:proto
+# gazelle:resolve go github.com/andrewdeandrade/gridtelemetry/internal/conf //internal/conf:conf
 gazelle(name = "gazelle")
 
 # gazelle-update-repos is not needed with Bzlmod

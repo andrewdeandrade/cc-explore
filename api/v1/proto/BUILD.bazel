@@ -1,9 +1,11 @@
 load("@rules_go//go:def.bzl", "go_library")
+load("@rules_go//proto:def.bzl", "go_proto_library")
+load("@rules_proto//proto:defs.bzl", "proto_library")
 
 # Use the pre-generated protobuf Go files created by standard Go toolchain
 # This avoids Bazel protobuf generation conflicts and lets Kratos work as designed
 go_library(
-    name = "go_default_library", 
+    name = "proto",
     srcs = [
         "common.pb.go",
         "errors.pb.go",
@@ -14,7 +16,7 @@ go_library(
     importpath = "github.com/andrewdeandrade/gridtelemetry/api/v1/proto",
     visibility = ["//visibility:public"],
     deps = [
-        "@org_golang_google_grpc//:go_default_library",
+        "@org_golang_google_grpc//:grpc",
         "@org_golang_google_grpc//codes",
         "@org_golang_google_grpc//status",
         "@org_golang_google_protobuf//reflect/protoreflect",
@@ -28,7 +30,31 @@ go_library(
 # Export proto files for reference
 exports_files([
     "service.proto",
-    "sensor.proto", 
+    "sensor.proto",
     "common.proto",
     "errors.proto",
 ])
+
+proto_library(
+    name = "proto_proto",
+    srcs = [
+        "common.proto",
+        "errors.proto",
+        "sensor.proto",
+        "service.proto",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        "@com_google_protobuf//:empty_proto",
+        "@com_google_protobuf//:field_mask_proto",
+        "@com_google_protobuf//:timestamp_proto",
+    ],
+)
+
+go_proto_library(
+    name = "proto_go_proto",
+    compilers = ["@rules_go//proto:go_grpc"],
+    importpath = "github.com/andrewdeandrade/gridtelemetry/api/v1/proto",
+    proto = ":proto_proto",
+    visibility = ["//visibility:public"],
+)

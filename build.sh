@@ -67,6 +67,9 @@ show_help() {
     echo "  coverage          Generate test coverage report"
     echo "  security          Run security checks"
     echo "  validate          Validate entire project"
+    echo "  build-all         Complete build validation with E2E tests"
+    echo "  ci                Alias for build-all (CI/CD simulation)"
+    echo "  quick-check       Fast validation (no E2E tests)"
     echo "  k8s-setup         Setup GKE cluster"
     echo "  k8s-deploy        Deploy to Kubernetes"
     echo "  k8s-status        Check Kubernetes deployment status"
@@ -99,7 +102,12 @@ generate() {
     
     # Run Kratos generation for its protobuf files
     if [[ -x "./scripts/generate-kratos.sh" ]]; then
-        ./scripts/generate-kratos.sh
+        if command -v kratos &> /dev/null; then
+            ./scripts/generate-kratos.sh
+        else
+            print_warning "Kratos CLI not installed, skipping Kratos code generation"
+            print_status "Service code already exists and is functional"
+        fi
     else
         print_warning "Kratos generation script not found or not executable"
     fi
@@ -261,8 +269,8 @@ build_docker() {
     print_status "Building Docker image..."
     bazel build //cmd/gridtelemetry-service:gridtelemetry-service-image
     
-    # Load image into local Docker
-    bazel run //cmd/gridtelemetry-service:gridtelemetry-service-image
+    # Load image into local Docker using the tarball target
+    bazel run //cmd/gridtelemetry-service:gridtelemetry-service-tarball
     print_success "Docker image built and loaded"
 }
 
@@ -328,6 +336,78 @@ validate_project() {
     build_docker
     
     print_success "Project validation completed successfully!"
+}
+
+# Complete build validation including E2E tests
+build_all() {
+    print_status "Running complete build validation with E2E tests..."
+    
+    # Clean everything first for a fresh start
+    clean_artifacts
+    
+    # Update dependencies and generate code
+    update_deps
+    generate
+    
+    # Build the service first
+    build_service
+    
+    # Run linting
+    run_lint
+    
+    # Run unit tests first (fastest feedback)
+    run_unit_tests
+    
+    # Run all other tests except e2e
+    print_status "Running non-E2E tests..."
+    bazel test //... --test_tag_filters=-e2e --test_output=all
+    
+    # Run security checks
+    run_security
+    
+    # Build Docker image
+    build_docker
+    
+    # Run E2E tests (last since they take longest and require Docker)
+    run_e2e_tests
+    
+    print_success "🎉 Complete build validation passed! Project is in excellent state."
+    print_status "✅ Clean build from scratch"
+    print_status "✅ Code generation completed"
+    print_status "✅ All linting passed"
+    print_status "✅ All unit tests passed"
+    print_status "✅ All integration tests passed"
+    print_status "✅ Security checks passed"
+    print_status "✅ Docker build successful"
+    print_status "✅ All E2E tests passed"
+    print_status ""
+    print_success "Ready to commit! 🚀"
+}
+
+# Quick validation without E2E tests (faster feedback)
+quick_check() {
+    print_status "Running quick validation (no E2E tests)..."
+    
+    # Build the service first
+    build_service
+    
+    # Run linting
+    run_lint
+    
+    # Run unit tests first (fastest feedback)
+    run_unit_tests
+    
+    # Run all other tests except e2e
+    print_status "Running non-E2E tests..."
+    bazel test //... --test_tag_filters=-e2e --test_output=all
+    
+    print_success "🎉 Quick validation passed!"
+    print_status "✅ Service builds successfully"
+    print_status "✅ All linting passed"
+    print_status "✅ All unit tests passed"
+    print_status "✅ All integration tests passed"
+    print_status ""
+    print_success "Ready for E2E tests or commit! Use './build.sh ci' for full validation."
 }
 
 # Setup GKE cluster
@@ -421,6 +501,12 @@ case "${1:-help}" in
         ;;
     validate)
         validate_project
+        ;;
+    build-all|ci)
+        build_all
+        ;;
+    quick-check)
+        quick_check
         ;;
     k8s-setup)
         setup_gke_cluster

@@ -1,8 +1,10 @@
 load("@rules_go//go:def.bzl", "go_library")
+load("@rules_go//proto:def.bzl", "go_proto_library")
+load("@rules_proto//proto:defs.bzl", "proto_library")
 
-# Use the pre-generated conf protobuf Go file 
+# Use the pre-generated conf protobuf Go file
 go_library(
-    name = "conf_go_proto",
+    name = "conf",
     srcs = ["conf.pb.go"],
     importpath = "github.com/andrewdeandrade/gridtelemetry/internal/conf",
     visibility = ["//visibility:public"],
@@ -12,9 +14,15 @@ go_library(
     ],
 )
 
-# Alias for standard go_default_library naming
-alias(
-    name = "go_default_library",
-    actual = ":conf_go_proto", 
-    visibility = ["//visibility:public"],
+proto_library(
+    name = "conf_proto",
+    srcs = ["conf.proto"],
+    visibility = ["//:__subpackages__"],
+)
+
+go_proto_library(
+    name = "conf_go_proto",
+    importpath = "github.com/andrewdeandrade/gridtelemetry/internal/conf",
+    proto = ":conf_proto",
+    visibility = ["//:__subpackages__"],
 )
