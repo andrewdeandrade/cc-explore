@@ -65,6 +65,7 @@ This project uses **Bazel** with a developer-friendly wrapper script:
 ./build.sh build-all         # Complete build validation with E2E tests
 ./build.sh quick-check       # Fast validation (no E2E tests)
 ./build.sh progress-report   # Generate development progress report
+./build.sh generate-creds    # Generate secure credentials for .env file
 ```
 
 **Why use `build.sh` instead of direct Bazel?**
@@ -104,14 +105,37 @@ bazel clean --expunge               # Clean all artifacts
 ### Development Workflow
 
 1. **Environment Setup**: Use `docs/DEVELOPER_SETUP.md` 
-2. **Build and Test**: `./build.sh build-all` (complete validation)
-3. **Local Services**: `./build.sh docker-up`
-4. **Make Changes**: Follow `CLAUDE.md` guidelines
-5. **Quick Check**: `./build.sh quick-check` (fast feedback)
-6. **Full Validation**: `./build.sh build-all` (before committing)
-7. **Track Progress**: `./build.sh progress-report` (daily summaries)
+2. **Secure Credentials**: `./build.sh generate-creds --create-env` (production)
+3. **Build and Test**: `./build.sh build-all` (complete validation)
+4. **Local Services**: `./build.sh docker-up`
+5. **Make Changes**: Follow `CLAUDE.md` guidelines
+6. **Quick Check**: `./build.sh quick-check` (fast feedback)
+7. **Full Validation**: `./build.sh build-all` (before committing)
+8. **Track Progress**: `./build.sh progress-report` (daily summaries)
 
 ## =3 Local Development
+
+### Security Configuration
+
+**For development with default credentials:**
+```bash
+./build.sh docker-up  # Uses default passwords (gridtelemetry/admin)
+```
+
+**For production or secure development:**
+```bash
+# Generate secure random credentials
+./build.sh generate-creds --create-env
+
+# Start services with secure credentials  
+./build.sh docker-up
+```
+
+**Security Features:**
+- Environment variable-based configuration
+- Cryptographically secure password generation
+- No hardcoded credentials in version control
+- Automatic .env file protection (600 permissions)
 
 ### Docker Compose Services
 

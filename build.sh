@@ -74,6 +74,7 @@ show_help() {
     echo "  k8s-deploy        Deploy to Kubernetes"
     echo "  k8s-status        Check Kubernetes deployment status"
     echo "  progress-report   Generate daily development progress report"
+    echo "  generate-creds    Generate secure credentials for .env file"
     echo ""
 }
 
@@ -278,8 +279,39 @@ build_docker() {
 # Start Docker Compose services
 docker_up() {
     print_status "Starting services with Docker Compose..."
+    
+    # Check for environment configuration
+    local env_file="$PWD/.env"
+    if [[ ! -f "$env_file" ]]; then
+        print_warning "No .env file found - using default credentials"
+        print_status "For production use, create secure credentials:"
+        print_status "  ./scripts/generate-credentials.sh --create-env"
+        print_status ""
+    else
+        print_status "Using environment configuration from .env file"
+    fi
+    
     docker-compose -f docker/docker-compose.yaml up -d
     print_success "Services started"
+    
+    # Display service information
+    print_status ""
+    print_status "Services available at:"
+    print_status "  🔗 GridTelemetry API: http://localhost:8000 (HTTP), localhost:9000 (gRPC)"
+    print_status "  🗄️  PostgreSQL: localhost:5432"
+    print_status "  🔴 Redis: localhost:6379"
+    print_status "  📊 Grafana: http://localhost:3000"
+    print_status "  📈 Prometheus: http://localhost:9090"
+    print_status "  🔍 Jaeger: http://localhost:16686"
+    print_status "  🗃️  Adminer: http://localhost:8080"
+    print_status ""
+    if [[ -f "$env_file" ]]; then
+        print_status "Admin credentials are stored in your .env file"
+    else
+        print_warning "Using default credentials - change for production!"
+        print_status "  Grafana: admin / admin"
+        print_status "  Database: gridtelemetry / gridtelemetry"
+    fi
 }
 
 # Stop Docker Compose services
@@ -458,6 +490,17 @@ generate_progress_report() {
     fi
 }
 
+# Generate secure credentials
+generate_credentials() {
+    print_status "Generating secure credentials..."
+    if [[ -x "./scripts/generate-credentials.sh" ]]; then
+        ./scripts/generate-credentials.sh "$@"
+    else
+        print_error "Credential generation script not found or not executable"
+        exit 1
+    fi
+}
+
 # Main script logic
 case "${1:-help}" in
     help)
@@ -532,6 +575,10 @@ case "${1:-help}" in
     progress-report)
         shift  # Remove 'progress-report' from arguments
         generate_progress_report "$@"
+        ;;
+    generate-creds)
+        shift  # Remove 'generate-creds' from arguments  
+        generate_credentials "$@"
         ;;
     *)
         print_error "Unknown command: $1"

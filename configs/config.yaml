@@ -1,7 +1,9 @@
 # LOCAL DEVELOPMENT CONFIGURATION
 # For production deployment, use k8s/configmap.yaml instead
 # Environment variables can override these values:
-# - REDIS_ADDR: Redis server address for health checks
+# - DATABASE_URL: Complete database connection string
+# - REDIS_URL: Redis connection URL  
+# - LOG_LEVEL: Logging level (debug, info, warn, error)
 
 server:
   http:
@@ -14,7 +16,9 @@ server:
 data:
   database:
     driver: postgres
-    source: postgres://gridtelemetry:gridtelemetry@localhost:5432/gridtelemetry?sslmode=disable
+    # Use DATABASE_URL environment variable if set, otherwise fall back to this default
+    # For security, set DATABASE_URL in your .env file with actual credentials
+    source: postgres://gridtelemetry:changeme@localhost:5432/gridtelemetry?sslmode=disable
     max_idle_conns: 10
     max_open_conns: 100
     max_lifetime: 3600

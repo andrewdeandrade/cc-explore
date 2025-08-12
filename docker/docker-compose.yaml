@@ -4,9 +4,9 @@ services:
     platform: linux/amd64
     container_name: gridtelemetry-postgres
     environment:
-      POSTGRES_DB: gridtelemetry
-      POSTGRES_USER: gridtelemetry
-      POSTGRES_PASSWORD: gridtelemetry
+      POSTGRES_DB: ${POSTGRES_DB:-gridtelemetry}
+      POSTGRES_USER: ${POSTGRES_USER:-gridtelemetry}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gridtelemetry}
       PGDATA: /var/lib/postgresql/data/pgdata
     ports:
       - "5432:5432"
@@ -14,7 +14,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./postgres/init:/docker-entrypoint-initdb.d
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U gridtelemetry -d gridtelemetry"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-gridtelemetry} -d ${POSTGRES_DB:-gridtelemetry}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -89,7 +89,7 @@ services:
     ports:
       - "3000:3000"
     environment:
-      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
       GF_USERS_ALLOW_SIGN_UP: false
     volumes:
       - grafana_data:/var/lib/grafana
@@ -185,13 +185,13 @@ services:
       - "8000:8000"
       - "9000:9000"
     environment:
-      - DATABASE_URL=postgres://gridtelemetry:gridtelemetry@postgres:5432/gridtelemetry?sslmode=disable
-      - REDIS_URL=redis://redis:6379/0
-      - KAFKA_BROKERS=kafka:9092
-      - LOG_LEVEL=info
-      - LOG_FORMAT=json
-      - METRICS_ENABLED=true
-      - METRICS_PORT=9000
+      - DATABASE_URL=${DATABASE_URL:-postgres://gridtelemetry:gridtelemetry@postgres:5432/gridtelemetry?sslmode=disable}
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
+      - KAFKA_BROKERS=${KAFKA_BROKERS:-kafka:9092}
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - LOG_FORMAT=${LOG_FORMAT:-json}
+      - METRICS_ENABLED=${METRICS_ENABLED:-true}
+      - METRICS_PORT=${METRICS_PORT:-9000}
     depends_on:
       postgres:
         condition: service_healthy
