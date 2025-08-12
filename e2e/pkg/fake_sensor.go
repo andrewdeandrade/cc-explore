@@ -19,7 +19,7 @@ type FakeSensor struct {
 }
 
 // NewFakeSensor creates a new fake sensor for testing
-func NewFakeSensor(logger *zap.Logger, name string, location *pb.Location, tags []string, client *FakeSensorClient) *FakeSensor {
+func NewFakeSensor(logger *zap.Logger, name string, location *pb.Coordinates, tags []string, client *FakeSensorClient) *FakeSensor {
 	return &FakeSensor{
 		logger: logger.With(zap.String("sensor", name)),
 		state:  NewFakeSensorState(name, location, tags),
@@ -30,13 +30,13 @@ func NewFakeSensor(logger *zap.Logger, name string, location *pb.Location, tags 
 // NewRandomFakeSensor creates a sensor with fuzzed data
 func NewRandomFakeSensor(logger *zap.Logger, client *FakeSensorClient) *FakeSensor {
 	name := testfuzz.FuzzSensorName()
-	location := testfuzz.FuzzProtobufLocation()
+	location := testfuzz.FuzzProtobufCoordinates()
 	tags := testfuzz.FuzzTags()
 
 	logger.Info("Created random fake sensor",
 		zap.String("name", name),
-		zap.Float64("lat", location.Lat),
-		zap.Float64("lng", location.Lng),
+		zap.Float64("latitude", location.Latitude),
+		zap.Float64("longitude", location.Longitude),
 		zap.Strings("tags", tags))
 
 	return NewFakeSensor(logger, name, location, tags, client)
@@ -49,8 +49,8 @@ func (s *FakeSensor) SelfRegister(ctx context.Context) error {
 	req := HTTPSensorRequest{
 		Name: s.state.GetName(),
 		Location: HTTPLocation{
-			Lat: s.state.GetLocation().Lat,
-			Lng: s.state.GetLocation().Lng,
+			Lat: s.state.GetLocation().Latitude,
+			Lng: s.state.GetLocation().Longitude,
 		},
 		Tags: s.state.GetTags(),
 		Meta: map[string]interface{}{
@@ -80,9 +80,12 @@ func (s *FakeSensor) SelfRegisterGRPC(ctx context.Context) error {
 	s.logger.Info("Sensor attempting self-registration via gRPC")
 
 	req := &pb.CreateSensorRequest{
-		Name:     s.state.GetName(),
-		Location: s.state.GetLocation(),
-		Tags:     s.state.GetTags(),
+		Name:        s.state.GetName(),
+		Description: "Test sensor from E2E testing",
+		Type:        pb.SensorType_SENSOR_TYPE_GPS_TRACKER,
+		Location:    s.state.GetLocation(),
+		OwnerId:     "e2e-test-owner",
+		Metadata:    map[string]string{"test": "e2e", "generated": "fake_sensor"},
 	}
 
 	resp, err := s.client.CreateSensorGRPC(ctx, req)
@@ -91,12 +94,22 @@ func (s *FakeSensor) SelfRegisterGRPC(ctx context.Context) error {
 		return fmt.Errorf("gRPC self-registration failed: %w", err)
 	}
 
-	// Update internal state with UUID from server
-	s.state.SetUUID(resp.Sensor.Uuid)
-
-	s.logger.Info("Sensor successfully self-registered via gRPC",
-		zap.String("uuid", resp.Sensor.Uuid),
-		zap.String("server_name", resp.Sensor.Name))
+	// Handle response with oneof result
+	switch result := resp.Result.(type) {
+	case *pb.CreateSensorResponse_Sensor:
+		// Update internal state with ID from server
+		s.state.SetUUID(result.Sensor.Id)
+		s.logger.Info("Sensor successfully self-registered via gRPC",
+			zap.String("id", result.Sensor.Id),
+			zap.String("server_name", result.Sensor.Name))
+	case *pb.CreateSensorResponse_Error:
+		if len(result.Error.Errors) > 0 {
+			return fmt.Errorf("server returned error: %s", result.Error.Errors[0].Message)
+		}
+		return fmt.Errorf("server returned unknown error")
+	default:
+		return fmt.Errorf("unexpected response type")
+	}
 
 	return nil
 }
@@ -114,8 +127,8 @@ func (s *FakeSensor) UpdateName(ctx context.Context, newName string) error {
 	req := HTTPSensorRequest{
 		Name: newName,
 		Location: HTTPLocation{
-			Lat: s.state.GetLocation().Lat,
-			Lng: s.state.GetLocation().Lng,
+			Lat: s.state.GetLocation().Latitude,
+			Lng: s.state.GetLocation().Longitude,
 		},
 		Tags: s.state.GetTags(),
 	}
@@ -137,22 +150,22 @@ func (s *FakeSensor) UpdateName(ctx context.Context, newName string) error {
 }
 
 // UpdateLocation simulates updating sensor location
-func (s *FakeSensor) UpdateLocation(ctx context.Context, newLocation *pb.Location) error {
+func (s *FakeSensor) UpdateLocation(ctx context.Context, newLocation *pb.Coordinates) error {
 	if !s.state.IsRegistered() {
 		return fmt.Errorf("sensor must be registered before updating")
 	}
 
 	s.logger.Info("Updating sensor location",
-		zap.Float64("old_lat", s.state.GetLocation().Lat),
-		zap.Float64("old_lng", s.state.GetLocation().Lng),
-		zap.Float64("new_lat", newLocation.Lat),
-		zap.Float64("new_lng", newLocation.Lng))
+		zap.Float64("old_latitude", s.state.GetLocation().Latitude),
+		zap.Float64("old_longitude", s.state.GetLocation().Longitude),
+		zap.Float64("new_latitude", newLocation.Latitude),
+		zap.Float64("new_longitude", newLocation.Longitude))
 
 	req := HTTPSensorRequest{
 		Name: s.state.GetName(),
 		Location: HTTPLocation{
-			Lat: newLocation.Lat,
-			Lng: newLocation.Lng,
+			Lat: newLocation.Latitude,
+			Lng: newLocation.Longitude,
 		},
 		Tags: s.state.GetTags(),
 	}
@@ -187,8 +200,8 @@ func (s *FakeSensor) UpdateTags(ctx context.Context, newTags []string) error {
 	req := HTTPSensorRequest{
 		Name: s.state.GetName(),
 		Location: HTTPLocation{
-			Lat: s.state.GetLocation().Lat,
-			Lng: s.state.GetLocation().Lng,
+			Lat: s.state.GetLocation().Latitude,
+			Lng: s.state.GetLocation().Longitude,
 		},
 		Tags: newTags,
 	}
@@ -232,9 +245,9 @@ func (s *FakeSensor) VerifyData(ctx context.Context) error {
 	}
 
 	localLoc := localState.GetLocation()
-	if localLoc.Lat != serverResp.Location.Lat || localLoc.Lng != serverResp.Location.Lng {
+	if localLoc.Latitude != serverResp.Location.Lat || localLoc.Longitude != serverResp.Location.Lng {
 		errors = append(errors, fmt.Sprintf("location mismatch: local=(%f,%f) server=(%f,%f)",
-			localLoc.Lat, localLoc.Lng, serverResp.Location.Lat, serverResp.Location.Lng))
+			localLoc.Latitude, localLoc.Longitude, serverResp.Location.Lat, serverResp.Location.Lng))
 	}
 
 	if !reflect.DeepEqual(localState.GetTags(), serverResp.Tags) {
@@ -274,7 +287,7 @@ func (s *FakeSensor) SimulateRealisticBehavior(ctx context.Context) error {
 	}
 
 	// Step 4: Move to a new location
-	newLocation := testfuzz.FuzzProtobufLocation()
+	newLocation := testfuzz.FuzzProtobufCoordinates()
 	if err := s.UpdateLocation(ctx, newLocation); err != nil {
 		return fmt.Errorf("location update failed: %w", err)
 	}

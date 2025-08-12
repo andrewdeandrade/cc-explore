@@ -38,8 +38,8 @@ func TestSensorLifecycle(t *testing.T) {
 
 		logger.Info("Created fake sensor for testing",
 			zap.String("name", initialState.GetName()),
-			zap.Float64("lat", initialState.GetLocation().Lat),
-			zap.Float64("lng", initialState.GetLocation().Lng),
+			zap.Float64("latitude", initialState.GetLocation().Latitude),
+			zap.Float64("longitude", initialState.GetLocation().Longitude),
 			zap.Strings("tags", initialState.GetTags()))
 
 		// Test sensor self-registration
@@ -65,11 +65,11 @@ func TestSensorLifecycle(t *testing.T) {
 
 		// Test location update
 		logger.Info("Step 4: Testing sensor location update")
-		newLocation := testfuzz.FuzzProtobufLocation()
+		newLocation := testfuzz.FuzzProtobufCoordinates()
 		err = sensor.UpdateLocation(ctx, newLocation)
 		require.NoError(t, err, "Sensor location update should succeed")
-		require.Equal(t, newLocation.Lat, sensor.GetState().GetLocation().Lat, "Local state should reflect location change")
-		require.Equal(t, newLocation.Lng, sensor.GetState().GetLocation().Lng, "Local state should reflect location change")
+		require.Equal(t, newLocation.Latitude, sensor.GetState().GetLocation().Latitude, "Local state should reflect location change")
+		require.Equal(t, newLocation.Longitude, sensor.GetState().GetLocation().Longitude, "Local state should reflect location change")
 
 		// Test tags update
 		logger.Info("Step 5: Testing sensor tags update")

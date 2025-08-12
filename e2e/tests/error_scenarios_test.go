@@ -123,7 +123,7 @@ func TestErrorScenarios(t *testing.T) {
 		// Test gRPC operations on nonexistent sensor
 		logger.Info("Step 3: Testing gRPC GET on nonexistent sensor")
 		grpcGetReq := &pb.GetSensorRequest{
-			Uuid: fakeUUID,
+			Id: fakeUUID,
 		}
 
 		_, err = client.GetSensorGRPC(ctx, grpcGetReq)
@@ -136,16 +136,16 @@ func TestErrorScenarios(t *testing.T) {
 
 		// Test bounding box with invalid coordinates
 		logger.Info("Step 1: Testing bounding box with swapped corners")
-		invalidBoundingBox := &pb.BoundingBoxQuery{
-			Southwest: &pb.Location{Lat: 55.0, Lng: 5.0},  // Should be northeast
-			Northeast: &pb.Location{Lat: 45.0, Lng: -5.0}, // Should be southwest
+		invalidBoundingBox := &pb.BoundingBox{
+			Southwest: &pb.Coordinates{Latitude: 55.0, Longitude: 5.0},  // Should be northeast
+			Northeast: &pb.Coordinates{Latitude: 45.0, Longitude: -5.0}, // Should be southwest
 		}
 
 		searchReq := &pb.SearchSensorsRequest{
 			Query: &pb.SearchSensorsRequest_BoundingBox{
 				BoundingBox: invalidBoundingBox,
 			},
-			Limit: 10,
+			Pagination: &pb.PaginationRequest{PageSize: 10},
 		}
 
 		_, err := client.SearchSensorsGRPC(ctx, searchReq)
@@ -154,16 +154,16 @@ func TestErrorScenarios(t *testing.T) {
 
 		// Test radius query with negative radius
 		logger.Info("Step 2: Testing radius query with negative radius")
-		invalidRadiusQuery := &pb.RadiusQuery{
-			Center:       &pb.Location{Lat: 0.0, Lng: 0.0},
+		invalidRadiusQuery := &pb.RadiusSearch{
+			Center:       &pb.Coordinates{Latitude: 0.0, Longitude: 0.0},
 			RadiusMeters: -1000, // Invalid: negative radius
 		}
 
 		searchReq = &pb.SearchSensorsRequest{
-			Query: &pb.SearchSensorsRequest_Radius{
-				Radius: invalidRadiusQuery,
+			Query: &pb.SearchSensorsRequest_RadiusSearch{
+				RadiusSearch: invalidRadiusQuery,
 			},
-			Limit: 10,
+			Pagination: &pb.PaginationRequest{PageSize: 10},
 		}
 
 		_, err = client.SearchSensorsGRPC(ctx, searchReq)
@@ -172,19 +172,19 @@ func TestErrorScenarios(t *testing.T) {
 
 		// Test polygon query with insufficient vertices
 		logger.Info("Step 3: Testing polygon query with insufficient vertices")
-		invalidPolygonQuery := &pb.PolygonQuery{
-			Vertices: []*pb.Location{
-				{Lat: 0.0, Lng: 0.0},
-				{Lat: 1.0, Lng: 0.0},
+		invalidPolygonQuery := &pb.PolygonSearch{
+			Vertices: []*pb.Coordinates{
+				{Latitude: 0.0, Longitude: 0.0},
+				{Latitude: 1.0, Longitude: 0.0},
 				// Missing third vertex - polygons need at least 3 vertices
 			},
 		}
 
 		searchReq = &pb.SearchSensorsRequest{
-			Query: &pb.SearchSensorsRequest_Polygon{
-				Polygon: invalidPolygonQuery,
+			Query: &pb.SearchSensorsRequest_PolygonSearch{
+				PolygonSearch: invalidPolygonQuery,
 			},
-			Limit: 10,
+			Pagination: &pb.PaginationRequest{PageSize: 10},
 		}
 
 		_, err = client.SearchSensorsGRPC(ctx, searchReq)
@@ -268,12 +268,15 @@ func TestErrorScenarios(t *testing.T) {
 			// Test gRPC operations with unavailable service
 			logger.Info("Step 1: Testing gRPC operations with unavailable service")
 			createReq := &pb.CreateSensorRequest{
-				Name: "TestSensor",
-				Location: &pb.Location{
-					Lat: 37.7749,
-					Lng: -122.4194,
+				Name:        "TestSensor",
+				Description: "Test sensor for error scenarios",
+				Type:        pb.SensorType_SENSOR_TYPE_GPS_TRACKER,
+				Location: &pb.Coordinates{
+					Latitude:  37.7749,
+					Longitude: -122.4194,
 				},
-				Tags: []string{"test"},
+				OwnerId:  "test-owner",
+				Metadata: map[string]string{"test": "error_scenario"},
 			}
 
 			_, err := invalidClient.CreateSensorGRPC(ctx, createReq)

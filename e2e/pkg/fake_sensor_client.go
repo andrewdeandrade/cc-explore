@@ -80,8 +80,8 @@ func (c *FakeSensorClient) Close() error {
 func (c *FakeSensorClient) CreateSensorHTTP(ctx context.Context, req HTTPSensorRequest) (*HTTPSensorResponse, error) {
 	c.logger.Info("Creating sensor via HTTP REST API",
 		zap.String("name", req.Name),
-		zap.Float64("lat", req.Location.Lat),
-		zap.Float64("lng", req.Location.Lng))
+		zap.Float64("latitude", req.Location.Lat),
+		zap.Float64("longitude", req.Location.Lng))
 
 	reqBody, err := json.Marshal(req)
 	if err != nil {
@@ -195,33 +195,47 @@ func (c *FakeSensorClient) UpdateSensorHTTP(ctx context.Context, uuid string, re
 func (c *FakeSensorClient) CreateSensorGRPC(ctx context.Context, req *pb.CreateSensorRequest) (*pb.CreateSensorResponse, error) {
 	c.logger.Info("Creating sensor via gRPC",
 		zap.String("name", req.Name),
-		zap.Float64("lat", req.Location.Lat),
-		zap.Float64("lng", req.Location.Lng))
+		zap.Float64("latitude", req.Location.Latitude),
+		zap.Float64("longitude", req.Location.Longitude))
 
 	resp, err := c.grpcClient.CreateSensor(ctx, req)
 	if err != nil {
 		return nil, fmt.Errorf("gRPC CreateSensor failed: %w", err)
 	}
 
-	c.logger.Info("Sensor created successfully via gRPC",
-		zap.String("uuid", resp.Sensor.Uuid),
-		zap.String("name", resp.Sensor.Name))
+	// Handle response with oneof result
+	switch result := resp.Result.(type) {
+	case *pb.CreateSensorResponse_Sensor:
+		c.logger.Info("Sensor created successfully via gRPC",
+			zap.String("id", result.Sensor.Id),
+			zap.String("name", result.Sensor.Name))
+	case *pb.CreateSensorResponse_Error:
+		c.logger.Warn("Sensor creation returned error via gRPC",
+			zap.String("error", result.Error.Errors[0].Message))
+	}
 
 	return resp, nil
 }
 
 // GetSensorGRPC retrieves a sensor via gRPC
 func (c *FakeSensorClient) GetSensorGRPC(ctx context.Context, req *pb.GetSensorRequest) (*pb.GetSensorResponse, error) {
-	c.logger.Info("Retrieving sensor via gRPC", zap.String("uuid", req.Uuid))
+	c.logger.Info("Retrieving sensor via gRPC", zap.String("id", req.Id))
 
 	resp, err := c.grpcClient.GetSensor(ctx, req)
 	if err != nil {
 		return nil, fmt.Errorf("gRPC GetSensor failed: %w", err)
 	}
 
-	c.logger.Info("Sensor retrieved successfully via gRPC",
-		zap.String("uuid", resp.Sensor.Uuid),
-		zap.String("name", resp.Sensor.Name))
+	// Handle response with oneof result
+	switch result := resp.Result.(type) {
+	case *pb.GetSensorResponse_Sensor:
+		c.logger.Info("Sensor retrieved successfully via gRPC",
+			zap.String("id", result.Sensor.Id),
+			zap.String("name", result.Sensor.Name))
+	case *pb.GetSensorResponse_Error:
+		c.logger.Warn("Sensor retrieval returned error via gRPC",
+			zap.String("error", result.Error.Errors[0].Message))
+	}
 
 	return resp, nil
 }
@@ -229,7 +243,7 @@ func (c *FakeSensorClient) GetSensorGRPC(ctx context.Context, req *pb.GetSensorR
 // UpdateSensorGRPC updates a sensor via gRPC
 func (c *FakeSensorClient) UpdateSensorGRPC(ctx context.Context, req *pb.UpdateSensorRequest) (*pb.UpdateSensorResponse, error) {
 	c.logger.Info("Updating sensor via gRPC",
-		zap.String("uuid", req.Uuid),
+		zap.String("id", req.Id),
 		zap.String("name", req.Name))
 
 	resp, err := c.grpcClient.UpdateSensor(ctx, req)
@@ -237,9 +251,16 @@ func (c *FakeSensorClient) UpdateSensorGRPC(ctx context.Context, req *pb.UpdateS
 		return nil, fmt.Errorf("gRPC UpdateSensor failed: %w", err)
 	}
 
-	c.logger.Info("Sensor updated successfully via gRPC",
-		zap.String("uuid", resp.Sensor.Uuid),
-		zap.String("name", resp.Sensor.Name))
+	// Handle response with oneof result
+	switch result := resp.Result.(type) {
+	case *pb.UpdateSensorResponse_Sensor:
+		c.logger.Info("Sensor updated successfully via gRPC",
+			zap.String("id", result.Sensor.Id),
+			zap.String("name", result.Sensor.Name))
+	case *pb.UpdateSensorResponse_Error:
+		c.logger.Warn("Sensor update returned error via gRPC",
+			zap.String("error", result.Error.Errors[0].Message))
+	}
 
 	return resp, nil
 }
@@ -253,8 +274,15 @@ func (c *FakeSensorClient) SearchSensorsGRPC(ctx context.Context, req *pb.Search
 		return nil, fmt.Errorf("gRPC SearchSensors failed: %w", err)
 	}
 
-	c.logger.Info("Sensor search completed via gRPC",
-		zap.Int("result_count", len(resp.Sensors)))
+	// Handle response with oneof result
+	switch result := resp.Result.(type) {
+	case *pb.SearchSensorsResponse_Sensors:
+		c.logger.Info("Sensor search completed via gRPC",
+			zap.Int("result_count", len(result.Sensors.Sensors)))
+	case *pb.SearchSensorsResponse_Error:
+		c.logger.Warn("Sensor search returned error via gRPC",
+			zap.String("error", result.Error.Errors[0].Message))
+	}
 
 	return resp, nil
 }

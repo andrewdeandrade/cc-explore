@@ -2,6 +2,7 @@ package fuzzing
 
 import (
 	"fmt"
+	"math"
 	"math/rand"
 	"strings"
 	"time"
@@ -260,8 +261,8 @@ func FuzzValidPolygonSearch() *biz.PolygonSearch {
 	
 	for i := 0; i < numVertices; i++ {
 		angle := float64(i) * 2.0 * 3.14159 / float64(numVertices)
-		lat := centerLat + radius*0.5*rand.Float64() // Add some randomness
-		lng := centerLng + radius*0.5*rand.Float64()
+		lat := centerLat + radius*0.5*rand.Float64() + 0.1*radius*math.Cos(angle) // Add some randomness
+		lng := centerLng + radius*0.5*rand.Float64() + 0.1*radius*math.Sin(angle)
 		vertices[i] = &biz.Coordinates{
 			Latitude:  lat,
 			Longitude: lng,

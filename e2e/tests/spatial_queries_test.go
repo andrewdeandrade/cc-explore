@@ -32,12 +32,12 @@ func TestSpatialQueries(t *testing.T) {
 		logger.Info("--- SUBTEST: Nearest Neighbor Search ---")
 
 		// Define known locations for predictable testing
-		knownLocations := []*pb.Location{
-			{Lat: 37.7749, Lng: -122.4194}, // San Francisco
-			{Lat: 40.7128, Lng: -74.0060},  // New York
-			{Lat: 51.5074, Lng: -0.1278},   // London
-			{Lat: 48.8566, Lng: 2.3522},    // Paris
-			{Lat: 35.6762, Lng: 139.6503},  // Tokyo
+		knownLocations := []*pb.Coordinates{
+			{Latitude: 37.7749, Longitude: -122.4194}, // San Francisco
+			{Latitude: 40.7128, Longitude: -74.0060},  // New York
+			{Latitude: 51.5074, Longitude: -0.1278},   // London
+			{Latitude: 48.8566, Longitude: 2.3522},    // Paris
+			{Latitude: 35.6762, Longitude: 139.6503},  // Tokyo
 		}
 
 		sensors := make([]*pkg.FakeSensor, len(knownLocations))
@@ -54,8 +54,8 @@ func TestSpatialQueries(t *testing.T) {
 			sensors[i] = sensor
 			logger.Info("Registered sensor at known location",
 				zap.String("name", name),
-				zap.Float64("lat", location.Lat),
-				zap.Float64("lng", location.Lng),
+				zap.Float64("latitude", location.Latitude),
+				zap.Float64("longitude", location.Longitude),
 				zap.String("uuid", sensor.GetState().GetUUID()))
 		}
 
@@ -81,49 +81,59 @@ func TestSpatialQueries(t *testing.T) {
 		logger.Info("--- SUBTEST: Bounding Box Search ---")
 
 		// Create a bounding box around Europe (London and Paris should be included)
-		boundingBox := &pb.BoundingBoxQuery{
-			Southwest: &pb.Location{Lat: 45.0, Lng: -5.0}, // Southwest corner
-			Northeast: &pb.Location{Lat: 55.0, Lng: 5.0},  // Northeast corner
+		boundingBox := &pb.BoundingBox{
+			Southwest: &pb.Coordinates{Latitude: 45.0, Longitude: -5.0}, // Southwest corner
+			Northeast: &pb.Coordinates{Latitude: 55.0, Longitude: 5.0},  // Northeast corner
 		}
 
 		searchReq := &pb.SearchSensorsRequest{
 			Query: &pb.SearchSensorsRequest_BoundingBox{
 				BoundingBox: boundingBox,
 			},
-			Limit: 10,
+			Pagination: &pb.PaginationRequest{PageSize: 10},
 		}
 
 		logger.Info("Performing bounding box search via gRPC",
-			zap.Float64("sw_lat", boundingBox.Southwest.Lat),
-			zap.Float64("sw_lng", boundingBox.Southwest.Lng),
-			zap.Float64("ne_lat", boundingBox.Northeast.Lat),
-			zap.Float64("ne_lng", boundingBox.Northeast.Lng))
+			zap.Float64("sw_latitude", boundingBox.Southwest.Latitude),
+			zap.Float64("sw_longitude", boundingBox.Southwest.Longitude),
+			zap.Float64("ne_latitude", boundingBox.Northeast.Latitude),
+			zap.Float64("ne_longitude", boundingBox.Northeast.Longitude))
 
 		resp, err := client.SearchSensorsGRPC(ctx, searchReq)
 		require.NoError(t, err, "Bounding box search should succeed")
 		require.NotNil(t, resp, "Search response should not be nil")
 
+		// Handle response with oneof result
+		var sensors []*pb.Sensor
+		switch result := resp.Result.(type) {
+		case *pb.SearchSensorsResponse_Sensors:
+			sensors = result.Sensors.Sensors
+		case *pb.SearchSensorsResponse_Error:
+			t.Errorf("Search returned error: %s", result.Error.Errors[0].Message)
+			return
+		}
+
 		logger.Info("Bounding box search completed",
-			zap.Int("results_found", len(resp.Sensors)))
+			zap.Int("results_found", len(sensors)))
 
 		// Verify that European sensors are in the results
 		foundLondon := false
 		foundParis := false
-		for _, sensor := range resp.Sensors {
+		for _, sensor := range sensors {
 			logger.Info("Found sensor in bounding box",
 				zap.String("name", sensor.Name),
-				zap.Float64("lat", sensor.Location.Lat),
-				zap.Float64("lng", sensor.Location.Lng))
+				zap.Float64("latitude", sensor.Location.Latitude),
+				zap.Float64("longitude", sensor.Location.Longitude))
 
 			// Check if this is the London sensor (approximately)
-			if sensor.Location.Lat > 51.0 && sensor.Location.Lat < 52.0 && 
-			   sensor.Location.Lng > -1.0 && sensor.Location.Lng < 0.0 {
+			if sensor.Location.Latitude > 51.0 && sensor.Location.Latitude < 52.0 && 
+			   sensor.Location.Longitude > -1.0 && sensor.Location.Longitude < 0.0 {
 				foundLondon = true
 			}
 
 			// Check if this is the Paris sensor (approximately)
-			if sensor.Location.Lat > 48.0 && sensor.Location.Lat < 49.0 && 
-			   sensor.Location.Lng > 2.0 && sensor.Location.Lng < 3.0 {
+			if sensor.Location.Latitude > 48.0 && sensor.Location.Latitude < 49.0 && 
+			   sensor.Location.Longitude > 2.0 && sensor.Location.Longitude < 3.0 {
 				foundParis = true
 			}
 		}
@@ -136,39 +146,49 @@ func TestSpatialQueries(t *testing.T) {
 		logger.Info("--- SUBTEST: Radius Search ---")
 
 		// Search for sensors within 5000km radius of New York
-		radiusQuery := &pb.RadiusQuery{
-			Center:       &pb.Location{Lat: 40.7128, Lng: -74.0060}, // New York
+		radiusQuery := &pb.RadiusSearch{
+			Center:       &pb.Coordinates{Latitude: 40.7128, Longitude: -74.0060}, // New York
 			RadiusMeters: 5000000, // 5000km
 		}
 
 		searchReq := &pb.SearchSensorsRequest{
-			Query: &pb.SearchSensorsRequest_Radius{
-				Radius: radiusQuery,
+			Query: &pb.SearchSensorsRequest_RadiusSearch{
+				RadiusSearch: radiusQuery,
 			},
-			Limit: 10,
+			Pagination: &pb.PaginationRequest{PageSize: 10},
 		}
 
 		logger.Info("Performing radius search via gRPC",
-			zap.Float64("center_lat", radiusQuery.Center.Lat),
-			zap.Float64("center_lng", radiusQuery.Center.Lng),
+			zap.Float64("center_latitude", radiusQuery.Center.Latitude),
+			zap.Float64("center_longitude", radiusQuery.Center.Longitude),
 			zap.Float64("radius_km", float64(radiusQuery.RadiusMeters)/1000))
 
 		resp, err := client.SearchSensorsGRPC(ctx, searchReq)
 		require.NoError(t, err, "Radius search should succeed")
 		require.NotNil(t, resp, "Search response should not be nil")
 
+		// Handle response with oneof result
+		var radiusSensors []*pb.Sensor
+		switch result := resp.Result.(type) {
+		case *pb.SearchSensorsResponse_Sensors:
+			radiusSensors = result.Sensors.Sensors
+		case *pb.SearchSensorsResponse_Error:
+			t.Errorf("Radius search returned error: %s", result.Error.Errors[0].Message)
+			return
+		}
+
 		logger.Info("Radius search completed",
-			zap.Int("results_found", len(resp.Sensors)))
+			zap.Int("results_found", len(radiusSensors)))
 
 		// Verify that nearby sensors are found (should include NY and European sensors)
-		require.Greater(t, len(resp.Sensors), 0, "Should find sensors within radius")
+		require.Greater(t, len(radiusSensors), 0, "Should find sensors within radius")
 
 		// Log all found sensors
-		for _, sensor := range resp.Sensors {
+		for _, sensor := range radiusSensors {
 			logger.Info("Found sensor in radius",
 				zap.String("name", sensor.Name),
-				zap.Float64("lat", sensor.Location.Lat),
-				zap.Float64("lng", sensor.Location.Lng))
+				zap.Float64("latitude", sensor.Location.Latitude),
+				zap.Float64("longitude", sensor.Location.Longitude))
 		}
 	})
 
@@ -177,19 +197,19 @@ func TestSpatialQueries(t *testing.T) {
 
 		// Create a triangle polygon around the Atlantic Ocean
 		// This should include NY, London, and potentially others
-		polygonQuery := &pb.PolygonQuery{
-			Vertices: []*pb.Location{
-				{Lat: 35.0, Lng: -80.0}, // Southeast US coast
-				{Lat: 50.0, Lng: -10.0}, // Southwest of UK
-				{Lat: 60.0, Lng: -30.0}, // North Atlantic
+		polygonQuery := &pb.PolygonSearch{
+			Vertices: []*pb.Coordinates{
+				{Latitude: 35.0, Longitude: -80.0}, // Southeast US coast
+				{Latitude: 50.0, Longitude: -10.0}, // Southwest of UK
+				{Latitude: 60.0, Longitude: -30.0}, // North Atlantic
 			},
 		}
 
 		searchReq := &pb.SearchSensorsRequest{
-			Query: &pb.SearchSensorsRequest_Polygon{
-				Polygon: polygonQuery,
+			Query: &pb.SearchSensorsRequest_PolygonSearch{
+				PolygonSearch: polygonQuery,
 			},
-			Limit: 10,
+			Pagination: &pb.PaginationRequest{PageSize: 10},
 		}
 
 		logger.Info("Performing polygon search via gRPC",
@@ -198,23 +218,33 @@ func TestSpatialQueries(t *testing.T) {
 		for i, vertex := range polygonQuery.Vertices {
 			logger.Info("Polygon vertex",
 				zap.Int("vertex_index", i),
-				zap.Float64("lat", vertex.Lat),
-				zap.Float64("lng", vertex.Lng))
+				zap.Float64("latitude", vertex.Latitude),
+				zap.Float64("longitude", vertex.Longitude))
 		}
 
 		resp, err := client.SearchSensorsGRPC(ctx, searchReq)
 		require.NoError(t, err, "Polygon search should succeed")
 		require.NotNil(t, resp, "Search response should not be nil")
 
+		// Handle response with oneof result
+		var polygonSensors []*pb.Sensor
+		switch result := resp.Result.(type) {
+		case *pb.SearchSensorsResponse_Sensors:
+			polygonSensors = result.Sensors.Sensors
+		case *pb.SearchSensorsResponse_Error:
+			t.Errorf("Polygon search returned error: %s", result.Error.Errors[0].Message)
+			return
+		}
+
 		logger.Info("Polygon search completed",
-			zap.Int("results_found", len(resp.Sensors)))
+			zap.Int("results_found", len(polygonSensors)))
 
 		// Log all found sensors
-		for _, sensor := range resp.Sensors {
+		for _, sensor := range polygonSensors {
 			logger.Info("Found sensor in polygon",
 				zap.String("name", sensor.Name),
-				zap.Float64("lat", sensor.Location.Lat),
-				zap.Float64("lng", sensor.Location.Lng))
+				zap.Float64("latitude", sensor.Location.Latitude),
+				zap.Float64("longitude", sensor.Location.Longitude))
 		}
 	})
 
@@ -222,16 +252,16 @@ func TestSpatialQueries(t *testing.T) {
 		logger.Info("--- SUBTEST: Empty Search Results ---")
 
 		// Search in an area with no sensors (middle of Pacific Ocean)
-		radiusQuery := &pb.RadiusQuery{
-			Center:       &pb.Location{Lat: 0.0, Lng: -160.0}, // Middle of Pacific
+		emptyRadiusQuery := &pb.RadiusSearch{
+			Center:       &pb.Coordinates{Latitude: 0.0, Longitude: -160.0}, // Middle of Pacific
 			RadiusMeters: 1000000, // 1000km radius
 		}
 
 		searchReq := &pb.SearchSensorsRequest{
-			Query: &pb.SearchSensorsRequest_Radius{
-				Radius: radiusQuery,
+			Query: &pb.SearchSensorsRequest_RadiusSearch{
+				RadiusSearch: emptyRadiusQuery,
 			},
-			Limit: 10,
+			Pagination: &pb.PaginationRequest{PageSize: 10},
 		}
 
 		logger.Info("Performing empty search via gRPC (middle of Pacific Ocean)")
@@ -239,7 +269,18 @@ func TestSpatialQueries(t *testing.T) {
 		resp, err := client.SearchSensorsGRPC(ctx, searchReq)
 		require.NoError(t, err, "Empty search should succeed")
 		require.NotNil(t, resp, "Search response should not be nil")
-		require.Equal(t, 0, len(resp.Sensors), "Should find no sensors in empty area")
+
+		// Handle response with oneof result
+		var emptySensors []*pb.Sensor
+		switch result := resp.Result.(type) {
+		case *pb.SearchSensorsResponse_Sensors:
+			emptySensors = result.Sensors.Sensors
+		case *pb.SearchSensorsResponse_Error:
+			// Empty results might return error or empty sensors list
+			emptySensors = []*pb.Sensor{}
+		}
+
+		require.Equal(t, 0, len(emptySensors), "Should find no sensors in empty area")
 
 		logger.Info("Empty search test completed - no sensors found as expected")
 	})

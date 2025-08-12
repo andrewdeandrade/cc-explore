@@ -19,7 +19,7 @@ type StateUpdate struct {
 type FakeSensorState struct {
 	mutex         sync.RWMutex
 	name          string
-	location      *pb.Location
+	location      *pb.Coordinates
 	tags          []string
 	uuid          string
 	registered    bool
@@ -28,10 +28,10 @@ type FakeSensorState struct {
 }
 
 // NewFakeSensorState creates a new sensor state for testing
-func NewFakeSensorState(name string, location *pb.Location, tags []string) *FakeSensorState {
+func NewFakeSensorState(name string, location *pb.Coordinates, tags []string) *FakeSensorState {
 	return &FakeSensorState{
 		name:          name,
-		location:      &pb.Location{Lat: location.Lat, Lng: location.Lng},
+		location:      &pb.Coordinates{Latitude: location.Latitude, Longitude: location.Longitude, Altitude: location.Altitude},
 		tags:          append([]string{}, tags...),
 		registered:    false,
 		lastUpdate:    time.Now(),
@@ -64,19 +64,19 @@ func (s *FakeSensorState) SetName(newName string) {
 }
 
 // GetLocation returns a copy of the sensor location thread-safely
-func (s *FakeSensorState) GetLocation() *pb.Location {
+func (s *FakeSensorState) GetLocation() *pb.Coordinates {
 	s.mutex.RLock()
 	defer s.mutex.RUnlock()
-	return &pb.Location{Lat: s.location.Lat, Lng: s.location.Lng}
+	return &pb.Coordinates{Latitude: s.location.Latitude, Longitude: s.location.Longitude, Altitude: s.location.Altitude}
 }
 
 // SetLocation updates the sensor location and records the change
-func (s *FakeSensorState) SetLocation(newLocation *pb.Location) {
+func (s *FakeSensorState) SetLocation(newLocation *pb.Coordinates) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	
-	oldLocation := &pb.Location{Lat: s.location.Lat, Lng: s.location.Lng}
-	s.location = &pb.Location{Lat: newLocation.Lat, Lng: newLocation.Lng}
+	oldLocation := &pb.Coordinates{Latitude: s.location.Latitude, Longitude: s.location.Longitude, Altitude: s.location.Altitude}
+	s.location = &pb.Coordinates{Latitude: newLocation.Latitude, Longitude: newLocation.Longitude, Altitude: newLocation.Altitude}
 	s.lastUpdate = time.Now()
 	
 	s.updateHistory = append(s.updateHistory, StateUpdate{

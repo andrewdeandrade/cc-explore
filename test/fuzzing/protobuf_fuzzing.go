@@ -2,6 +2,7 @@ package fuzzing
 
 import (
 	"fmt"
+	"math"
 	"math/rand"
 	"time"
 
@@ -20,11 +21,12 @@ func FuzzKnownAnimalName(index int) string {
 	return AnimalNames[index%len(AnimalNames)]
 }
 
-// FuzzProtobufLocation generates a valid random location for protobuf
-func FuzzProtobufLocation() *pb.Location {
-	return &pb.Location{
-		Lat: -90.0 + rand.Float64()*180.0, // -90 to 90
-		Lng: -180.0 + rand.Float64()*360.0, // -180 to 180
+// FuzzProtobufCoordinates generates a valid random coordinates for protobuf
+func FuzzProtobufCoordinates() *pb.Coordinates {
+	return &pb.Coordinates{
+		Latitude:  -90.0 + rand.Float64()*180.0, // -90 to 90
+		Longitude: -180.0 + rand.Float64()*360.0, // -180 to 180
+		Altitude:  rand.Float64() * 8848.86,      // 0 to Mount Everest height
 	}
 }
 
@@ -54,7 +56,7 @@ func FuzzTags() []string {
 }
 
 // FuzzBoundingBox generates a valid bounding box for spatial queries
-func FuzzBoundingBox() *pb.BoundingBoxQuery {
+func FuzzBoundingBox() *pb.BoundingBox {
 	// Generate two points ensuring southwest is actually southwest of northeast
 	lat1 := -89.0 + rand.Float64()*178.0 // Leave some margin
 	lng1 := -179.0 + rand.Float64()*358.0
@@ -62,25 +64,25 @@ func FuzzBoundingBox() *pb.BoundingBoxQuery {
 	lat2 := lat1 + rand.Float64()*(89.0-lat1)
 	lng2 := lng1 + rand.Float64()*(179.0-lng1)
 
-	return &pb.BoundingBoxQuery{
-		Southwest: &pb.Location{Lat: lat1, Lng: lng1},
-		Northeast: &pb.Location{Lat: lat2, Lng: lng2},
+	return &pb.BoundingBox{
+		Southwest: &pb.Coordinates{Latitude: lat1, Longitude: lng1},
+		Northeast: &pb.Coordinates{Latitude: lat2, Longitude: lng2},
 	}
 }
 
-// FuzzRadiusQuery generates a valid radius query for spatial searches
-func FuzzRadiusQuery() *pb.RadiusQuery {
-	return &pb.RadiusQuery{
-		Center:       FuzzProtobufLocation(),
+// FuzzRadiusSearch generates a valid radius search for spatial searches
+func FuzzRadiusSearch() *pb.RadiusSearch {
+	return &pb.RadiusSearch{
+		Center:       FuzzProtobufCoordinates(),
 		RadiusMeters: 1000.0 + rand.Float64()*99000.0, // 1km to 100km
 	}
 }
 
-// FuzzPolygonQuery generates a valid polygon query for spatial searches
-func FuzzPolygonQuery() *pb.PolygonQuery {
+// FuzzPolygonSearch generates a valid polygon search for spatial searches
+func FuzzPolygonSearch() *pb.PolygonSearch {
 	// Generate 3-6 vertices for a simple polygon
 	numVertices := 3 + rand.Intn(4)
-	vertices := make([]*pb.Location, numVertices)
+	vertices := make([]*pb.Coordinates, numVertices)
 
 	// Generate vertices roughly in a circle to ensure valid polygon
 	centerLat := -45.0 + rand.Float64()*90.0
@@ -89,8 +91,8 @@ func FuzzPolygonQuery() *pb.PolygonQuery {
 
 	for i := 0; i < numVertices; i++ {
 		angle := float64(i) * 2.0 * 3.14159 / float64(numVertices)
-		lat := centerLat + radius*0.8*rand.Float64()*0.5 // Add some controlled randomness
-		lng := centerLng + radius*0.8*rand.Float64()*0.5
+		lat := centerLat + radius*0.8*rand.Float64()*0.5 + 0.1*radius*math.Cos(angle) // Add some controlled randomness
+		lng := centerLng + radius*0.8*rand.Float64()*0.5 + 0.1*radius*math.Sin(angle)
 		
 		// Ensure we stay within valid bounds
 		if lat > 89.0 {
@@ -106,28 +108,33 @@ func FuzzPolygonQuery() *pb.PolygonQuery {
 			lng = -179.0
 		}
 		
-		vertices[i] = &pb.Location{Lat: lat, Lng: lng}
+		vertices[i] = &pb.Coordinates{Latitude: lat, Longitude: lng}
 	}
 
-	return &pb.PolygonQuery{Vertices: vertices}
+	return &pb.PolygonSearch{Vertices: vertices}
 }
 
 // FuzzCreateSensorRequest generates a complete CreateSensorRequest for testing
 func FuzzCreateSensorRequest() *pb.CreateSensorRequest {
 	return &pb.CreateSensorRequest{
-		Name:     FuzzSensorName(),
-		Location: FuzzProtobufLocation(),
-		Tags:     FuzzTags(),
+		Name:        FuzzSensorName(),
+		Description: "Test sensor created by fuzzing",
+		Type:        pb.SensorType_SENSOR_TYPE_GPS_TRACKER,
+		Location:    FuzzProtobufCoordinates(),
+		OwnerId:     "test-owner-1",
+		Metadata:    map[string]string{"environment": "test", "generated": "fuzzing"},
 	}
 }
 
 // FuzzUpdateSensorRequest generates a complete UpdateSensorRequest for testing
-func FuzzUpdateSensorRequest(uuid string) *pb.UpdateSensorRequest {
+func FuzzUpdateSensorRequest(id string) *pb.UpdateSensorRequest {
 	return &pb.UpdateSensorRequest{
-		Uuid:     uuid,
-		Name:     FuzzSensorName(),
-		Location: FuzzProtobufLocation(),
-		Tags:     FuzzTags(),
+		Id:          id,
+		Name:        FuzzSensorName(),
+		Description: "Updated test sensor",
+		Status:      pb.SensorStatus_SENSOR_STATUS_ACTIVE,
+		Location:    FuzzProtobufCoordinates(),
+		Metadata:    map[string]string{"environment": "test", "updated": "fuzzing"},
 	}
 }
 
@@ -137,8 +144,10 @@ func FuzzSearchSensorsRequest() *pb.SearchSensorsRequest {
 	queryType := rand.Intn(3)
 	
 	req := &pb.SearchSensorsRequest{
-		Limit:  int32(1 + rand.Intn(50)), // 1-50 results
-		Offset: int32(rand.Intn(10)),     // 0-9 offset
+		Pagination: &pb.PaginationRequest{
+			PageSize: int32(1 + rand.Intn(50)), // 1-50 results
+		},
+		OwnerId: "test-owner-1",
 	}
 
 	switch queryType {
@@ -147,57 +156,57 @@ func FuzzSearchSensorsRequest() *pb.SearchSensorsRequest {
 			BoundingBox: FuzzBoundingBox(),
 		}
 	case 1: // Radius
-		req.Query = &pb.SearchSensorsRequest_Radius{
-			Radius: FuzzRadiusQuery(),
+		req.Query = &pb.SearchSensorsRequest_RadiusSearch{
+			RadiusSearch: FuzzRadiusSearch(),
 		}
 	case 2: // Polygon
-		req.Query = &pb.SearchSensorsRequest_Polygon{
-			Polygon: FuzzPolygonQuery(),
+		req.Query = &pb.SearchSensorsRequest_PolygonSearch{
+			PolygonSearch: FuzzPolygonSearch(),
 		}
 	}
 
 	return req
 }
 
-// FuzzKnownLocation returns a specific well-known location by index
-func FuzzKnownLocation(index int) *pb.Location {
-	knownLocations := []*pb.Location{
-		{Lat: 37.7749, Lng: -122.4194}, // San Francisco
-		{Lat: 40.7128, Lng: -74.0060},  // New York
-		{Lat: 51.5074, Lng: -0.1278},   // London
-		{Lat: 48.8566, Lng: 2.3522},    // Paris
-		{Lat: 35.6762, Lng: 139.6503},  // Tokyo
-		{Lat: -33.8688, Lng: 151.2093}, // Sydney
-		{Lat: 55.7558, Lng: 37.6176},   // Moscow
-		{Lat: -23.5505, Lng: -46.6333}, // São Paulo
+// FuzzKnownCoordinates returns a specific well-known coordinates by index
+func FuzzKnownCoordinates(index int) *pb.Coordinates {
+	knownLocations := []*pb.Coordinates{
+		{Latitude: 37.7749, Longitude: -122.4194}, // San Francisco
+		{Latitude: 40.7128, Longitude: -74.0060},  // New York
+		{Latitude: 51.5074, Longitude: -0.1278},   // London
+		{Latitude: 48.8566, Longitude: 2.3522},    // Paris
+		{Latitude: 35.6762, Longitude: 139.6503},  // Tokyo
+		{Latitude: -33.8688, Longitude: 151.2093}, // Sydney
+		{Latitude: 55.7558, Longitude: 37.6176},   // Moscow
+		{Latitude: -23.5505, Longitude: -46.6333}, // São Paulo
 	}
 
 	return knownLocations[index%len(knownLocations)]
 }
 
-// FuzzInvalidLocation generates an invalid location for error testing
-func FuzzInvalidLocation(invalidType InvalidCoordinatesType) *pb.Location {
+// FuzzInvalidProtobufCoordinates generates an invalid coordinates for protobuf error testing
+func FuzzInvalidProtobufCoordinates(invalidType InvalidCoordinatesType) *pb.Coordinates {
 	switch invalidType {
 	case InvalidCoordinatesLatitudeTooHigh:
-		return &pb.Location{Lat: 90.1, Lng: 0.0}
+		return &pb.Coordinates{Latitude: 90.1, Longitude: 0.0}
 	case InvalidCoordinatesLatitudeTooLow:
-		return &pb.Location{Lat: -90.1, Lng: 0.0}
+		return &pb.Coordinates{Latitude: -90.1, Longitude: 0.0}
 	case InvalidCoordinatesLongitudeTooHigh:
-		return &pb.Location{Lat: 0.0, Lng: 180.1}
+		return &pb.Coordinates{Latitude: 0.0, Longitude: 180.1}
 	case InvalidCoordinatesLongitudeTooLow:
-		return &pb.Location{Lat: 0.0, Lng: -180.1}
+		return &pb.Coordinates{Latitude: 0.0, Longitude: -180.1}
 	default:
-		return &pb.Location{Lat: 91.0, Lng: 181.0} // Both invalid
+		return &pb.Coordinates{Latitude: 91.0, Longitude: 181.0} // Both invalid
 	}
 }
 
-// FuzzPredictableLocation generates predictable locations for deterministic testing
-func FuzzPredictableLocation(seed int) *pb.Location {
+// FuzzPredictableCoordinates generates predictable coordinates for deterministic testing
+func FuzzPredictableCoordinates(seed int) *pb.Coordinates {
 	// Use seed to generate predictable but varied locations
 	lat := -90.0 + float64(seed%180)
 	lng := -180.0 + float64((seed*2)%360)
 	
-	return &pb.Location{Lat: lat, Lng: lng}
+	return &pb.Coordinates{Latitude: lat, Longitude: lng}
 }
 
 // Initialize random seed for protobuf fuzzing
