@@ -2,12 +2,9 @@ package pkg
 
 import (
 	"fmt"
-	"os"
 
-	"github.com/go-kratos/kratos/v2/config"
-	"github.com/go-kratos/kratos/v2/config/file"
 	"github.com/andrewdeandrade/gridtelemetry/internal/conf"
-	"go.uber.org/zap"
+	"github.com/go-kratos/kratos/v2/log"
 )
 
 // E2EConfig holds the configuration for E2E tests
@@ -16,42 +13,23 @@ type E2EConfig struct {
 	GRPCUrl string
 }
 
-// LoadE2EConfig loads E2E configuration from kratos config
+// LoadE2EConfig loads E2E configuration using centralized config loader
 func LoadE2EConfig() (*E2EConfig, error) {
-	// Determine config file path - allows override via environment
-	configPath := "configs/e2e.yaml" // Default E2E config
-	if path := os.Getenv("E2E_CONFIG_PATH"); path != "" {
-		configPath = path
-	}
-
-	// Create kratos config source
-	c := config.New(
-		config.WithSource(
-			file.NewSource(configPath),
-		),
+	// Create a basic logger for config loading
+	logger := log.With(log.NewStdLogger(nil),
+		"component", "e2e-config",
 	)
-	defer func() {
-		if err := c.Close(); err != nil {
-			logger, _ := zap.NewProduction()
-			logger.Warn("Failed to close E2E config", zap.Error(err))
-			_ = logger.Sync()
-		}
-	}()
 
-	// Load configuration
-	if err := c.Load(); err != nil {
-		return nil, fmt.Errorf("failed to load E2E config from %s: %w", configPath, err)
+	// Use centralized config loader with E2E-specific path fallbacks
+	bc, cleanup, err := conf.LoadE2EConfig(logger)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load E2E configuration: %w", err)
 	}
-
-	// Scan into Bootstrap structure
-	var bc conf.Bootstrap
-	if err := c.Scan(&bc); err != nil {
-		return nil, fmt.Errorf("failed to scan E2E config: %w", err)
-	}
+	defer cleanup()
 
 	// Validate E2E configuration is present
 	if bc.E2E == nil || bc.E2E.Service == nil {
-		return nil, fmt.Errorf("E2E service configuration missing in %s", configPath)
+		return nil, fmt.Errorf("E2E service configuration missing from loaded config")
 	}
 
 	// Extract E2E service endpoints

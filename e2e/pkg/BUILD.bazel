@@ -16,6 +16,7 @@ go_library(
         "//test/fuzzing",
         "@com_github_go_kratos_kratos_v2//config",
         "@com_github_go_kratos_kratos_v2//config/file",
+        "@com_github_go_kratos_kratos_v2//log",
         "@org_golang_google_grpc//:grpc",
         "@org_golang_google_grpc//credentials/insecure",
         "@org_uber_go_zap//:zap",

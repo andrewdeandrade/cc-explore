@@ -7,13 +7,16 @@ go_library(
     name = "conf",
     srcs = [
         "conf.pb.go",
+        "loader.go",
         "validate.go",
     ],
     importpath = "github.com/andrewdeandrade/gridtelemetry/internal/conf",
     visibility = ["//visibility:public"],
     deps = [
         "@com_github_go_kratos_kratos_v2//config",
+        "@com_github_go_kratos_kratos_v2//config/env",
         "@com_github_go_kratos_kratos_v2//config/file",
+        "@com_github_go_kratos_kratos_v2//log",
         "@org_golang_google_protobuf//reflect/protoreflect",
         "@org_golang_google_protobuf//runtime/protoimpl",
         "@org_uber_go_zap//:zap",

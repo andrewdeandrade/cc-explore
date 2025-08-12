@@ -5,9 +5,6 @@ import (
 	"os"
 
 	"github.com/go-kratos/kratos/v2"
-	"github.com/go-kratos/kratos/v2/config"
-	"github.com/go-kratos/kratos/v2/config/env"
-	"github.com/go-kratos/kratos/v2/config/file"
 	"github.com/go-kratos/kratos/v2/log"
 	"github.com/go-kratos/kratos/v2/middleware/recovery"
 	"github.com/go-kratos/kratos/v2/middleware/tracing"
@@ -60,29 +57,12 @@ func main() {
 		"service.version", Version,
 	)
 
-	c := config.New(
-		config.WithSource(
-			file.NewSource(flagconf),
-			env.NewSource("GRIDTELEMETRY_"),
-		),
-	)
-	defer func() {
-		if err := c.Close(); err != nil {
-			log.Errorf("Failed to close config: %v", err)
-		}
-	}()
-
-	if err := c.Load(); err != nil {
-		log.Errorf("Failed to load configuration from %s: %v", flagconf, err)
+	bc, cleanup, err := conf.LoadConfig(flagconf, logger)
+	if err != nil {
+		log.Errorf("Failed to load configuration: %v", err)
 		panic(err)
 	}
-	log.Infow("Configuration loaded successfully", "config_path", flagconf)
-
-	var bc conf.Bootstrap
-	if err := c.Scan(&bc); err != nil {
-		log.Errorf("Failed to scan configuration into Bootstrap struct: %v", err)
-		panic(err)
-	}
+	defer cleanup()
 	
 	// Log successful configuration parsing with non-sensitive details
 	if bc.Data != nil && bc.Data.Database != nil {
