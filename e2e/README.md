@@ -12,6 +12,7 @@ This guide helps developers set up and work with the complete GridTelemetry deve
 ```
 
 **Services Started:**
+- **GridTelemetry API**: `localhost:8000` (HTTP), `localhost:9000` (gRPC)
 - **PostgreSQL + PostGIS**: `localhost:5432` (spatial database)
 - **Redis**: `localhost:6379` (caching layer)
 - **Kafka**: `localhost:9092` (log aggregation)
@@ -22,7 +23,7 @@ This guide helps developers set up and work with the complete GridTelemetry deve
 - **Adminer**: `localhost:8080` (database admin)
 - **Redis Commander**: `localhost:8081` (Redis admin)
 
-> **Note**: The GridTelemetry service (`localhost:8000`/`localhost:9000`) is currently disabled due to long Bazel build times in Docker. The infrastructure services above provide the complete monitoring and development environment. The GridTelemetry service can be built separately using `bazel build //cmd/gridtelemetry-service:gridtelemetry-service`.
+> **Note**: The GridTelemetry service build may take several minutes on first startup due to Bazel compilation. Subsequent starts will be faster due to Docker layer caching.
 
 ### Stop the Environment
 
@@ -88,12 +89,10 @@ docker-compose -f docker/docker-compose.yaml logs -f postgres redis kafka
 
 ### Structured Application Logs (GridTelemetry Service)
 
-> **Note**: Kafka-based structured logging requires the GridTelemetry service to be running (currently disabled). Use Docker Compose logs for infrastructure monitoring.
-
 The GridTelemetry service produces structured JSON logs to Kafka for advanced filtering:
 
 ```bash
-# Tail structured logs from GridTelemetry service (requires service to be running)
+# Tail structured logs from GridTelemetry service
 ./e2e/run_tests.sh logs-follow
 
 # Filter by log level

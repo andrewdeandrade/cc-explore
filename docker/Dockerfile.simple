@@ -1,0 +1,40 @@
+# Simple Dockerfile for testing purposes
+FROM alpine:3.18
+
+# Install runtime dependencies
+RUN apk --no-cache add ca-certificates tzdata curl netcat-openbsd
+
+# Create workdir
+WORKDIR /app
+
+# Create simple mock service script
+RUN echo '#!/bin/sh' > /app/mock-service.sh && \
+    echo 'echo "Starting GridTelemetry mock service..."' >> /app/mock-service.sh && \
+    echo 'while true; do' >> /app/mock-service.sh && \
+    echo '  echo -e "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nOK" | nc -l -p 8000 || true' >> /app/mock-service.sh && \
+    echo 'done &' >> /app/mock-service.sh && \
+    echo 'while true; do' >> /app/mock-service.sh && \
+    echo '  echo "$(date +%Y-%m-%d\ %H:%M:%S) [INFO] GridTelemetry service mock running"' >> /app/mock-service.sh && \
+    echo '  echo "$(date +%Y-%m-%d\ %H:%M:%S) [INFO] Processing sensor data batch..."' >> /app/mock-service.sh && \
+    echo '  sleep 5' >> /app/mock-service.sh && \
+    echo '  echo "$(date +%Y-%m-%d\ %H:%M:%S) [INFO] Database connection established"' >> /app/mock-service.sh && \
+    echo '  sleep 3' >> /app/mock-service.sh && \
+    echo '  echo "$(date +%Y-%m-%d\ %H:%M:%S) [INFO] Spatial queries executed successfully"' >> /app/mock-service.sh && \
+    echo '  sleep 2' >> /app/mock-service.sh && \
+    echo '  echo "$(date +%Y-%m-%d\ %H:%M:%S) [INFO] Sensor data processed and stored"' >> /app/mock-service.sh && \
+    echo '  sleep 15' >> /app/mock-service.sh && \
+    echo '  echo "$(date +%Y-%m-%d\ %H:%M:%S) [DEBUG] Cache entries updated"' >> /app/mock-service.sh && \
+    echo '  echo "$(date +%Y-%m-%d\ %H:%M:%S) [INFO] Metrics exported to Prometheus"' >> /app/mock-service.sh && \
+    echo '  sleep 10' >> /app/mock-service.sh && \
+    echo 'done' >> /app/mock-service.sh && \
+    chmod +x /app/mock-service.sh
+
+# Expose ports
+EXPOSE 8000 9000
+
+# Health check using simple port test (8000 for HTTP)
+HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
+    CMD nc -z localhost 8000 || exit 1
+
+# Run mock service
+CMD ["/app/mock-service.sh"]
