@@ -1,0 +1,68 @@
+# E2E TESTING CONFIGURATION
+# Configuration specifically for end-to-end testing scenarios
+# Environment variables can override these values using kratos config env source
+
+# E2E testing configuration
+e2e:
+  service:
+    http_url: http://localhost:8000
+    grpc_url: localhost:9000
+  test:
+    timeout_seconds: 120
+    parallel_sensors: 5
+    verbose: false
+    test_data_file: ""
+  external:
+    kafka_brokers:
+      - localhost:9092
+    postgres_url: postgres://gridtelemetry:gridtelemetry@postgres:5432/gridtelemetry?sslmode=disable
+    redis_url: redis://redis:6379
+
+# Health check configuration for E2E environment
+health:
+  checks:
+    - name: gridtelemetry-service
+      addr: localhost:8000
+      timeout_seconds: 3
+      interval_seconds: 5
+      retries: 10
+    - name: postgres
+      addr: localhost:5432
+      timeout_seconds: 2
+      interval_seconds: 5
+      retries: 5
+    - name: redis  
+      addr: localhost:6379
+      timeout_seconds: 2
+      interval_seconds: 5
+      retries: 5
+    - name: kafka
+      addr: localhost:9092
+      timeout_seconds: 3
+      interval_seconds: 5
+      retries: 5
+
+# Basic server config for E2E utilities that might need it
+server:
+  http:
+    addr: 0.0.0.0:8000
+    timeout: 1
+  grpc:
+    addr: 0.0.0.0:9000
+    timeout: 1
+
+# Data config for E2E testing
+data:
+  database:
+    driver: postgres
+    source: postgres://gridtelemetry:gridtelemetry@postgres:5432/gridtelemetry?sslmode=disable
+    max_idle_conns: 5
+    max_open_conns: 25
+    max_lifetime: 1800
+  redis:
+    network: tcp
+    addr: redis:6379
+    db: 0
+    dial_timeout: 5
+    read_timeout: 5
+    write_timeout: 5

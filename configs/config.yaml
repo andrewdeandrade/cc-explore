@@ -1,9 +1,6 @@
 # LOCAL DEVELOPMENT CONFIGURATION
 # For production deployment, use k8s/configmap.yaml instead
-# Environment variables can override these values:
-# - DATABASE_URL: Complete database connection string
-# - REDIS_URL: Redis connection URL  
-# - LOG_LEVEL: Logging level (debug, info, warn, error)
+# Environment variables can override these values using kratos config env source
 
 server:
   http:
@@ -16,7 +13,6 @@ server:
 data:
   database:
     driver: postgres
-    # Use DATABASE_URL environment variable if set, otherwise fall back to this default
     # For security, set DATABASE_URL in your .env file with actual credentials
     source: postgres://gridtelemetry:changeme@localhost:5432/gridtelemetry?sslmode=disable
     max_idle_conns: 10
@@ -47,3 +43,32 @@ telemetry:
         topic: gridtelemetry-logs
         async: true
         compression: gzip
+
+# E2E testing configuration
+e2e:
+  service:
+    http_url: http://localhost:8000
+    grpc_url: localhost:9000
+  test:
+    timeout_seconds: 120
+    parallel_sensors: 5
+    verbose: false
+  external:
+    kafka_brokers:
+      - localhost:9092
+    postgres_url: postgres://gridtelemetry:changeme@localhost:5432/gridtelemetry?sslmode=disable
+    redis_url: redis://127.0.0.1:6379
+
+# Health check configuration  
+health:
+  checks:
+    - name: redis
+      addr: 127.0.0.1:6379
+      timeout_seconds: 2
+      interval_seconds: 30
+      retries: 3
+    - name: database
+      addr: localhost:5432
+      timeout_seconds: 5
+      interval_seconds: 30
+      retries: 3

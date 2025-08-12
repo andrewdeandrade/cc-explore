@@ -138,10 +138,14 @@ type SensorUsecase struct {
 
 // NewSensorUsecase creates a new sensor use case
 func NewSensorUsecase(repo SensorRepo, logger log.Logger) *SensorUsecase {
-	return &SensorUsecase{
+	helper := log.NewHelper(logger)
+	uc := &SensorUsecase{
 		repo: repo,
-		log:  log.NewHelper(logger),
+		log:  helper,
 	}
+	
+	helper.Info("Sensor use case initialized successfully")
+	return uc
 }
 
 // CreateSensor creates a new sensor

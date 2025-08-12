@@ -23,8 +23,6 @@ This guide helps developers set up and work with the complete GridTelemetry deve
 - **Adminer**: `localhost:8080` (database admin)
 - **Redis Commander**: `localhost:8081` (Redis admin)
 
-> **Note**: Currently using a simple mock service for development. The real GridTelemetry service implementation will replace this mock. E2E tests and simulations will always use the real service with FakeSensor test doubles.
-
 > **Note**: The GridTelemetry service build may take several minutes on first startup due to Bazel compilation. Subsequent starts will be faster due to Docker layer caching.
 
 ### Stop the Environment

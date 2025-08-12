@@ -3,6 +3,7 @@ load("@rules_go//go:def.bzl", "go_library")
 go_library(
     name = "pkg",
     srcs = [
+        "config.go",
         "fake_sensor.go",
         "fake_sensor_client.go",
         "fake_sensor_state.go",
@@ -11,7 +12,10 @@ go_library(
     visibility = ["//visibility:public"],
     deps = [
         "//api/v1/proto",
+        "//internal/conf",
         "//test/fuzzing",
+        "@com_github_go_kratos_kratos_v2//config",
+        "@com_github_go_kratos_kratos_v2//config/file",
         "@org_golang_google_grpc//:grpc",
         "@org_golang_google_grpc//credentials/insecure",
         "@org_uber_go_zap//:zap",

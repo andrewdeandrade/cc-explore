@@ -1,0 +1,19 @@
+load("@rules_go//go:def.bzl", "go_binary", "go_library")
+
+go_library(
+    name = "e2e-config_lib",
+    srcs = ["main.go"],
+    importpath = "github.com/andrewdeandrade/gridtelemetry/cmd/e2e-config",
+    visibility = ["//visibility:private"],
+    deps = [
+        "//internal/conf",
+        "@com_github_go_kratos_kratos_v2//config",
+        "@com_github_go_kratos_kratos_v2//config/file",
+    ],
+)
+
+go_binary(
+    name = "e2e-config",
+    embed = [":e2e-config_lib"],
+    visibility = ["//visibility:public"],
+)

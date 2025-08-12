@@ -5,11 +5,13 @@ import (
 	"time"
 
 	"github.com/go-kratos/kratos/v2/log"
+	"github.com/andrewdeandrade/gridtelemetry/internal/conf"
 )
 
 func TestNewHealthService(t *testing.T) {
 	logger := log.DefaultLogger
-	service := NewHealthService(logger)
+	config := &conf.Health{} // Empty config for testing
+	service := NewHealthService(config, logger)
 
 	if service == nil {
 		t.Fatal("Expected non-nil service")
@@ -31,7 +33,8 @@ func TestNewHealthService(t *testing.T) {
 }
 
 func TestHealthService_SetDatabase(t *testing.T) {
-	service := NewHealthService(log.DefaultLogger)
+	config := &conf.Health{} // Empty config for testing
+	service := NewHealthService(config, log.DefaultLogger)
 	
 	// Initially db should be nil
 	if service.db != nil {
@@ -49,7 +52,8 @@ func TestHealthService_SetDatabase(t *testing.T) {
 
 func TestHealthService_StartTimeTracking(t *testing.T) {
 	before := time.Now()
-	service := NewHealthService(log.DefaultLogger)
+	config := &conf.Health{} // Empty config for testing
+	service := NewHealthService(config, log.DefaultLogger)
 	after := time.Now()
 
 	// Start time should be between our before and after timestamps

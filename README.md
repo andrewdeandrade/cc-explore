@@ -40,6 +40,8 @@ cd gridtelemetry
 - **Docker**: Containerized development and deployment
 - **Kubernetes**: Cloud-native deployment on GKE
 
+📋 **[Complete Architecture Documentation](docs/ARCHITECTURE.md)** - Detailed technical architecture, configuration standards, and development principles
+
 ### Key Features
 
  **Spatial Queries** - Bounding box, radius, and polygon searches  

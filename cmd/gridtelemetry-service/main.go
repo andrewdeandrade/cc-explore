@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-kratos/kratos/v2"
 	"github.com/go-kratos/kratos/v2/config"
+	"github.com/go-kratos/kratos/v2/config/env"
 	"github.com/go-kratos/kratos/v2/config/file"
 	"github.com/go-kratos/kratos/v2/log"
 	"github.com/go-kratos/kratos/v2/middleware/recovery"
@@ -62,6 +63,7 @@ func main() {
 	c := config.New(
 		config.WithSource(
 			file.NewSource(flagconf),
+			env.NewSource("GRIDTELEMETRY_"),
 		),
 	)
 	defer func() {
@@ -71,28 +73,48 @@ func main() {
 	}()
 
 	if err := c.Load(); err != nil {
+		log.Errorf("Failed to load configuration from %s: %v", flagconf, err)
 		panic(err)
 	}
+	log.Infow("Configuration loaded successfully", "config_path", flagconf)
 
 	var bc conf.Bootstrap
 	if err := c.Scan(&bc); err != nil {
+		log.Errorf("Failed to scan configuration into Bootstrap struct: %v", err)
 		panic(err)
+	}
+	
+	// Log successful configuration parsing with non-sensitive details
+	if bc.Data != nil && bc.Data.Database != nil {
+		log.Infow("Database configuration loaded successfully", 
+			"driver", bc.Data.Database.Driver,
+			"max_idle_conns", bc.Data.Database.MaxIdleConns,
+			"max_open_conns", bc.Data.Database.MaxOpenConns)
+	}
+	if bc.Server != nil {
+		log.Infow("Server configuration loaded successfully",
+			"http_addr", bc.Server.Http.Addr,
+			"grpc_addr", bc.Server.Grpc.Addr)
 	}
 
 	// Initialize data layer
 	dataRepo, cleanup, err := data.NewData(bc.Data, logger)
 	if err != nil {
+		log.Errorf("Failed to initialize data layer: %v", err)
 		panic(err)
 	}
 	defer cleanup()
+	log.Info("Data layer initialized successfully")
 
 	// Initialize business layer
 	bizUsecase := biz.NewSensorUsecase(dataRepo, logger)
+	log.Info("Business layer initialized successfully")
 
 	// Initialize service layer
 	sensorService := service.NewSensorService(bizUsecase, logger)
-	healthService := service.NewHealthService(logger)
+	healthService := service.NewHealthService(bc.Health, logger)
 	metricsService := service.NewMetricsService(logger)
+	log.Info("Service layer initialized successfully")
 
 	// Initialize servers
 	grpcServer := grpc.NewServer(
@@ -102,6 +124,7 @@ func main() {
 			tracing.Server(),
 		),
 	)
+	log.Infow("gRPC server initialized", "address", bc.Server.Grpc.Addr)
 
 	httpServer := http.NewServer(
 		http.Address(bc.Server.Http.Addr),
@@ -110,14 +133,18 @@ func main() {
 			tracing.Server(),
 		),
 	)
+	log.Infow("HTTP server initialized", "address", bc.Server.Http.Addr)
 
 	// Register services
-	service.RegisterServices(grpcServer, httpServer, sensorService, healthService, metricsService)
+	service.RegisterServices(grpcServer, httpServer, sensorService, healthService, metricsService, logger)
 
 	app := newApp(logger, grpcServer, httpServer)
+	log.Infow("Application created successfully", "service_name", Name, "version", Version, "id", id)
 
 	// Start and wait for stop signal
+	log.Info("Starting GridTelemetry service...")
 	if err := app.Run(); err != nil {
+		log.Errorf("Service failed to run: %v", err)
 		panic(err)
 	}
 }

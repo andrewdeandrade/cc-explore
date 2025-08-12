@@ -29,7 +29,10 @@ func TestSensorLifecycle(t *testing.T) {
 	logger.Info("This test validates the complete sensor lifecycle from registration to data updates")
 
 	// Setup test environment
-	client, err := pkg.NewFakeSensorClient(logger, "http://localhost:8000", "localhost:9000")
+	httpUrl, grpcUrl, err := pkg.GetServiceEndpoints()
+	require.NoError(t, err)
+	
+	client, err := pkg.NewFakeSensorClient(logger, httpUrl, grpcUrl)
 	require.NoError(t, err, "Failed to create sensor client")
 	defer func() {
 		if err := client.Close(); err != nil {

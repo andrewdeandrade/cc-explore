@@ -23,10 +23,14 @@ type MetricsService struct {
 }
 
 func NewMetricsService(logger log.Logger) *MetricsService {
-	return &MetricsService{
-		log:       log.NewHelper(logger),
+	helper := log.NewHelper(logger)
+	service := &MetricsService{
+		log:       helper,
 		startTime: time.Now(),
 	}
+	
+	helper.Info("Metrics service initialized successfully")
+	return service
 }
 
 // IncrementRequestCount increments request counters (called by middleware)
@@ -40,7 +44,7 @@ func (s *MetricsService) IncrementRequestCount(success bool) {
 }
 
 func (s *MetricsService) GetMetrics(ctx context.Context, req *pb.MetricsRequest) (*pb.MetricsResponse, error) {
-	s.log.WithContext(ctx).Infow("msg", "GetMetrics called")
+	s.log.WithContext(ctx).Infow("GetMetrics called")
 	
 	// Get current counter values
 	totalRequests := atomic.LoadInt64(&s.totalRequests)

@@ -1,15 +1,19 @@
 syntax = "proto3";
 
-package kratos.api;
+package conf;
 
 option go_package = "github.com/andrewdeandrade/gridtelemetry/internal/conf";
 
+// Bootstrap is the root configuration message for all GridTelemetry services
 message Bootstrap {
   Server server = 1;
   Data data = 2;
   Telemetry telemetry = 3;
+  E2E e2e = 4;
+  Health health = 5;
 }
 
+// Server configuration for HTTP and gRPC endpoints
 message Server {
   message HTTP {
     string network = 1;
@@ -25,6 +29,7 @@ message Server {
   GRPC grpc = 2;
 }
 
+// Data layer configuration for databases and caches
 message Data {
   message Database {
     string driver = 1;
@@ -46,6 +51,7 @@ message Data {
   Redis redis = 2;
 }
 
+// Telemetry configuration for observability
 message Telemetry {
   message Tracing {
     string endpoint = 1;
@@ -57,9 +63,51 @@ message Telemetry {
   message Logging {
     string level = 1;
     string format = 2;
-    string output = 3;
+    repeated LogOutput outputs = 3;
+  }
+  message LogOutput {
+    string type = 1;           // "stdout", "kafka", "file"
+    repeated string brokers = 2; // For kafka output type
+    string topic = 3;          // For kafka output type
+    bool async = 4;            // For kafka output type
+    string compression = 5;    // For kafka output type
+    string file_path = 6;      // For file output type
   }
   Tracing tracing = 1;
   Metrics metrics = 2;
   Logging logging = 3;
+}
+
+// E2E testing configuration
+message E2E {
+  message ServiceEndpoints {
+    string http_url = 1;       // Default: http://localhost:8000
+    string grpc_url = 2;       // Default: localhost:9000
+  }
+  message TestConfig {
+    int32 timeout_seconds = 1;     // Default: 120
+    int32 parallel_sensors = 2;    // Default: 5
+    bool verbose = 3;              // Default: false
+    string test_data_file = 4;     // Optional test data file path
+  }
+  message ExternalServices {
+    repeated string kafka_brokers = 1;  // Default: ["localhost:9092"]
+    string postgres_url = 2;            // For database setup/teardown
+    string redis_url = 3;               // For cache testing
+  }
+  ServiceEndpoints service = 1;
+  TestConfig test = 2;
+  ExternalServices external = 3;
+}
+
+// Health check configuration
+message Health {
+  message ServiceCheck {
+    string name = 1;
+    string addr = 2;
+    int32 timeout_seconds = 3;
+    int32 interval_seconds = 4;
+    int32 retries = 5;
+  }
+  repeated ServiceCheck checks = 1;
 }

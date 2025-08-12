@@ -51,9 +51,9 @@ func (s *FakeSensor) SelfRegister(ctx context.Context) error {
 		Description: "Test sensor created by e2e test framework",
 		Type:        "GPS_TRACKER", // Default sensor type for e2e tests
 		Location: HTTPLocation{
-			Lat:      s.state.GetLocation().Latitude,
-			Lng:      s.state.GetLocation().Longitude,
-			Altitude: 0.0,
+			Latitude:  s.state.GetLocation().Latitude,
+			Longitude: s.state.GetLocation().Longitude,
+			Altitude:  0.0,
 		},
 		OwnerID: "test-owner-e2e", // Test owner ID
 		Metadata: map[string]string{
@@ -136,8 +136,8 @@ func (s *FakeSensor) UpdateName(ctx context.Context, newName string) error {
 	req := HTTPSensorRequest{
 		Name: newName,
 		Location: HTTPLocation{
-			Lat: s.state.GetLocation().Latitude,
-			Lng: s.state.GetLocation().Longitude,
+			Latitude:  s.state.GetLocation().Latitude,
+			Longitude: s.state.GetLocation().Longitude,
 		},
 		Tags: s.state.GetTags(),
 	}
@@ -173,8 +173,8 @@ func (s *FakeSensor) UpdateLocation(ctx context.Context, newLocation *pb.Coordin
 	req := HTTPSensorRequest{
 		Name: s.state.GetName(),
 		Location: HTTPLocation{
-			Lat: newLocation.Latitude,
-			Lng: newLocation.Longitude,
+			Latitude:  newLocation.Latitude,
+			Longitude: newLocation.Longitude,
 		},
 		Tags: s.state.GetTags(),
 	}
@@ -209,8 +209,8 @@ func (s *FakeSensor) UpdateTags(ctx context.Context, newTags []string) error {
 	req := HTTPSensorRequest{
 		Name: s.state.GetName(),
 		Location: HTTPLocation{
-			Lat: s.state.GetLocation().Latitude,
-			Lng: s.state.GetLocation().Longitude,
+			Latitude:  s.state.GetLocation().Latitude,
+			Longitude: s.state.GetLocation().Longitude,
 		},
 		Tags: newTags,
 	}

@@ -5,11 +5,11 @@ import (
 	"database/sql"
 	"fmt"
 	"net"
-	"os"
 	"time"
 
 	"github.com/go-kratos/kratos/v2/log"
 	
+	"github.com/andrewdeandrade/gridtelemetry/internal/conf"
 	pb "github.com/andrewdeandrade/gridtelemetry/api/v1/proto"
 )
 
@@ -19,17 +19,31 @@ type HealthService struct {
 	log       *log.Helper
 	startTime time.Time
 	version   string
+	config    *conf.Health // Health configuration from kratos config
 	
 	// Dependencies for health checks (optional - can be nil for basic health)
 	db    *sql.DB // Database connection for health checks
 }
 
-func NewHealthService(logger log.Logger) *HealthService {
-	return &HealthService{
-		log:       log.NewHelper(logger),
+func NewHealthService(config *conf.Health, logger log.Logger) *HealthService {
+	helper := log.NewHelper(logger)
+	service := &HealthService{
+		log:       helper,
 		startTime: time.Now(),
 		version:   "v1.0.0", // In production, this would come from build info
+		config:    config,
 	}
+	
+	// Log successful initialization
+	checkCount := 0
+	if config != nil {
+		checkCount = len(config.Checks)
+	}
+	helper.Infow("Health service initialized successfully", 
+		"version", service.version,
+		"health_checks_configured", checkCount)
+	
+	return service
 }
 
 // SetDatabase sets the database connection for health checks
@@ -56,10 +70,16 @@ func (s *HealthService) checkDatabase(ctx context.Context) (string, error) {
 
 // checkRedis performs a simple Redis health check
 func (s *HealthService) checkRedis(ctx context.Context) (string, error) {
-	// Simple TCP dial check to Redis (configurable in production)
-	redisAddr := "127.0.0.1:6379" // Default for local development
-	if addr := os.Getenv("REDIS_ADDR"); addr != "" {
-		redisAddr = addr
+	// Use Redis address from kratos configuration
+	redisAddr := "127.0.0.1:6379" // Default fallback
+	if s.config != nil {
+		// Find Redis check in health configuration
+		for _, check := range s.config.Checks {
+			if check.Name == "redis" && check.Addr != "" {
+				redisAddr = check.Addr
+				break
+			}
+		}
 	}
 	
 	dialCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
@@ -79,7 +99,7 @@ func (s *HealthService) checkRedis(ctx context.Context) (string, error) {
 }
 
 func (s *HealthService) Check(ctx context.Context, req *pb.HealthRequest) (*pb.HealthResponse, error) {
-	s.log.WithContext(ctx).Infow("msg", "Health check requested")
+	s.log.WithContext(ctx).Infow("Health check requested")
 	
 	uptime := time.Since(s.startTime).Seconds()
 	checks := make(map[string]string)
@@ -89,7 +109,7 @@ func (s *HealthService) Check(ctx context.Context, req *pb.HealthRequest) (*pb.H
 	dbStatus, dbErr := s.checkDatabase(ctx)
 	checks["database"] = dbStatus
 	if dbErr != nil {
-		s.log.WithContext(ctx).Warnw("msg", "Database health check failed", "error", dbErr)
+		s.log.WithContext(ctx).Warnw("Database health check failed", "error", dbErr)
 		if dbStatus == "unhealthy" {
 			overallStatus = pb.HealthStatus_HEALTH_STATUS_UNHEALTHY
 		}
@@ -99,7 +119,7 @@ func (s *HealthService) Check(ctx context.Context, req *pb.HealthRequest) (*pb.H
 	redisStatus, redisErr := s.checkRedis(ctx)
 	checks["redis"] = redisStatus
 	if redisErr != nil {
-		s.log.WithContext(ctx).Warnw("msg", "Redis health check failed", "error", redisErr)
+		s.log.WithContext(ctx).Warnw("Redis health check failed", "error", redisErr)
 		// Redis being down shouldn't make the whole service unhealthy (it's a cache)
 		if redisStatus == "unreachable" {
 			checks["redis"] = "degraded"
@@ -118,7 +138,7 @@ func (s *HealthService) Check(ctx context.Context, req *pb.HealthRequest) (*pb.H
 }
 
 func (s *HealthService) Watch(req *pb.HealthRequest, stream pb.HealthService_WatchServer) error {
-	s.log.Infow("msg", "Health watch stream started")
+	s.log.Infow("Health watch stream started")
 	
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
@@ -126,18 +146,18 @@ func (s *HealthService) Watch(req *pb.HealthRequest, stream pb.HealthService_Wat
 	for {
 		select {
 		case <-stream.Context().Done():
-			s.log.Infow("msg", "Health watch stream closed")
+			s.log.Infow("Health watch stream closed")
 			return nil
 		case <-ticker.C:
 			// Reuse the Check logic for consistency
 			response, err := s.Check(stream.Context(), req)
 			if err != nil {
-				s.log.Errorw("msg", "Health check failed in watch", "error", err)
+				s.log.Errorw("Health check failed in watch", "error", err)
 				return err
 			}
 			
 			if err := stream.Send(response); err != nil {
-				s.log.Errorw("msg", "Failed to send health status", "error", err)
+				s.log.Errorw("Failed to send health status", "error", err)
 				return err
 			}
 		}

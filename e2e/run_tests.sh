@@ -35,12 +35,35 @@ print_warning() {
 
 # Configuration
 DOCKER_COMPOSE_FILE="${PROJECT_ROOT}/docker/docker-compose.yaml"
-SERVICE_HTTP_URL="http://localhost:8000"
-SERVICE_GRPC_URL="localhost:9000"
-KAFKA_BROKERS="localhost:9092"
 LOG_TOPIC="gridtelemetry-logs"
 MAX_STARTUP_WAIT=120  # seconds
 HEALTH_CHECK_INTERVAL=5  # seconds
+
+# Load E2E configuration from kratos config
+print_status "Loading E2E configuration..."
+if ! CONFIG_OUTPUT=$(bazel-bin/cmd/e2e-config/e2e-config_/e2e-config 2>/dev/null); then
+    print_error "Failed to load E2E configuration. Building config utility..."
+    cd "$PROJECT_ROOT"
+    if ! bazel build //cmd/e2e-config >/dev/null 2>&1; then
+        print_error "Failed to build E2E config utility"
+        exit 1
+    fi
+    CONFIG_OUTPUT=$(bazel-bin/cmd/e2e-config/e2e-config_/e2e-config 2>/dev/null) || {
+        print_error "Failed to load E2E configuration even after building utility"
+        exit 1
+    }
+fi
+
+# Export configuration variables (suppress kratos debug output)
+eval "$(echo "$CONFIG_OUTPUT" | grep -v '^DEBUG')"
+
+# Validate required configuration was loaded
+if [ -z "$SERVICE_HTTP_URL" ] || [ -z "$SERVICE_GRPC_URL" ]; then
+    print_error "Failed to load required E2E configuration variables"
+    exit 1
+fi
+
+print_success "E2E configuration loaded: HTTP=$SERVICE_HTTP_URL, gRPC=$SERVICE_GRPC_URL"
 
 # Function to show help
 show_help() {

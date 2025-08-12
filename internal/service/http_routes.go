@@ -56,11 +56,6 @@ func RegisterHTTPRoutes(
 		}
 	})
 
-	// Sensor nearest neighbor search endpoint
-	httpServer.HandleFunc("/sensors/nearest", func(w http.ResponseWriter, r *http.Request) {
-		handleNearestSensor(w, r, sensorService)
-	})
-
 	// Sensor CRUD endpoints
 	httpServer.HandleFunc("/sensors", func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
@@ -73,10 +68,19 @@ func RegisterHTTPRoutes(
 		}
 	})
 
+	// Individual sensor operations - register a catch-all route that handles path extraction  
 	httpServer.HandleFunc("/sensors/", func(w http.ResponseWriter, r *http.Request) {
+		
 		// Extract sensor ID from path
 		path := strings.TrimPrefix(r.URL.Path, "/sensors/")
-		sensorID := strings.Split(path, "/")[0]
+		parts := strings.Split(path, "/")
+		sensorID := parts[0]
+		
+		// Handle nearest neighbor search specifically
+		if sensorID == "nearest" {
+			handleNearestSensor(w, r, sensorService)
+			return
+		}
 		
 		if sensorID == "" {
 			http.Error(w, "Sensor ID required", http.StatusBadRequest)

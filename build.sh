@@ -58,9 +58,11 @@ show_help() {
     echo "  test-unit         Run unit tests only"
     echo "  test-integration  Run integration tests"
     echo "  test-e2e          Run end-to-end tests"
+    echo "  test-e2e-clean    Run E2E tests with guaranteed clean state"
     echo "  lint              Run linting tools"
     echo "  format            Format code"
     echo "  clean             Clean build artifacts"
+    echo "  clean-build       Clean build artifacts, rebuild service and Docker image"
     echo "  docker-build      Build Docker image"
     echo "  docker-up         Start services with Docker Compose"
     echo "  docker-down       Stop services with Docker Compose"
@@ -175,9 +177,18 @@ run_e2e_tests() {
     docker_up
     docker_started=true
     
+    # Setup clean database state for E2E tests
+    print_status "Setting up clean database state for E2E tests..."
+    if [[ -x "./scripts/setup-e2e-database.sh" ]]; then
+        ./scripts/setup-e2e-database.sh
+    else
+        print_error "E2E database setup script not found or not executable"
+        return 1
+    fi
+    
     # Wait for services to be ready
     print_status "Waiting for services to be ready..."
-    sleep 10
+    sleep 5
     
     # Check if services are reachable
     print_status "Verifying service connectivity..."
@@ -197,6 +208,75 @@ run_e2e_tests() {
     bazel test //e2e/tests:e2e_tests --test_output=all
     
     print_success "E2E tests completed"
+}
+
+# Run E2E tests with clean database setup (the definitive E2E test command)
+run_e2e_tests_clean() {
+    print_status "Running E2E tests with guaranteed clean state..."
+    
+    local docker_started=false
+    
+    # Function to cleanup Docker services
+    cleanup_e2e_clean() {
+        if [[ "$docker_started" == "true" ]]; then
+            print_status "Cleaning up Docker services..."
+            docker_down
+            print_status "Docker services stopped"
+        fi
+    }
+    
+    # Set trap to cleanup on exit
+    trap cleanup_e2e_clean EXIT
+    
+    # Stop any existing services and clean volumes
+    print_status "Ensuring clean Docker state..."
+    docker-compose -f docker/docker-compose.yaml down -v >/dev/null 2>&1 || true
+    
+    # Start fresh Docker services  
+    print_status "Starting fresh Docker services..."
+    docker_up
+    docker_started=true
+    
+    # Wait for database to be ready
+    print_status "Waiting for database to initialize..."
+    sleep 15
+    
+    # Setup completely clean database state
+    print_status "Setting up clean database state for E2E tests..."
+    if [[ -x "./scripts/setup-e2e-database.sh" ]]; then
+        ./scripts/setup-e2e-database.sh
+    else
+        print_error "E2E database setup script not found or not executable"
+        return 1
+    fi
+    
+    # Wait a bit more for service to fully initialize
+    print_status "Waiting for service to be ready..."
+    sleep 5
+    
+    # Verify service connectivity
+    print_status "Verifying service connectivity..."
+    local max_attempts=10
+    local attempt=1
+    
+    while ! curl -f http://localhost:8000/health >/dev/null 2>&1; do
+        if [ $attempt -ge $max_attempts ]; then
+            print_error "Service not ready after $max_attempts attempts"
+            docker-compose -f docker/docker-compose.yaml logs gridtelemetry-service --tail=20
+            return 1
+        fi
+        print_status "Attempt $attempt/$max_attempts - waiting for service..."
+        sleep 3
+        ((attempt++))
+    done
+    
+    print_success "Service is ready for E2E tests"
+    
+    # Run the e2e tests
+    print_status "Running E2E tests with clean state..."
+    bazel test //e2e/tests:e2e_tests --test_output=all
+    
+    print_success "E2E tests completed successfully with clean state!"
 }
 
 # Run linting
@@ -264,6 +344,31 @@ clean_artifacts() {
     bazel clean --expunge
     rm -rf bin/ coverage.* 
     print_success "Build artifacts cleaned"
+}
+
+# Clean build artifacts and rebuild service and Docker image
+clean_build() {
+    print_status "Performing clean build (artifacts + service + Docker image)..."
+    
+    # Clean everything first
+    clean_artifacts
+    
+    # Remove any existing binary with proper permissions
+    if [[ -f "bin/gridtelemetry-service" ]]; then
+        print_status "Removing existing binary..."
+        rm -f bin/gridtelemetry-service
+    fi
+    
+    # Rebuild the service
+    build_service
+    
+    # Rebuild Docker image
+    build_docker
+    
+    print_success "Clean build completed successfully!"
+    print_status "✅ Build artifacts cleaned"
+    print_status "✅ Service rebuilt"  
+    print_status "✅ Docker image rebuilt and loaded"
 }
 
 # Build Docker image
@@ -401,8 +506,8 @@ build_all() {
     # Build Docker image
     build_docker
     
-    # Run E2E tests (last since they take longest and require Docker)
-    run_e2e_tests
+    # Run E2E tests with clean state (last since they take longest and require Docker)
+    run_e2e_tests_clean
     
     print_success "🎉 Complete build validation passed! Project is in excellent state."
     print_status "✅ Clean build from scratch"
@@ -530,6 +635,9 @@ case "${1:-help}" in
     test-e2e)
         run_e2e_tests
         ;;
+    test-e2e-clean)
+        run_e2e_tests_clean
+        ;;
     lint)
         run_lint
         ;;
@@ -538,6 +646,9 @@ case "${1:-help}" in
         ;;
     clean)
         clean_artifacts
+        ;;
+    clean-build)
+        clean_build
         ;;
     docker-build)
         build_docker

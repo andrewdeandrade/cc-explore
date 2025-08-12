@@ -26,7 +26,10 @@ func TestErrorScenarios(t *testing.T) {
 	logger.Info("=== STARTING ERROR SCENARIOS E2E TEST ===")
 	logger.Info("This test validates error handling and edge cases across the system")
 
-	client, err := pkg.NewFakeSensorClient(logger, "http://localhost:8000", "localhost:9000")
+	httpUrl, grpcUrl, err := pkg.GetServiceEndpoints()
+	require.NoError(t, err)
+	
+	client, err := pkg.NewFakeSensorClient(logger, httpUrl, grpcUrl)
 	require.NoError(t, err)
 	defer func() {
 		if err := client.Close(); err != nil {
@@ -42,8 +45,8 @@ func TestErrorScenarios(t *testing.T) {
 		invalidLatReq := pkg.HTTPSensorRequest{
 			Name: "TestSensor",
 			Location: pkg.HTTPLocation{
-				Lat: 91.0, // Invalid: > 90
-				Lng: 0.0,
+				Latitude: 91.0, // Invalid: > 90
+				Longitude: 0.0,
 			},
 			Tags: []string{"test"},
 		}
@@ -57,8 +60,8 @@ func TestErrorScenarios(t *testing.T) {
 		invalidLngReq := pkg.HTTPSensorRequest{
 			Name: "TestSensor",
 			Location: pkg.HTTPLocation{
-				Lat: 0.0,
-				Lng: 181.0, // Invalid: > 180
+				Latitude: 0.0,
+				Longitude: 181.0, // Invalid: > 180
 			},
 			Tags: []string{"test"},
 		}
@@ -72,8 +75,8 @@ func TestErrorScenarios(t *testing.T) {
 		emptyNameReq := pkg.HTTPSensorRequest{
 			Name: "", // Invalid: empty name
 			Location: pkg.HTTPLocation{
-				Lat: 37.7749,
-				Lng: -122.4194,
+				Latitude: 37.7749,
+				Longitude: -122.4194,
 			},
 			Tags: []string{"test"},
 		}
@@ -92,8 +95,8 @@ func TestErrorScenarios(t *testing.T) {
 		longNameReq := pkg.HTTPSensorRequest{
 			Name: longName,
 			Location: pkg.HTTPLocation{
-				Lat: 37.7749,
-				Lng: -122.4194,
+				Latitude: 37.7749,
+				Longitude: -122.4194,
 			},
 			Tags: []string{"test"},
 		}
@@ -118,8 +121,8 @@ func TestErrorScenarios(t *testing.T) {
 		updateReq := pkg.HTTPSensorRequest{
 			Name: "UpdatedSensor",
 			Location: pkg.HTTPLocation{
-				Lat: 40.7128,
-				Lng: -74.0060,
+				Latitude: 40.7128,
+				Longitude: -74.0060,
 			},
 			Tags: []string{"updated"},
 		}
@@ -221,8 +224,8 @@ func TestErrorScenarios(t *testing.T) {
 			updateReq := pkg.HTTPSensorRequest{
 				Name: "ConcurrentUpdate1",
 				Location: pkg.HTTPLocation{
-					Lat: 40.0,
-					Lng: -120.0,
+					Latitude: 40.0,
+					Longitude: -120.0,
 				},
 				Tags: []string{"concurrent1"},
 			}
@@ -235,8 +238,8 @@ func TestErrorScenarios(t *testing.T) {
 			updateReq := pkg.HTTPSensorRequest{
 				Name: "ConcurrentUpdate2",
 				Location: pkg.HTTPLocation{
-					Lat: 41.0,
-					Lng: -121.0,
+					Latitude: 41.0,
+					Longitude: -121.0,
 				},
 				Tags: []string{"concurrent2"},
 			}
@@ -269,7 +272,7 @@ func TestErrorScenarios(t *testing.T) {
 		logger.Info("--- SUBTEST: Service Unavailability Scenarios ---")
 
 		// Create a client with an invalid gRPC address to simulate service unavailability
-		invalidClient, err := pkg.NewFakeSensorClient(logger, "http://localhost:8000", "localhost:9999") // Wrong port
+		invalidClient, err := pkg.NewFakeSensorClient(logger, httpUrl, "localhost:9999") // Wrong gRPC port
 		if err == nil {
 			defer func() {
 				if err := invalidClient.Close(); err != nil {
@@ -300,7 +303,7 @@ func TestErrorScenarios(t *testing.T) {
 
 		// Test HTTP operations with wrong base URL
 		logger.Info("Step 2: Testing HTTP operations with wrong base URL")
-		wrongHTTPClient, err := pkg.NewFakeSensorClient(logger, "http://localhost:9999", "localhost:9000") // Wrong HTTP port
+		wrongHTTPClient, err := pkg.NewFakeSensorClient(logger, "http://localhost:9999", grpcUrl) // Wrong HTTP port
 		require.NoError(t, err, "Client creation should succeed even with wrong HTTP URL")
 		defer func() {
 			if err := wrongHTTPClient.Close(); err != nil {
@@ -311,8 +314,8 @@ func TestErrorScenarios(t *testing.T) {
 		httpReq := pkg.HTTPSensorRequest{
 			Name: "TestSensor",
 			Location: pkg.HTTPLocation{
-				Lat: 37.7749,
-				Lng: -122.4194,
+				Latitude: 37.7749,
+				Longitude: -122.4194,
 			},
 			Tags: []string{"test"},
 		}

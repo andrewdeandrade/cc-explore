@@ -20,6 +20,7 @@ go_library(
         "@com_github_go_kratos_kratos_v2//transport/http",
         "//api/v1/proto",
         "//internal/biz",
+        "//internal/conf",
     ],
 )
 
@@ -32,6 +33,7 @@ go_test(
     embed = [":service"],
     deps = [
         "//api/v1/proto",
+        "//internal/conf",
         "@com_github_go_kratos_kratos_v2//log",
     ],
 )

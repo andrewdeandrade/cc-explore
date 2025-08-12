@@ -29,6 +29,13 @@ type HTTPSensorRequest struct {
 
 // HTTPLocation represents location in HTTP REST format  
 type HTTPLocation struct {
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
+	Altitude  float64 `json:"altitude,omitempty"`
+}
+
+// HTTPResponseLocation represents location in HTTP response format
+type HTTPResponseLocation struct {
 	Lat      float64 `json:"lat"`
 	Lng      float64 `json:"lng"`
 	Altitude float64 `json:"altitude,omitempty"`
@@ -36,10 +43,10 @@ type HTTPLocation struct {
 
 // HTTPSensorResponse represents the HTTP REST API sensor response format
 type HTTPSensorResponse struct {
-	UUID     string            `json:"uuid"`
-	Name     string            `json:"name"`
-	Location HTTPLocation      `json:"location"`
-	Tags     []string          `json:"tags"`
+	UUID     string               `json:"uuid"`
+	Name     string               `json:"name"`
+	Location HTTPResponseLocation `json:"location"`
+	Tags     []string             `json:"tags"`
 	Meta     map[string]interface{} `json:"meta,omitempty"`
 }
 
@@ -58,35 +65,55 @@ func NewFakeSensorClient(logger *zap.Logger, httpBaseURL, grpcAddress string) (*
 	httpClient := &http.Client{
 		Timeout: 30 * time.Second,
 	}
+	logger.Info("HTTP client initialized successfully", 
+		zap.String("base_url", httpBaseURL),
+		zap.Duration("timeout", 30*time.Second))
 
 	// Create gRPC connection
 	conn, err := grpc.NewClient(grpcAddress, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
+		logger.Error("Failed to establish gRPC connection", 
+			zap.String("address", grpcAddress),
+			zap.Error(err))
 		return nil, fmt.Errorf("failed to connect to gRPC server: %w", err)
 	}
+	logger.Info("gRPC connection established successfully", 
+		zap.String("address", grpcAddress))
 
 	grpcClient := pb.NewSensorServiceClient(conn)
 
-	return &FakeSensorClient{
+	client := &FakeSensorClient{
 		logger:      logger,
 		httpClient:  httpClient,
 		grpcClient:  grpcClient,
 		grpcConn:    conn,
 		httpBaseURL: httpBaseURL,
-	}, nil
+	}
+
+	logger.Info("FakeSensorClient initialized successfully",
+		zap.String("http_base_url", httpBaseURL),
+		zap.String("grpc_address", grpcAddress))
+
+	return client, nil
 }
 
 // Close closes the gRPC connection
 func (c *FakeSensorClient) Close() error {
-	return c.grpcConn.Close()
+	c.logger.Info("Closing FakeSensorClient connections")
+	if err := c.grpcConn.Close(); err != nil {
+		c.logger.Error("Failed to close gRPC connection", zap.Error(err))
+		return err
+	}
+	c.logger.Info("FakeSensorClient connections closed successfully")
+	return nil
 }
 
 // CreateSensorHTTP creates a sensor via HTTP REST API
 func (c *FakeSensorClient) CreateSensorHTTP(ctx context.Context, req HTTPSensorRequest) (*HTTPSensorResponse, error) {
 	c.logger.Info("Creating sensor via HTTP REST API",
 		zap.String("name", req.Name),
-		zap.Float64("latitude", req.Location.Lat),
-		zap.Float64("longitude", req.Location.Lng))
+		zap.Float64("latitude", req.Location.Latitude),
+		zap.Float64("longitude", req.Location.Longitude))
 
 	reqBody, err := json.Marshal(req)
 	if err != nil {
@@ -106,7 +133,7 @@ func (c *FakeSensorClient) CreateSensorHTTP(ctx context.Context, req HTTPSensorR
 	}
 	defer func() {
 		if err := resp.Body.Close(); err != nil {
-			fmt.Printf("Warning: failed to close response body: %v\n", err)
+			c.logger.Warn("Failed to close HTTP response body", zap.Error(err))
 		}
 	}()
 
@@ -142,7 +169,7 @@ func (c *FakeSensorClient) GetSensorHTTP(ctx context.Context, uuid string) (*HTT
 	}
 	defer func() {
 		if err := resp.Body.Close(); err != nil {
-			fmt.Printf("Warning: failed to close response body: %v\n", err)
+			c.logger.Warn("Failed to close HTTP response body", zap.Error(err))
 		}
 	}()
 
@@ -187,7 +214,7 @@ func (c *FakeSensorClient) UpdateSensorHTTP(ctx context.Context, uuid string, re
 	}
 	defer func() {
 		if err := resp.Body.Close(); err != nil {
-			fmt.Printf("Warning: failed to close response body: %v\n", err)
+			c.logger.Warn("Failed to close HTTP response body", zap.Error(err))
 		}
 	}()
 
@@ -326,7 +353,7 @@ func (c *FakeSensorClient) GetNearestSensorHTTP(ctx context.Context, lat, lng fl
 	}
 	defer func() {
 		if err := resp.Body.Close(); err != nil {
-			fmt.Printf("Warning: failed to close response body: %v\n", err)
+			c.logger.Warn("Failed to close HTTP response body", zap.Error(err))
 		}
 	}()
 

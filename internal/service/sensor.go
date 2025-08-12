@@ -17,14 +17,18 @@ type SensorService struct {
 }
 
 func NewSensorService(uc *biz.SensorUsecase, logger log.Logger) *SensorService {
-	return &SensorService{
+	helper := log.NewHelper(logger)
+	service := &SensorService{
 		uc:  uc,
-		log: log.NewHelper(logger),
+		log: helper,
 	}
+	
+	helper.Info("Sensor service initialized successfully")
+	return service
 }
 
 func (s *SensorService) CreateSensor(ctx context.Context, req *pb.CreateSensorRequest) (*pb.CreateSensorResponse, error) {
-	s.log.WithContext(ctx).Infow("msg", "CreateSensor called", "name", req.Name, "type", req.Type)
+	s.log.WithContext(ctx).Infow("CreateSensor called", "name", req.Name, "type", req.Type)
 	
 	sensor, err := s.uc.CreateSensor(ctx, &biz.Sensor{
 		Name:        req.Name,
@@ -40,7 +44,7 @@ func (s *SensorService) CreateSensor(ctx context.Context, req *pb.CreateSensorRe
 	})
 	
 	if err != nil {
-		s.log.WithContext(ctx).Errorw("msg", "failed to create sensor", "error", err)
+		s.log.WithContext(ctx).Errorw("failed to create sensor", "error", err)
 		return &pb.CreateSensorResponse{
 			Result: &pb.CreateSensorResponse_Error{
 				Error: convertErrorToResponse(err),
@@ -56,11 +60,11 @@ func (s *SensorService) CreateSensor(ctx context.Context, req *pb.CreateSensorRe
 }
 
 func (s *SensorService) GetSensor(ctx context.Context, req *pb.GetSensorRequest) (*pb.GetSensorResponse, error) {
-	s.log.WithContext(ctx).Infow("msg", "GetSensor called", "id", req.Id)
+	s.log.WithContext(ctx).Infow("GetSensor called", "id", req.Id)
 	
 	sensor, err := s.uc.GetSensor(ctx, req.Id)
 	if err != nil {
-		s.log.WithContext(ctx).Errorw("msg", "failed to get sensor", "error", err, "id", req.Id)
+		s.log.WithContext(ctx).Errorw("failed to get sensor", "error", err, "id", req.Id)
 		return &pb.GetSensorResponse{
 			Result: &pb.GetSensorResponse_Error{
 				Error: convertErrorToResponse(err),
@@ -76,7 +80,7 @@ func (s *SensorService) GetSensor(ctx context.Context, req *pb.GetSensorRequest)
 }
 
 func (s *SensorService) UpdateSensor(ctx context.Context, req *pb.UpdateSensorRequest) (*pb.UpdateSensorResponse, error) {
-	s.log.WithContext(ctx).Infow("msg", "UpdateSensor called", "id", req.Id)
+	s.log.WithContext(ctx).Infow("UpdateSensor called", "id", req.Id)
 	
 	updates := &biz.SensorUpdates{
 		ID:              req.Id,
@@ -98,7 +102,7 @@ func (s *SensorService) UpdateSensor(ctx context.Context, req *pb.UpdateSensorRe
 	
 	sensor, err := s.uc.UpdateSensor(ctx, updates)
 	if err != nil {
-		s.log.WithContext(ctx).Errorw("msg", "failed to update sensor", "error", err, "id", req.Id)
+		s.log.WithContext(ctx).Errorw("failed to update sensor", "error", err, "id", req.Id)
 		return &pb.UpdateSensorResponse{
 			Result: &pb.UpdateSensorResponse_Error{
 				Error: convertErrorToResponse(err),
@@ -114,11 +118,11 @@ func (s *SensorService) UpdateSensor(ctx context.Context, req *pb.UpdateSensorRe
 }
 
 func (s *SensorService) DeleteSensor(ctx context.Context, req *pb.DeleteSensorRequest) (*pb.DeleteSensorResponse, error) {
-	s.log.WithContext(ctx).Infow("msg", "DeleteSensor called", "id", req.Id)
+	s.log.WithContext(ctx).Infow("DeleteSensor called", "id", req.Id)
 	
 	err := s.uc.DeleteSensor(ctx, req.Id)
 	if err != nil {
-		s.log.WithContext(ctx).Errorw("msg", "failed to delete sensor", "error", err, "id", req.Id)
+		s.log.WithContext(ctx).Errorw("failed to delete sensor", "error", err, "id", req.Id)
 		return &pb.DeleteSensorResponse{
 			Result: &pb.DeleteSensorResponse_Error{
 				Error: convertErrorToResponse(err),
@@ -134,7 +138,7 @@ func (s *SensorService) DeleteSensor(ctx context.Context, req *pb.DeleteSensorRe
 }
 
 func (s *SensorService) ListSensors(ctx context.Context, req *pb.ListSensorsRequest) (*pb.ListSensorsResponse, error) {
-	s.log.WithContext(ctx).Infow("msg", "ListSensors called", "owner_id", req.OwnerId)
+	s.log.WithContext(ctx).Infow("ListSensors called", "owner_id", req.OwnerId)
 	
 	filters := &biz.SensorFilters{
 		OwnerID:      req.OwnerId,
@@ -166,7 +170,7 @@ func (s *SensorService) ListSensors(ctx context.Context, req *pb.ListSensorsRequ
 	
 	result, err := s.uc.ListSensors(ctx, filters)
 	if err != nil {
-		s.log.WithContext(ctx).Errorw("msg", "failed to list sensors", "error", err)
+		s.log.WithContext(ctx).Errorw("failed to list sensors", "error", err)
 		return &pb.ListSensorsResponse{
 			Result: &pb.ListSensorsResponse_Error{
 				Error: convertErrorToResponse(err),
@@ -194,7 +198,7 @@ func (s *SensorService) ListSensors(ctx context.Context, req *pb.ListSensorsRequ
 }
 
 func (s *SensorService) SearchSensors(ctx context.Context, req *pb.SearchSensorsRequest) (*pb.SearchSensorsResponse, error) {
-	s.log.WithContext(ctx).Infow("msg", "SearchSensors called")
+	s.log.WithContext(ctx).Infow("SearchSensors called")
 	
 	query := &biz.SpatialQuery{}
 	
@@ -244,7 +248,7 @@ func (s *SensorService) SearchSensors(ctx context.Context, req *pb.SearchSensors
 	
 	result, err := s.uc.SearchSensors(ctx, query, filters)
 	if err != nil {
-		s.log.WithContext(ctx).Errorw("msg", "failed to search sensors", "error", err)
+		s.log.WithContext(ctx).Errorw("failed to search sensors", "error", err)
 		return &pb.SearchSensorsResponse{
 			Result: &pb.SearchSensorsResponse_Error{
 				Error: convertErrorToResponse(err),
@@ -272,7 +276,7 @@ func (s *SensorService) SearchSensors(ctx context.Context, req *pb.SearchSensors
 }
 
 func (s *SensorService) UpdateSensorLocation(ctx context.Context, req *pb.UpdateSensorLocationRequest) (*pb.UpdateSensorLocationResponse, error) {
-	s.log.WithContext(ctx).Infow("msg", "UpdateSensorLocation called", "id", req.Id)
+	s.log.WithContext(ctx).Infow("UpdateSensorLocation called", "id", req.Id)
 	
 	updates := &biz.SensorUpdates{
 		ID: req.Id,
@@ -289,7 +293,7 @@ func (s *SensorService) UpdateSensorLocation(ctx context.Context, req *pb.Update
 	
 	sensor, err := s.uc.UpdateSensor(ctx, updates)
 	if err != nil {
-		s.log.WithContext(ctx).Errorw("msg", "failed to update sensor location", "error", err, "id", req.Id)
+		s.log.WithContext(ctx).Errorw("failed to update sensor location", "error", err, "id", req.Id)
 		return &pb.UpdateSensorLocationResponse{
 			Result: &pb.UpdateSensorLocationResponse_Error{
 				Error: convertErrorToResponse(err),
@@ -305,7 +309,7 @@ func (s *SensorService) UpdateSensorLocation(ctx context.Context, req *pb.Update
 }
 
 func (s *SensorService) BatchUpdateSensors(ctx context.Context, req *pb.BatchUpdateSensorsRequest) (*pb.BatchUpdateSensorsResponse, error) {
-	s.log.WithContext(ctx).Infow("msg", "BatchUpdateSensors called", "count", len(req.Updates))
+	s.log.WithContext(ctx).Infow("BatchUpdateSensors called", "count", len(req.Updates))
 	
 	results := make([]*pb.UpdateSensorResponse, len(req.Updates))
 	successCount := int32(0)
