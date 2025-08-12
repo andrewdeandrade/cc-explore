@@ -1,4 +1,4 @@
-load("@rules_go//go:def.bzl", "go_library")
+load("@rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
     name = "fuzzing",
@@ -12,5 +12,16 @@ go_library(
         "//api/v1/proto",
         "//internal/biz",
         "@com_github_google_uuid//:uuid",
+    ],
+)
+
+go_test(
+    name = "fuzzing_test",
+    srcs = ["sensor_test.go"],
+    embed = [":fuzzing"],
+    deps = [
+        "//internal/biz",
+        "@com_github_google_uuid//:uuid",
+        "@com_github_stretchr_testify//assert",
     ],
 )

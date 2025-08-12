@@ -66,11 +66,18 @@ logs/
 # Coverage reports
 coverage.out
 coverage.html
+coverage_html/
+go-carpet-coverage-out-*
 
 # Build artifacts
 bin/
 dist/
 build/
+
+# Local development tools (installed to tools/bin/)
+tools/bin/
+tools/*.tmp
+tools/*.cache
 
 # Temporary files
 tmp/

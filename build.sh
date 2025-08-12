@@ -18,6 +18,35 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
+# Set up local tool paths
+TOOLS_DIR="$SCRIPT_DIR/tools"
+TOOLS_BIN_DIR="$TOOLS_DIR/bin"
+
+# Ensure tools are available (this will install if missing)
+if [[ -f "$TOOLS_DIR/ensure-tools.sh" ]]; then
+    source "$TOOLS_DIR/ensure-tools.sh"
+fi
+
+# Helper function to get tool path (local first, then global fallback)
+get_tool_path() {
+    local tool_name="$1"
+    
+    # First check local tools/bin directory  
+    if [[ -x "$TOOLS_BIN_DIR/$tool_name" ]]; then
+        echo "$TOOLS_BIN_DIR/$tool_name"
+        return 0
+    fi
+    
+    # Then check if it's available globally
+    if command -v "$tool_name" &> /dev/null; then
+        command -v "$tool_name"
+        return 0
+    fi
+    
+    echo "$tool_name"  # Return tool name as fallback
+    return 1
+}
+
 # Colors for output
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -56,6 +85,7 @@ show_help() {
     echo "  build             Build the service binary"
     echo "  test              Run all tests"
     echo "  test-unit         Run unit tests only"
+    echo "  test-unit-coverage Run unit tests with coverage report"
     echo "  test-integration  Run integration tests"
     echo "  test-e2e          Run end-to-end tests"
     echo "  test-e2e-clean    Run E2E tests with guaranteed clean state"
@@ -67,6 +97,9 @@ show_help() {
     echo "  docker-up         Start services with Docker Compose"
     echo "  docker-down       Stop services with Docker Compose"
     echo "  coverage          Generate test coverage report"
+    echo "  view-coverage     Interactive coverage explorer (gocovsh)"
+    echo "  view-coverage-term Terminal coverage visualization (go-carpet)"  
+    echo "  view-coverage-html HTML coverage report in browser"
     echo "  security          Run security checks"
     echo "  validate          Validate entire project"
     echo "  build-all         Complete build validation with E2E tests"
@@ -129,6 +162,11 @@ build_service() {
     
     # Copy binary to bin/ directory for compatibility
     mkdir -p bin/
+    # Remove existing binary if it exists (Bazel creates read-only binaries)
+    if [[ -f "bin/gridtelemetry-service" ]]; then
+        chmod u+w bin/gridtelemetry-service
+        rm -f bin/gridtelemetry-service
+    fi
     cp bazel-bin/cmd/gridtelemetry-service/gridtelemetry-service_/gridtelemetry-service bin/
     print_status "Binary copied to bin/gridtelemetry-service"
 }
@@ -143,8 +181,38 @@ run_tests() {
 # Run unit tests only
 run_unit_tests() {
     print_status "Running unit tests..."
-    bazel test //internal/biz:biz_test --test_output=all
+    bazel test //internal/biz:biz_test //internal/service:service_test --test_output=summary
     print_success "Unit tests passed"
+}
+
+# Run unit tests with coverage
+run_unit_tests_with_coverage() {
+    print_status "Running unit tests with coverage..."
+    
+    # Run tests with coverage for specific packages (excluding generated code)
+    bazel coverage //internal/biz:biz_test //internal/service:service_test //internal/conf:conf_test //test/fuzzing:fuzzing_test --test_output=summary
+    
+    # Check if coverage data was generated
+    if [[ -f "bazel-out/_coverage/_coverage_report.dat" ]]; then
+        print_status "Coverage report generated"
+        
+        # Display coverage summary using built-in go cover tool if available
+        if command -v go &> /dev/null; then
+            # Convert bazel coverage to go format and display summary
+            print_status "Coverage Summary:"
+            go tool cover -func=bazel-out/_coverage/_coverage_report.dat 2>/dev/null || \
+                print_status "Coverage data available in bazel-out/_coverage/_coverage_report.dat"
+        fi
+        
+        # Generate HTML coverage report if genhtml is available
+        if command -v genhtml &> /dev/null; then
+            genhtml bazel-out/_coverage/_coverage_report.dat -o coverage_html --quiet
+            print_status "HTML coverage report generated in coverage_html/"
+            print_status "View with: open coverage_html/index.html"
+        fi
+    fi
+    
+    print_success "Unit tests with coverage completed"
 }
 
 # Run integration tests
@@ -283,20 +351,18 @@ run_e2e_tests_clean() {
 run_lint() {
     print_status "Running linting tools..."
     
-    # Ensure golangci-lint is available
-    if ! command -v golangci-lint &> /dev/null; then
-        if [[ -x "$(go env GOPATH)/bin/golangci-lint" ]]; then
-            export PATH="$PATH:$(go env GOPATH)/bin"
-        else
-            print_status "Installing golangci-lint..."
-            curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh | sh -s -- -b "$(go env GOPATH)/bin" latest
-            export PATH="$PATH:$(go env GOPATH)/bin"
-        fi
-    fi
+    # Get tool paths
+    local golangci_lint_path
+    local gitleaks_path
+    local shellcheck_path
+    
+    golangci_lint_path="$(get_tool_path "golangci-lint")"
+    gitleaks_path="$(get_tool_path "gitleaks")"
+    shellcheck_path="$(get_tool_path "shellcheck")"
     
     # Run golangci-lint with module support
     print_status "Running Go linting with golangci-lint..."
-    if golangci-lint run ./...; then
+    if "$golangci_lint_path" run ./...; then
         print_success "Go linting completed"
     else
         print_error "Go linting failed"
@@ -304,16 +370,16 @@ run_lint() {
     fi
     
     # Secret detection with gitleaks
-    if command -v gitleaks &> /dev/null; then
-        gitleaks detect --source . -v
+    if [[ -x "$gitleaks_path" ]] || command -v "$gitleaks_path" &> /dev/null; then
+        "$gitleaks_path" detect --source . -v
         print_success "Secret detection completed"
     else
         print_warning "gitleaks not found, skipping secret detection"
     fi
     
     # Shell script linting
-    if command -v shellcheck &> /dev/null; then
-        find . -name "*.sh" -type f | xargs shellcheck
+    if [[ -x "$shellcheck_path" ]] || command -v "$shellcheck_path" &> /dev/null; then
+        find . -name "*.sh" -type f | xargs "$shellcheck_path"
         print_success "Shell script linting completed"
     else
         print_warning "shellcheck not found, skipping shell script linting"
@@ -328,8 +394,11 @@ format_code() {
     bazel run @go_sdk//:bin/gofmt -- -w .
     
     # Format BUILD files
-    if command -v buildifier &> /dev/null; then
-        find . -name "BUILD.bazel" -o -name "BUILD" -o -name "*.bzl" | xargs buildifier
+    local buildifier_path
+    buildifier_path="$(get_tool_path "buildifier")"
+    
+    if [[ -x "$buildifier_path" ]] || command -v "$buildifier_path" &> /dev/null; then
+        find . -name "BUILD.bazel" -o -name "BUILD" -o -name "*.bzl" | xargs "$buildifier_path"
         print_success "BUILD files formatted"
     else
         print_warning "buildifier not found, skipping BUILD file formatting"
@@ -342,7 +411,7 @@ format_code() {
 clean_artifacts() {
     print_status "Cleaning build artifacts..."
     bazel clean --expunge
-    rm -rf bin/ coverage.* 
+    rm -rf bin/ coverage.* coverage_html/ go-carpet-coverage-out-*
     print_success "Build artifacts cleaned"
 }
 
@@ -356,6 +425,7 @@ clean_build() {
     # Remove any existing binary with proper permissions
     if [[ -f "bin/gridtelemetry-service" ]]; then
         print_status "Removing existing binary..."
+        chmod u+w bin/gridtelemetry-service
         rm -f bin/gridtelemetry-service
     fi
     
@@ -429,7 +499,8 @@ docker_down() {
 # Generate test coverage
 generate_coverage() {
     print_status "Generating test coverage report..."
-    bazel coverage //...
+    # Exclude generated code packages
+    bazel coverage //internal/... //test/... //e2e/pkg:all --test_output=summary
     
     # Convert coverage to HTML
     if command -v genhtml &> /dev/null; then
@@ -440,21 +511,91 @@ generate_coverage() {
     fi
 }
 
+# View coverage with interactive terminal tools
+view_coverage() {
+    print_status "Generating coverage profile and launching interactive viewer..."
+    
+    # Generate Go coverage profile for viewing tools (excluding generated code)
+    go test -coverprofile=coverage.out ./internal/... ./test/... ./e2e/pkg
+    
+    # Get gocovsh tool path
+    local gocovsh_path
+    gocovsh_path="$(get_tool_path "gocovsh")"
+    
+    # Try gocovsh first (most interactive)
+    if [[ -x "$gocovsh_path" ]] || command -v "$gocovsh_path" &> /dev/null; then
+        print_status "Launching interactive coverage explorer (gocovsh)..."
+        print_status "Navigation: j/k to move, enter to select, esc to go back, q to quit"
+        "$gocovsh_path"
+    else
+        print_error "gocovsh not found. Run './tools/install-tools.sh' to install all tools"
+        exit 1
+    fi
+}
+
+# View coverage in terminal with color visualization  
+view_coverage_terminal() {
+    print_status "Displaying coverage visualization in terminal..."
+    
+    # Get go-carpet tool path
+    local go_carpet_path
+    go_carpet_path="$(get_tool_path "go-carpet")"
+    
+    # Try go-carpet for terminal visualization
+    if [[ -x "$go_carpet_path" ]] || command -v "$go_carpet_path" &> /dev/null; then
+        print_status "Generating colorized coverage view..."
+        "$go_carpet_path" -256colors ./internal/... ./test/... | less -R
+    else
+        print_error "go-carpet not found. Run './tools/install-tools.sh' to install all tools"
+        exit 1
+    fi
+}
+
+# View coverage as HTML in browser
+view_coverage_html() {
+    print_status "Generating HTML coverage report..."
+    
+    # Generate Go coverage profile (excluding generated code)
+    go test -coverprofile=coverage.out ./internal/... ./test/... ./e2e/pkg
+    
+    # Generate HTML and open in browser
+    go tool cover -html=coverage.out -o coverage.html
+    print_success "HTML coverage report generated: coverage.html"
+    
+    # Try to open in browser
+    if command -v open &> /dev/null; then
+        open coverage.html
+        print_status "Opened coverage report in browser"
+    elif command -v xdg-open &> /dev/null; then
+        xdg-open coverage.html
+        print_status "Opened coverage report in browser"
+    else
+        print_status "Open coverage.html in your browser to view the report"
+    fi
+}
+
 # Run security checks
 run_security() {
     print_status "Running security checks..."
     
+    # Get tool paths
+    local gosec_path
+    local gitleaks_path
+    
+    gosec_path="$(get_tool_path "gosec")"
+    gitleaks_path="$(get_tool_path "gitleaks")"
+    
     # Go security scanning
-    if command -v gosec &> /dev/null; then
-        gosec ./...
+    if [[ -x "$gosec_path" ]] || command -v "$gosec_path" &> /dev/null; then
+        "$gosec_path" ./...
         print_success "Go security scan completed"
     else
         print_warning "gosec not found, skipping Go security scan"
     fi
     
     # Secret detection
-    if command -v gitleaks &> /dev/null; then
-        gitleaks detect --source . -v
+    if [[ -x "$gitleaks_path" ]] || command -v "$gitleaks_path" &> /dev/null; then
+        "$gitleaks_path" detect --source . -v
         print_success "Secret detection completed"
     else
         print_warning "gitleaks not found, skipping secret detection"
@@ -629,6 +770,9 @@ case "${1:-help}" in
     test-unit)
         run_unit_tests
         ;;
+    test-unit-coverage)
+        run_unit_tests_with_coverage
+        ;;
     test-integration)
         run_integration_tests
         ;;
@@ -661,6 +805,15 @@ case "${1:-help}" in
         ;;
     coverage)
         generate_coverage
+        ;;
+    view-coverage)
+        view_coverage
+        ;;
+    view-coverage-term)
+        view_coverage_terminal
+        ;;
+    view-coverage-html)
+        view_coverage_html
         ;;
     security)
         run_security

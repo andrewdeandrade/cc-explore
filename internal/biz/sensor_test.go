@@ -8,18 +8,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/go-kratos/kratos/v2/log"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	
+	"github.com/andrewdeandrade/gridtelemetry/test/helpers"
 )
 
-// noopLogger is a no-operation logger for tests
-type noopLogger struct{}
-
-func (n *noopLogger) Log(level log.Level, keyvals ...interface{}) error {
-	return nil
-}
+// Use centralized test helpers for cleaner, DRY test code
 
 // Test fuzzing helpers - moved inline to avoid import cycles
 
@@ -351,7 +347,7 @@ func TestSensorUsecase_CreateSensor(t *testing.T) {
 			repo := &MockSensorRepo{}
 			tt.setupMock(repo)
 			
-			uc := NewSensorUsecase(repo, &noopLogger{})
+			uc := NewSensorUsecase(repo, helpers.NewFakeKratosLogger())
 			
 			result, err := uc.CreateSensor(context.Background(), tt.input)
 			
@@ -411,7 +407,7 @@ func TestSensorUsecase_GetSensor(t *testing.T) {
 			repo := &MockSensorRepo{}
 			tt.setupMock(repo)
 			
-			uc := NewSensorUsecase(repo, &noopLogger{})
+			uc := NewSensorUsecase(repo, helpers.NewFakeKratosLogger())
 			
 			result, err := uc.GetSensor(context.Background(), tt.sensorID)
 			
@@ -475,7 +471,7 @@ func TestSensorUsecase_UpdateSensor(t *testing.T) {
 			repo := &MockSensorRepo{}
 			tt.setupMock(repo)
 			
-			uc := NewSensorUsecase(repo, &noopLogger{})
+			uc := NewSensorUsecase(repo, helpers.NewFakeKratosLogger())
 			
 			result, err := uc.UpdateSensor(context.Background(), tt.updates)
 			
@@ -522,7 +518,7 @@ func TestSensorUsecase_DeleteSensor(t *testing.T) {
 			repo := &MockSensorRepo{}
 			tt.setupMock(repo)
 			
-			uc := NewSensorUsecase(repo, &noopLogger{})
+			uc := NewSensorUsecase(repo, helpers.NewFakeKratosLogger())
 			
 			err := uc.DeleteSensor(context.Background(), tt.sensorID)
 			
@@ -580,7 +576,7 @@ func TestSensorUsecase_ListSensors(t *testing.T) {
 			repo := &MockSensorRepo{}
 			tt.setupMock(repo)
 			
-			uc := NewSensorUsecase(repo, &noopLogger{})
+			uc := NewSensorUsecase(repo, helpers.NewFakeKratosLogger())
 			
 			result, err := uc.ListSensors(context.Background(), tt.filters)
 			
@@ -642,7 +638,7 @@ func TestSensorUsecase_SearchSensors(t *testing.T) {
 			repo := &MockSensorRepo{}
 			tt.setupMock(repo)
 			
-			uc := NewSensorUsecase(repo, &noopLogger{})
+			uc := NewSensorUsecase(repo, helpers.NewFakeKratosLogger())
 			
 			result, err := uc.SearchSensors(context.Background(), tt.query, tt.filters)
 			

@@ -1,0 +1,13 @@
+load("@rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "helpers",
+    srcs = ["fakes.go"],
+    importpath = "github.com/andrewdeandrade/gridtelemetry/test/helpers",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//internal/conf",
+        "@com_github_go_kratos_kratos_v2//log",
+        "@org_uber_go_zap//:zap",
+    ],
+)

@@ -27,13 +27,18 @@ go_library(
 go_test(
     name = "service_test",
     srcs = [
+        "converter_test.go",
         "health_test.go",
         "metrics_test.go",
     ],
     embed = [":service"],
     deps = [
         "//api/v1/proto",
+        "//internal/biz",
         "//internal/conf",
+        "//test/helpers",
         "@com_github_go_kratos_kratos_v2//log",
+        "@com_github_stretchr_testify//assert",
+        "@org_golang_google_protobuf//types/known/timestamppb",
     ],
 )

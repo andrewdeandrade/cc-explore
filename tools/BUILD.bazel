@@ -1,10 +1,30 @@
-# Simple wrapper script for golangci-lint
+# Local development tool management
+# Tools are installed to tools/bin/ directory for reproducible builds
+
+# Tool installation script
+sh_binary(
+    name = "install-tools",
+    srcs = ["install-tools.sh"],
+    visibility = ["//visibility:public"],
+)
+
+# Tool availability checker and auto-installer
+sh_binary(
+    name = "ensure-tools",
+    srcs = ["ensure-tools.sh"],
+    visibility = ["//visibility:public"],
+)
+
+# Legacy wrapper script for golangci-lint (now uses local tools)
 sh_binary(
     name = "golangci-lint",
     srcs = ["golangci-lint.sh"],
     visibility = ["//visibility:public"],
 )
 
-# Alternative: Use the binary directly if available via rules_go
-# This would require setting up golangci-lint as a Go dependency
-# For now, we use the shell wrapper approach
+# Tool version configuration
+filegroup(
+    name = "versions",
+    srcs = ["versions.env"],
+    visibility = ["//visibility:public"],
+)

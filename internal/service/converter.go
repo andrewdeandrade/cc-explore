@@ -12,6 +12,12 @@ import (
 	"github.com/andrewdeandrade/gridtelemetry/internal/biz"
 )
 
+// contextKey is a custom type for context keys to avoid collisions
+type contextKey string
+
+// requestIDContextKey is the key for request ID in context
+const requestIDContextKey contextKey = "request_id"
+
 // convertSensorToProto converts business sensor to protobuf sensor
 func convertSensorToProto(sensor *biz.Sensor) *pb.Sensor {
 	pbSensor := &pb.Sensor{
@@ -72,8 +78,8 @@ func convertErrorToResponseWithContext(ctx context.Context, err error) *pb.Error
 
 // extractRequestID extracts request ID from context
 func extractRequestID(ctx context.Context) string {
-	// Try to get request ID from context
-	if requestID, ok := ctx.Value("request_id").(string); ok {
+	// Try to get request ID from context using typed key
+	if requestID, ok := ctx.Value(requestIDContextKey).(string); ok {
 		return requestID
 	}
 	

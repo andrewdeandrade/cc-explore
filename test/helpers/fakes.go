@@ -1,0 +1,124 @@
+package helpers
+
+import (
+	"time"
+
+	"github.com/go-kratos/kratos/v2/log"
+	"go.uber.org/zap"
+
+	"github.com/andrewdeandrade/gridtelemetry/internal/conf"
+)
+
+// FakeLogger creates a no-op zap logger for testing
+// This provides consistent logger behavior across all tests without output noise
+func NewFakeLogger() *zap.Logger {
+	return zap.NewNop()
+}
+
+// FakeKratosLogger creates a no-op Kratos logger for testing
+// This is used when components require log.Logger interface
+type FakeKratosLogger struct{}
+
+func (f *FakeKratosLogger) Log(level log.Level, keyvals ...interface{}) error {
+	// No-op implementation for tests
+	return nil
+}
+
+// NewFakeKratosLogger creates a no-op Kratos logger
+func NewFakeKratosLogger() log.Logger {
+	return &FakeKratosLogger{}
+}
+
+// FakeMetrics provides a no-op metrics implementation for testing
+type FakeMetrics struct{}
+
+func (f *FakeMetrics) RecordCounter(name string, value float64, labels ...string) {}
+func (f *FakeMetrics) RecordHistogram(name string, value float64, labels ...string) {}
+func (f *FakeMetrics) RecordGauge(name string, value float64, labels ...string) {}
+
+// NewFakeMetrics creates a no-op metrics implementation
+func NewFakeMetrics() *FakeMetrics {
+	return &FakeMetrics{}
+}
+
+// NewFakeConfig creates a minimal valid configuration for testing
+// This provides default values that work for unit tests without external dependencies
+func NewFakeConfig() *conf.Bootstrap {
+	return &conf.Bootstrap{
+		Server: &conf.Server{
+			Http: &conf.Server_HTTP{
+				Addr:    "localhost:8000",
+				Timeout: 30, // timeout is int32 representing seconds
+			},
+			Grpc: &conf.Server_GRPC{
+				Addr:    "localhost:9000",
+				Timeout: 30, // timeout is int32 representing seconds
+			},
+		},
+		Data: &conf.Data{
+			Database: &conf.Data_Database{
+				Driver: "postgres",
+				Source: "postgres://test:test@localhost:5432/test?sslmode=disable",
+				MaxIdleConns: 10,
+				MaxOpenConns: 100,
+			},
+			Redis: &conf.Data_Redis{
+				Addr: "localhost:6379",
+				Password: "",
+				Db: 0,
+			},
+		},
+		Health: &conf.Health{
+			Checks: []*conf.Health_ServiceCheck{
+				{
+					Name:            "test-service",
+					Addr:            "localhost:8000",
+					TimeoutSeconds:  5,
+					IntervalSeconds: 30,
+					Retries:         3,
+				},
+			},
+		},
+		E2E: &conf.E2E{
+			Service: &conf.E2E_ServiceEndpoints{
+				HttpUrl: "http://localhost:8000",
+				GrpcUrl: "localhost:9000",
+			},
+		},
+	}
+}
+
+// NewFakeConfigWithCustomDatabase creates a fake config with custom database settings
+func NewFakeConfigWithCustomDatabase(driver, source string) *conf.Bootstrap {
+	config := NewFakeConfig()
+	config.Data.Database.Driver = driver
+	config.Data.Database.Source = source
+	return config
+}
+
+// FakeTimeProvider provides predictable time values for testing
+type FakeTimeProvider struct {
+	currentTime time.Time
+}
+
+// NewFakeTimeProvider creates a time provider with a fixed time
+func NewFakeTimeProvider() *FakeTimeProvider {
+	// Use a fixed time for predictable tests
+	fixedTime, _ := time.Parse(time.RFC3339, "2024-01-01T10:00:00Z")
+	return &FakeTimeProvider{currentTime: fixedTime}
+}
+
+// Now returns the current fake time
+func (f *FakeTimeProvider) Now() time.Time {
+	return f.currentTime
+}
+
+// SetTime sets the fake time to a specific value
+func (f *FakeTimeProvider) SetTime(t time.Time) {
+	f.currentTime = t
+}
+
+// AdvanceBy advances the fake time by a duration
+func (f *FakeTimeProvider) AdvanceBy(d time.Duration) {
+	f.currentTime = f.currentTime.Add(d)
+}

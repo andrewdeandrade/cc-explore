@@ -158,7 +158,7 @@ func (c *FakeSensorClient) CreateSensorHTTP(ctx context.Context, req HTTPSensorR
 func (c *FakeSensorClient) GetSensorHTTP(ctx context.Context, uuid string) (*HTTPSensorResponse, error) {
 	c.logger.Info("Retrieving sensor via HTTP REST API", zap.String("uuid", uuid))
 
-	httpReq, err := http.NewRequestWithContext(ctx, "GET", c.httpBaseURL+"/sensors/"+uuid, nil)
+	httpReq, err := http.NewRequestWithContext(ctx, "GET", c.httpBaseURL+"/sensors/"+uuid, http.NoBody)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create HTTP request: %w", err)
 	}
@@ -342,7 +342,7 @@ func (c *FakeSensorClient) GetNearestSensorHTTP(ctx context.Context, lat, lng fl
 		zap.Float64("query_lng", lng))
 
 	url := fmt.Sprintf("%s/sensors/nearest?lat=%f&lng=%f", c.httpBaseURL, lat, lng)
-	httpReq, err := http.NewRequestWithContext(ctx, "GET", url, nil)
+	httpReq, err := http.NewRequestWithContext(ctx, "GET", url, http.NoBody)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create HTTP request: %w", err)
 	}

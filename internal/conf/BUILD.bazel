@@ -1,4 +1,4 @@
-load("@rules_go//go:def.bzl", "go_library")
+load("@rules_go//go:def.bzl", "go_library", "go_test")
 load("@rules_go//proto:def.bzl", "go_proto_library")
 load("@rules_proto//proto:defs.bzl", "proto_library")
 
@@ -34,4 +34,14 @@ go_proto_library(
     importpath = "github.com/andrewdeandrade/gridtelemetry/internal/conf",
     proto = ":conf_proto",
     visibility = ["//:__subpackages__"],
+)
+
+go_test(
+    name = "conf_test",
+    srcs = ["validate_test.go"],
+    embed = [":conf"],
+    deps = [
+        "@com_github_stretchr_testify//assert",
+        "@com_github_stretchr_testify//require",
+    ],
 )
