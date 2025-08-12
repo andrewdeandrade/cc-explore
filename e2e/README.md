@@ -111,13 +111,27 @@ The GridTelemetry service produces structured JSON logs to Kafka for advanced fi
 **Structured Log Format:**
 ```json
 {
-  "timestamp": "2024-01-15T10:30:45.123Z",
+  "timestamp": "2025-08-12T10:30:45.123Z",
   "level": "info",
-  "service": "gridtelemetry",
-  "message": "Sensor registered successfully", 
-  "sensor_id": "01933f4c-4c4c-7891-9b45-123456789abc",
-  "location": {"lat": 37.7749, "lng": -122.4194}
+  "msg": "sensors_processed",
+  "component": "data_pipeline",
+  "processed": 150,
+  "stored": 148,
+  "errors": 2
 }
+```
+
+**Health Check Logging:**
+Health checks are logged at DEBUG level to reduce noise:
+```bash
+# Filter out health check logs (production environments)
+docker-compose -f docker/docker-compose.yaml logs -f gridtelemetry-service | grep -v '"msg":"health_check"'
+
+# Show only health check logs (debugging health issues)
+docker-compose -f docker/docker-compose.yaml logs -f gridtelemetry-service | grep '"msg":"health_check"'
+
+# Show only ERROR and WARN level logs
+docker-compose -f docker/docker-compose.yaml logs -f gridtelemetry-service | grep -E '"level":"(error|warn)"'
 ```
 
 ## 🔍 Developer Investigation Workflow

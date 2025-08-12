@@ -7,24 +7,28 @@ RUN apk --no-cache add ca-certificates tzdata curl netcat-openbsd
 # Create workdir
 WORKDIR /app
 
-# Create simple mock service script
+# Create simple mock service script with structured logging
 RUN echo '#!/bin/sh' > /app/mock-service.sh && \
     echo 'echo "Starting GridTelemetry mock service..."' >> /app/mock-service.sh && \
+    echo '# HTTP server for health checks (quiet mode)' >> /app/mock-service.sh && \
     echo 'while true; do' >> /app/mock-service.sh && \
-    echo '  echo -e "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nOK" | nc -l -p 8000 || true' >> /app/mock-service.sh && \
+    echo '  { echo -e "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 15\r\n\r\n{\"status\":\"ok\"}"; } | nc -l -p 8000 >/dev/null 2>&1' >> /app/mock-service.sh && \
+    echo '  # Log health check at DEBUG level (structured JSON)' >> /app/mock-service.sh && \
+    echo '  echo "{\"timestamp\":\"$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)\",\"level\":\"debug\",\"msg\":\"health_check\",\"status\":200,\"response_time_ms\":1.2,\"endpoint\":\"/health\"}"' >> /app/mock-service.sh && \
     echo 'done &' >> /app/mock-service.sh && \
+    echo '# Main application logging loop' >> /app/mock-service.sh && \
     echo 'while true; do' >> /app/mock-service.sh && \
-    echo '  echo "$(date +%Y-%m-%d\ %H:%M:%S) [INFO] GridTelemetry service mock running"' >> /app/mock-service.sh && \
-    echo '  echo "$(date +%Y-%m-%d\ %H:%M:%S) [INFO] Processing sensor data batch..."' >> /app/mock-service.sh && \
+    echo '  echo "{\"timestamp\":\"$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)\",\"level\":\"info\",\"msg\":\"service_running\",\"component\":\"gridtelemetry\"}"' >> /app/mock-service.sh && \
+    echo '  echo "{\"timestamp\":\"$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)\",\"level\":\"info\",\"msg\":\"processing_batch\",\"component\":\"sensor_processor\",\"batch_size\":150}"' >> /app/mock-service.sh && \
     echo '  sleep 5' >> /app/mock-service.sh && \
-    echo '  echo "$(date +%Y-%m-%d\ %H:%M:%S) [INFO] Database connection established"' >> /app/mock-service.sh && \
+    echo '  echo "{\"timestamp\":\"$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)\",\"level\":\"info\",\"msg\":\"database_connected\",\"component\":\"postgres\",\"connection_pool\":\"active\"}"' >> /app/mock-service.sh && \
     echo '  sleep 3' >> /app/mock-service.sh && \
-    echo '  echo "$(date +%Y-%m-%d\ %H:%M:%S) [INFO] Spatial queries executed successfully"' >> /app/mock-service.sh && \
+    echo '  echo "{\"timestamp\":\"$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)\",\"level\":\"info\",\"msg\":\"spatial_query_executed\",\"component\":\"postgis\",\"query_type\":\"nearest_neighbor\",\"duration_ms\":45}"' >> /app/mock-service.sh && \
     echo '  sleep 2' >> /app/mock-service.sh && \
-    echo '  echo "$(date +%Y-%m-%d\ %H:%M:%S) [INFO] Sensor data processed and stored"' >> /app/mock-service.sh && \
+    echo '  echo "{\"timestamp\":\"$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)\",\"level\":\"info\",\"msg\":\"sensors_processed\",\"component\":\"data_pipeline\",\"processed\":150,\"stored\":148,\"errors\":2}"' >> /app/mock-service.sh && \
     echo '  sleep 15' >> /app/mock-service.sh && \
-    echo '  echo "$(date +%Y-%m-%d\ %H:%M:%S) [DEBUG] Cache entries updated"' >> /app/mock-service.sh && \
-    echo '  echo "$(date +%Y-%m-%d\ %H:%M:%S) [INFO] Metrics exported to Prometheus"' >> /app/mock-service.sh && \
+    echo '  echo "{\"timestamp\":\"$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)\",\"level\":\"debug\",\"msg\":\"cache_updated\",\"component\":\"redis\",\"keys_updated\":24,\"ttl\":300}"' >> /app/mock-service.sh && \
+    echo '  echo "{\"timestamp\":\"$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)\",\"level\":\"info\",\"msg\":\"metrics_exported\",\"component\":\"prometheus\",\"metrics_count\":15,\"endpoint\":\"/metrics\"}"' >> /app/mock-service.sh && \
     echo '  sleep 10' >> /app/mock-service.sh && \
     echo 'done' >> /app/mock-service.sh && \
     chmod +x /app/mock-service.sh
