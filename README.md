@@ -62,6 +62,9 @@ This project uses **Bazel** with a developer-friendly wrapper script:
 ./build.sh lint              # Run linting tools
 ./build.sh docker-build      # Build Docker image
 ./build.sh validate          # Full project validation
+./build.sh build-all         # Complete build validation with E2E tests
+./build.sh quick-check       # Fast validation (no E2E tests)
+./build.sh progress-report   # Generate development progress report
 ```
 
 **Why use `build.sh` instead of direct Bazel?**
@@ -101,10 +104,12 @@ bazel clean --expunge               # Clean all artifacts
 ### Development Workflow
 
 1. **Environment Setup**: Use `docs/DEVELOPER_SETUP.md` 
-2. **Build and Test**: `./build.sh validate`
+2. **Build and Test**: `./build.sh build-all` (complete validation)
 3. **Local Services**: `./build.sh docker-up`
 4. **Make Changes**: Follow `CLAUDE.md` guidelines
-5. **Validate**: `./build.sh test && ./build.sh lint`
+5. **Quick Check**: `./build.sh quick-check` (fast feedback)
+6. **Full Validation**: `./build.sh build-all` (before committing)
+7. **Track Progress**: `./build.sh progress-report` (daily summaries)
 
 ## =3 Local Development
 
@@ -224,6 +229,27 @@ docker run -p 8000:8000 -p 9000:9000 gridtelemetry:latest
 - **[Bazel Installation](INSTALL_BAZEL.md)** - Build system setup
 - **[Development Guidelines](CLAUDE.md)** - Code standards and workflow
 - **[Architecture](docs/ARCHITECTURE.md)** - System design and components _(coming soon)_
+- **[E2E Testing Environment](e2e/README.md)** - Complete development environment guide
+- **[Progress Reports](progress/)** - Daily development sprint summaries
+
+### Progress Tracking
+
+Track and document development progress with comprehensive daily reports:
+
+```bash
+# Generate progress report prompt for Claude analysis
+./build.sh progress-report --since [LAST_COMMIT_HASH]
+
+# Example: Continue from yesterday's endpoint
+./build.sh progress-report --since 531fe1a
+```
+
+**Progress reports include:**
+- Detailed productivity metrics and code statistics
+- Strategic analysis of technical accomplishments
+- Architecture decisions and problem-solving insights
+- Future planning and technical debt assessment
+- Professional documentation suitable for stakeholders
 
 ## > Contributing
 

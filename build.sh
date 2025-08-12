@@ -447,13 +447,13 @@ check_k8s_status() {
     fi
 }
 
-# Generate development progress report
+# Prepare progress report prompt for Claude
 generate_progress_report() {
-    print_status "Generating development progress report..."
-    if [[ -x "./scripts/generate-progress-report.sh" ]]; then
-        ./scripts/generate-progress-report.sh "$@"
+    print_status "Preparing progress report prompt for Claude analysis..."
+    if [[ -x "./scripts/prepare-progress-prompt.sh" ]]; then
+        ./scripts/prepare-progress-prompt.sh "$@"
     else
-        print_error "Progress report script not found or not executable"
+        print_error "Progress prompt preparation script not found or not executable"
         exit 1
     fi
 }
