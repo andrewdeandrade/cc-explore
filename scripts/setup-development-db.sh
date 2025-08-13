@@ -47,11 +47,11 @@ main() {
             print_status "Using existing credentials."
         else
             print_status "Regenerating credentials..."
-            ./scripts/generate-db-credentials.sh
+            ./scripts/generate-all-credentials.sh --force
         fi
     else
         print_status "Generating new database credentials..."
-        ./scripts/generate-db-credentials.sh
+        ./scripts/generate-all-credentials.sh
     fi
     
     # Source the generated environment variables

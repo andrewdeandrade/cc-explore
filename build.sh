@@ -768,8 +768,8 @@ generate_progress_report() {
 # Generate secure credentials
 generate_credentials() {
     print_status "Generating secure credentials..."
-    if [[ -x "./scripts/generate-credentials.sh" ]]; then
-        ./scripts/generate-credentials.sh "$@"
+    if [[ -x "./scripts/generate-all-credentials.sh" ]]; then
+        ./scripts/generate-all-credentials.sh "$@"
     else
         print_error "Credential generation script not found or not executable"
         exit 1
