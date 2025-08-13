@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/go-kratos/kratos/v2/log"
+	"github.com/jonboulle/clockwork"
 
 	pb "github.com/andrewdeandrade/gridtelemetry/api/v1/proto"
 	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/controllers/sensor"
@@ -16,14 +17,16 @@ type SensorService struct {
 
 	controller *sensor.SensorController
 	mapper     *mappers.SensorMapper
+	clock      clockwork.Clock
 	log        *log.Helper
 }
 
-func NewSensorService(controller *sensor.SensorController, logger log.Logger) *SensorService {
+func NewSensorService(controller *sensor.SensorController, clock clockwork.Clock, logger log.Logger) *SensorService {
 	helper := log.NewHelper(logger)
 	service := &SensorService{
 		controller: controller,
 		mapper:     mappers.NewSensorMapper(),
+		clock:      clock,
 		log:        helper,
 	}
 
@@ -43,7 +46,7 @@ func (s *SensorService) CreateSensor(ctx context.Context, req *pb.CreateSensorRe
 		s.log.WithContext(ctx).Errorw("failed to create sensor", "error", err)
 		return &pb.CreateSensorResponse{
 			Result: &pb.CreateSensorResponse_Error{
-				Error: shared.ConvertErrorToResponse(err),
+				Error: shared.ConvertErrorToResponse(err, s.clock),
 			},
 		}, nil
 	}
@@ -64,7 +67,7 @@ func (s *SensorService) GetSensor(ctx context.Context, req *pb.GetSensorRequest)
 		s.log.WithContext(ctx).Errorw("failed to get sensor", "error", err, "id", req.Id)
 		return &pb.GetSensorResponse{
 			Result: &pb.GetSensorResponse_Error{
-				Error: shared.ConvertErrorToResponse(err),
+				Error: shared.ConvertErrorToResponse(err, s.clock),
 			},
 		}, nil
 	}
@@ -87,7 +90,7 @@ func (s *SensorService) UpdateSensor(ctx context.Context, req *pb.UpdateSensorRe
 		s.log.WithContext(ctx).Errorw("failed to update sensor", "error", err, "id", req.Id)
 		return &pb.UpdateSensorResponse{
 			Result: &pb.UpdateSensorResponse_Error{
-				Error: shared.ConvertErrorToResponse(err),
+				Error: shared.ConvertErrorToResponse(err, s.clock),
 			},
 		}, nil
 	}
@@ -107,7 +110,7 @@ func (s *SensorService) DeleteSensor(ctx context.Context, req *pb.DeleteSensorRe
 		s.log.WithContext(ctx).Errorw("failed to delete sensor", "error", err, "id", req.Id)
 		return &pb.DeleteSensorResponse{
 			Result: &pb.DeleteSensorResponse_Error{
-				Error: shared.ConvertErrorToResponse(err),
+				Error: shared.ConvertErrorToResponse(err, s.clock),
 			},
 		}, nil
 	}
@@ -130,7 +133,7 @@ func (s *SensorService) ListSensors(ctx context.Context, req *pb.ListSensorsRequ
 		s.log.WithContext(ctx).Errorw("failed to list sensors", "error", err)
 		return &pb.ListSensorsResponse{
 			Result: &pb.ListSensorsResponse_Error{
-				Error: shared.ConvertErrorToResponse(err),
+				Error: shared.ConvertErrorToResponse(err, s.clock),
 			},
 		}, nil
 	}
@@ -154,7 +157,7 @@ func (s *SensorService) SearchSensors(ctx context.Context, req *pb.SearchSensors
 		s.log.WithContext(ctx).Errorw("failed to search sensors", "error", err)
 		return &pb.SearchSensorsResponse{
 			Result: &pb.SearchSensorsResponse_Error{
-				Error: shared.ConvertErrorToResponse(err),
+				Error: shared.ConvertErrorToResponse(err, s.clock),
 			},
 		}, nil
 	}
@@ -177,7 +180,7 @@ func (s *SensorService) UpdateSensorLocation(ctx context.Context, req *pb.Update
 		s.log.WithContext(ctx).Errorw("failed to update sensor location", "error", err, "id", req.Id)
 		return &pb.UpdateSensorLocationResponse{
 			Result: &pb.UpdateSensorLocationResponse_Error{
-				Error: shared.ConvertErrorToResponse(err),
+				Error: shared.ConvertErrorToResponse(err, s.clock),
 			},
 		}, nil
 	}

@@ -1,8 +1,0 @@
-load("@rules_go//go:def.bzl", "go_library")
-
-go_library(
-    name = "faketime",
-    srcs = ["faketime.go"],
-    importpath = "github.com/andrewdeandrade/gridtelemetry/internal/testutil/faketime",
-    visibility = ["//:__subpackages__"],
-)

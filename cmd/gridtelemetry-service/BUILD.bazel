@@ -21,6 +21,7 @@ go_library(
         "@com_github_go_kratos_kratos_v2//middleware/tracing",
         "@com_github_go_kratos_kratos_v2//transport/grpc",
         "@com_github_go_kratos_kratos_v2//transport/http",
+        "@com_github_jonboulle_clockwork//:clockwork",
         "@org_uber_go_zap//:zap",
     ],
 )

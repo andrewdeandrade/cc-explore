@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/go-kratos/kratos/v2/log"
+	"github.com/jonboulle/clockwork"
 
 	pb "github.com/andrewdeandrade/gridtelemetry/api/v1/proto"
 	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/config"
@@ -23,6 +24,7 @@ type HealthService struct {
 	pb.UnimplementedHealthServiceServer
 
 	log       *log.Helper
+	clock     clockwork.Clock
 	startTime time.Time
 	version   string
 	config    *config.Health // Health configuration from kratos config
@@ -31,11 +33,12 @@ type HealthService struct {
 	db *sql.DB // Database connection for health checks
 }
 
-func NewHealthService(config *config.Health, logger log.Logger) *HealthService {
+func NewHealthService(config *config.Health, clock clockwork.Clock, logger log.Logger) *HealthService {
 	helper := log.NewHelper(logger)
 	service := &HealthService{
 		log:       helper,
-		startTime: time.Now(),
+		clock:     clock,
+		startTime: clock.Now(),
 		version:   "v1.0.0", // In production, this would come from build info
 		config:    config,
 	}
@@ -77,7 +80,7 @@ func (s *HealthService) checkDatabase(ctx context.Context) (string, error) {
 func (s *HealthService) Check(ctx context.Context, req *pb.HealthRequest) (*pb.HealthResponse, error) {
 	s.log.WithContext(ctx).Infow("Health check requested")
 
-	uptime := time.Since(s.startTime).Seconds()
+	uptime := s.clock.Since(s.startTime).Seconds()
 	checks := make(map[string]string)
 	overallStatus := pb.HealthStatus_HEALTH_STATUS_HEALTHY
 
@@ -105,7 +108,7 @@ func (s *HealthService) Check(ctx context.Context, req *pb.HealthRequest) (*pb.H
 func (s *HealthService) Watch(req *pb.HealthRequest, stream pb.HealthService_WatchServer) error {
 	s.log.Infow("Health watch stream started")
 
-	ticker := time.NewTicker(5 * time.Second)
+	ticker := s.clock.NewTicker(5 * time.Second)
 	defer ticker.Stop()
 
 	for {
@@ -113,7 +116,7 @@ func (s *HealthService) Watch(req *pb.HealthRequest, stream pb.HealthService_Wat
 		case <-stream.Context().Done():
 			s.log.Infow("Health watch stream closed")
 			return nil
-		case <-ticker.C:
+		case <-ticker.Chan():
 			// Reuse the Check logic for consistency
 			response, err := s.Check(stream.Context(), req)
 			if err != nil {

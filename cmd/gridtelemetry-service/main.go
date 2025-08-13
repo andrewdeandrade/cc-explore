@@ -13,6 +13,7 @@ import (
 	"github.com/go-kratos/kratos/v2/middleware/tracing"
 	"github.com/go-kratos/kratos/v2/transport/grpc"
 	"github.com/go-kratos/kratos/v2/transport/http"
+	"github.com/jonboulle/clockwork"
 	"go.uber.org/zap"
 
 	"github.com/andrewdeandrade/gridtelemetry/internal/common/logger"
@@ -147,8 +148,12 @@ func main() {
 			zap.String("grpc_addr", bc.Server.Grpc.Addr))
 	}
 
+	// Initialize clock
+	clock := clockwork.NewRealClock()
+	prodLogger.Info("Clock initialized successfully")
+
 	// Initialize data layer
-	dataRepo, cleanup, err := gateways.NewData(bc.Data, kratosLogger)
+	dataRepo, cleanup, err := gateways.NewData(bc.Data, clock, kratosLogger)
 	if err != nil {
 		prodLogger.Fatal("Failed to initialize data layer", zap.Error(err))
 	}
@@ -156,12 +161,12 @@ func main() {
 	prodLogger.Info("Data layer initialized successfully")
 
 	// Initialize business layer (controllers)
-	sensorController := sensorcontroller.NewSensorController(dataRepo, kratosLogger)
+	sensorController := sensorcontroller.NewSensorController(dataRepo, clock, kratosLogger)
 	prodLogger.Info("Business layer initialized successfully")
 
 	// Initialize service layer
-	sensorService := sensor.NewSensorService(sensorController, kratosLogger)
-	healthService := health.NewHealthService(bc.Health, kratosLogger)
+	sensorService := sensor.NewSensorService(sensorController, clock, kratosLogger)
+	healthService := health.NewHealthService(bc.Health, clock, kratosLogger)
 	prodLogger.Info("Service layer initialized successfully")
 
 	// Initialize servers

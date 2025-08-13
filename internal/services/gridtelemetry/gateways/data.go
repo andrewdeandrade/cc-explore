@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/go-kratos/kratos/v2/log"
+	"github.com/jonboulle/clockwork"
 
 	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/config"
 	sensorcontroller "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/controllers/sensor"
@@ -16,7 +17,7 @@ type Data struct {
 }
 
 // NewData initializes the data layer
-func NewData(c *config.Data, logger log.Logger) (sensorcontroller.SensorGateway, func(), error) {
+func NewData(c *config.Data, clock clockwork.Clock, logger log.Logger) (sensorcontroller.SensorGateway, func(), error) {
 	helper := log.NewHelper(logger)
 
 	// Log database configuration details with non-sensitive information
@@ -55,7 +56,7 @@ func NewData(c *config.Data, logger log.Logger) (sensorcontroller.SensorGateway,
 	helper.Info("Data layer connections initialized successfully")
 
 	// Create sensor repository
-	sensorRepo := NewSensorRepo(data, logger)
+	sensorRepo := NewSensorRepo(data, clock, logger)
 	helper.Info("Sensor repository created successfully")
 
 	cleanup := func() {

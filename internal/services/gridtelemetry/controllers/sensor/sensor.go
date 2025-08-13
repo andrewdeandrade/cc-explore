@@ -2,9 +2,9 @@ package sensor
 
 import (
 	"context"
-	"time"
 
 	"github.com/go-kratos/kratos/v2/log"
+	"github.com/jonboulle/clockwork"
 
 	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/entities/sensor"
 	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/errors"
@@ -23,14 +23,16 @@ type SensorGateway interface {
 // SensorController encapsulates the business logic for sensor operations
 type SensorController struct {
 	gateway SensorGateway
+	clock   clockwork.Clock
 	log     *log.Helper
 }
 
 // NewSensorController creates a new sensor controller
-func NewSensorController(gateway SensorGateway, logger log.Logger) *SensorController {
+func NewSensorController(gateway SensorGateway, clock clockwork.Clock, logger log.Logger) *SensorController {
 	helper := log.NewHelper(logger)
 	uc := &SensorController{
 		gateway: gateway,
+		clock:   clock,
 		log:     helper,
 	}
 
@@ -46,7 +48,7 @@ func (uc *SensorController) CreateSensor(ctx context.Context, sensorEntity *sens
 	}
 
 	// Set default values
-	now := time.Now()
+	now := uc.clock.Now()
 	sensorEntity.CreatedAt = now
 	sensorEntity.UpdatedAt = now
 	sensorEntity.LastSeen = now

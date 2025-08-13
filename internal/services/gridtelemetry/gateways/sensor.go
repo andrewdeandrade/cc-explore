@@ -5,10 +5,10 @@ import (
 	"database/sql"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/go-kratos/kratos/v2/log"
 	"github.com/google/uuid"
+	"github.com/jonboulle/clockwork"
 
 	sensorcontroller "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/controllers/sensor"
 	sensorentity "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/entities/sensor"
@@ -17,16 +17,18 @@ import (
 
 // SensorRepo implements the sensor repository interface
 type SensorRepo struct {
-	data *Data
-	log  *log.Helper
+	data  *Data
+	clock clockwork.Clock
+	log   *log.Helper
 }
 
 // NewSensorRepo creates a new sensor repository
-func NewSensorRepo(data *Data, logger log.Logger) sensorcontroller.SensorGateway {
+func NewSensorRepo(data *Data, clock clockwork.Clock, logger log.Logger) sensorcontroller.SensorGateway {
 	helper := log.NewHelper(logger)
 	repo := &SensorRepo{
-		data: data,
-		log:  helper,
+		data:  data,
+		clock: clock,
+		log:   helper,
 	}
 
 	helper.Info("Sensor repository initialized successfully")
@@ -168,7 +170,7 @@ func (r *SensorRepo) UpdateSensor(ctx context.Context, updates *sensorentity.Sen
 	}
 
 	setParts = append(setParts, fmt.Sprintf("updated_at = $%d", argIndex))
-	args = append(args, time.Now())
+	args = append(args, r.clock.Now())
 	argIndex++
 
 	// Add WHERE condition
@@ -206,7 +208,7 @@ func (r *SensorRepo) DeleteSensor(ctx context.Context, id string) error {
 		WHERE id = $2 AND deleted_at IS NULL
 	`
 
-	result, err := r.data.db.DB().ExecContext(ctx, query, time.Now(), id)
+	result, err := r.data.db.DB().ExecContext(ctx, query, r.clock.Now(), id)
 	if err != nil {
 		r.log.WithContext(ctx).Errorf("failed to delete sensor: %v", err)
 		return err

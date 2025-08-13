@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 	"strings"
-	"time"
 
+	"github.com/jonboulle/clockwork"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	pb "github.com/andrewdeandrade/gridtelemetry/api/v1/proto"
@@ -48,12 +48,12 @@ func convertSensorToProto(sensorEntity *sensor.Sensor) *pb.Sensor {
 }
 
 // ConvertErrorToResponse converts business error to protobuf error response
-func ConvertErrorToResponse(err error) *pb.ErrorResponse {
-	return convertErrorToResponseWithContext(context.Background(), err)
+func ConvertErrorToResponse(err error, clock clockwork.Clock) *pb.ErrorResponse {
+	return convertErrorToResponseWithContext(context.Background(), err, clock)
 }
 
 // convertErrorToResponseWithContext converts business error to protobuf error response with context
-func convertErrorToResponseWithContext(ctx context.Context, err error) *pb.ErrorResponse {
+func convertErrorToResponseWithContext(ctx context.Context, err error, clock clockwork.Clock) *pb.ErrorResponse {
 	if err == nil {
 		return nil
 	}
@@ -73,7 +73,7 @@ func convertErrorToResponseWithContext(ctx context.Context, err error) *pb.Error
 			},
 		},
 		RequestId: requestID,
-		Timestamp: time.Now().Unix(),
+		Timestamp: clock.Now().Unix(),
 	}
 }
 
@@ -91,7 +91,7 @@ func extractRequestID(ctx context.Context) string {
 // generateBasicRequestID generates a simple request ID
 func generateBasicRequestID() string {
 	// Simple timestamp-based ID (in production, use proper UUID)
-	return time.Now().Format("20060102150405")
+	return "req-" + clockwork.NewRealClock().Now().Format("20060102150405")
 }
 
 // classifyError determines the error type and code based on the error
