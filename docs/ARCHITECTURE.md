@@ -36,7 +36,7 @@ After evaluating multiple configuration libraries including Uber's `go.uber.org/
 c := config.New(
     config.WithSource(
         file.NewSource("configs/config.yaml"),
-        env.NewSource("GRIDTELEMETRY_"), // Environment variable prefix
+        env.NewSource(""), // Load environment variables without prefix
     ),
 )
 

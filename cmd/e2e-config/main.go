@@ -62,7 +62,7 @@ func main() {
 	if bc.Health != nil && len(bc.Health.Checks) > 0 {
 		for _, check := range bc.Health.Checks {
 			if check.Name == "gridtelemetry-service" {
-				fmt.Printf("GRIDTELEMETRY_HEALTH_URL=\"http://%s/health\"\n", check.Addr)
+				fmt.Printf("HEALTH_URL=\"http://%s/health\"\n", check.Addr)
 			}
 		}
 	}

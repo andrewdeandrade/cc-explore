@@ -19,10 +19,6 @@ func truncateString(s string, maxLen int) string {
 	return s[:maxLen] + "..."
 }
 
-const (
-	// EnvPrefix is the standard environment variable prefix for all GridTelemetry configuration
-	EnvPrefix = "GRIDTELEMETRY_"
-)
 
 // ConfigLoader handles configuration loading with proper dependency injection
 type ConfigLoader struct {
@@ -83,8 +79,7 @@ func (cl *ConfigLoader) LoadConfig(configPath string) (*Bootstrap, error) {
 	}
 	
 	// Handle environment variable mapping for nested configuration
-	// Kratos loads GRIDTELEMETRY_DATA_DATABASE_SOURCE as flat key DATA_DATABASE_SOURCE
-	// but we need it in the nested structure data.database.source
+	// Environment variables are loaded directly without any prefix
 	cl.mapEnvironmentVariables(c, &bc)
 	
 	// Validate critical configuration is present
@@ -116,7 +111,7 @@ func (cl *ConfigLoader) LoadE2EConfig() (*Bootstrap, error) {
 	
 	c := config.New(
 		config.WithSource(
-			env.NewSource(EnvPrefix),
+			env.NewSource(""),
 		),
 	)
 	
@@ -332,7 +327,7 @@ func (cl *ConfigLoader) validateConfiguration(bc *Bootstrap) error {
 	
 	if bc.Data.Database.Source == "" {
 		cl.helper.Errorf("Database source is empty after configuration loading")
-		cl.helper.Errorf("Available environment variables should include GRIDTELEMETRY_DATA_DATABASE_SOURCE or DATA_DATABASE_SOURCE")
+		cl.helper.Errorf("Available environment variables should include DATA_DATABASE_SOURCE")
 		return fmt.Errorf("database source is required but empty - check environment variable configuration")
 	}
 	

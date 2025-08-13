@@ -132,11 +132,11 @@ create_gridtelemetry_env() {
 
 # Database connection (service user)
 DATABASE_SERVICE_URL=$DATABASE_SERVICE_URL
-GRIDTELEMETRY_DATA_DATABASE_SOURCE=$DATABASE_SERVICE_URL
+DATA_DATABASE_SOURCE=$DATABASE_SERVICE_URL
 
 # External service connections (no auth required in development)
 REDIS_URL=redis:6379
-GRIDTELEMETRY_DATA_REDIS_ADDR=redis:6379
+DATA_REDIS_ADDR=redis:6379
 KAFKA_BROKERS=kafka:9092
 
 # Observability endpoints
