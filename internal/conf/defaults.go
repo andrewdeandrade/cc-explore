@@ -49,4 +49,3 @@ func GetRedisDefaultAddress() string {
 func GetPostgresDefaultPort() string {
 	return DefaultPostgresPort // Standard port across all environments
 }
-

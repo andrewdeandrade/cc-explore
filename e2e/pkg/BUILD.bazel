@@ -12,7 +12,6 @@ go_library(
     visibility = ["//visibility:public"],
     deps = [
         "//api/v1/proto",
-        "//internal/conf",
         "//internal/service",
         "//internal/testutil/fuzzing",
         "@org_golang_google_grpc//:grpc",

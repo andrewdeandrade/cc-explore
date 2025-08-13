@@ -209,7 +209,7 @@ func (s *HealthService) getRedisAddress() string {
 		// In production, require explicit configuration
 		return ""
 	}
-	
+
 	// Development default
 	return conf.GetRedisDefaultAddress()
 }

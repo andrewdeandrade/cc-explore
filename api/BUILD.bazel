@@ -45,4 +45,3 @@ genrule(
     """,
     visibility = ["//visibility:public"],
 )
-

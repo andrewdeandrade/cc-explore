@@ -5,6 +5,7 @@ load("@rules_proto//proto:defs.bzl", "proto_library")
 go_library(
     name = "conf",
     srcs = [
+        "conf.pb.go",
         "debug.go",
         "defaults.go",
         "env_mapping.go",
@@ -12,7 +13,6 @@ go_library(
         "loader.go",
         "validate.go",
     ],
-    embed = [":conf_go_proto"],  # Embed the generated protobuf types
     importpath = "github.com/andrewdeandrade/gridtelemetry/internal/conf",
     visibility = ["//visibility:public"],
     deps = [
@@ -20,6 +20,8 @@ go_library(
         "@com_github_go_kratos_kratos_v2//config/env",
         "@com_github_go_kratos_kratos_v2//config/file",
         "@com_github_go_kratos_kratos_v2//log",
+        "@org_golang_google_protobuf//reflect/protoreflect",
+        "@org_golang_google_protobuf//runtime/protoimpl",
         "@org_uber_go_zap//:zap",
     ],
 )
