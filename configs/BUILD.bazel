@@ -1,10 +1,4 @@
 filegroup(
-    name = "e2e.yaml",
-    srcs = ["e2e.yaml"],
-    visibility = ["//visibility:public"],
-)
-
-filegroup(
     name = "config.yaml",
     srcs = ["config.yaml"],
     visibility = ["//visibility:public"],

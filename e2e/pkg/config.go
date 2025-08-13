@@ -2,8 +2,8 @@ package pkg
 
 import (
 	"fmt"
+	"os"
 
-	"github.com/andrewdeandrade/gridtelemetry/internal/conf"
 	"go.uber.org/zap"
 )
 
@@ -13,45 +13,26 @@ type E2EConfig struct {
 	GRPCUrl string
 }
 
-// LoadE2EConfig loads E2E configuration using centralized config loader
+// LoadE2EConfig loads E2E configuration from environment variables
+// This uses the docker-compose port extraction as the single source of truth
 func LoadE2EConfig() (*E2EConfig, error) {
-	// Create config loader with minimal bootstrap logger
-	configLoader := conf.NewConfigLoader()
-	defer func() {
-		if err := configLoader.Close(); err != nil {
-			// In E2E config loading, we silently handle close errors
-			// since this is typically called during test setup where
-			// we don't want to disrupt the test flow
-			_ = err
-		}
-	}()
+	// Get service URLs from environment variables (set by extract-compose-ports.sh)
+	httpUrl := os.Getenv("SERVICE_HTTP_URL")
+	grpcUrl := os.Getenv("SERVICE_GRPC_URL")
 
-	// Load E2E configuration
-	bc, err := configLoader.LoadE2EConfig()
-	if err != nil {
-		return nil, fmt.Errorf("failed to load E2E configuration: %w", err)
+	// Fall back to defaults if environment variables aren't set
+	// This ensures compatibility with unit tests and local development
+	if httpUrl == "" {
+		httpUrl = "http://localhost:8000"
+	}
+	if grpcUrl == "" {
+		grpcUrl = "localhost:9000"
 	}
 
-	// Validate E2E configuration is present
-	if bc.E2E == nil || bc.E2E.Service == nil {
-		return nil, fmt.Errorf("E2E service configuration missing from loaded config")
-	}
-
-	// Extract E2E service endpoints
-	e2eConfig := &E2EConfig{
-		HTTPUrl: bc.E2E.Service.HttpUrl,
-		GRPCUrl: bc.E2E.Service.GrpcUrl,
-	}
-
-	// Validate required fields
-	if e2eConfig.HTTPUrl == "" {
-		return nil, fmt.Errorf("E2E HTTP URL not configured")
-	}
-	if e2eConfig.GRPCUrl == "" {
-		return nil, fmt.Errorf("E2E gRPC URL not configured")
-	}
-
-	return e2eConfig, nil
+	return &E2EConfig{
+		HTTPUrl: httpUrl,
+		GRPCUrl: grpcUrl,
+	}, nil
 }
 
 // GetServiceEndpoints returns service endpoints for E2E tests
