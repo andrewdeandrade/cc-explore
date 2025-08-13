@@ -3,7 +3,7 @@ load("@rules_go//go:def.bzl", "go_library", "go_test")
 go_library(
     name = "logger",
     srcs = ["logger.go"],
-    importpath = "github.com/andrewdeandrade/gridtelemetry/internal/logger",
+    importpath = "github.com/andrewdeandrade/gridtelemetry/internal/common/logger",
     visibility = ["//visibility:public"],
     deps = [
         "//internal/services/gridtelemetry/config",

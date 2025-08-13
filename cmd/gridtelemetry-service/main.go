@@ -15,7 +15,7 @@ import (
 	"github.com/go-kratos/kratos/v2/transport/http"
 	"go.uber.org/zap"
 
-	"github.com/andrewdeandrade/gridtelemetry/internal/logger"
+	"github.com/andrewdeandrade/gridtelemetry/internal/common/logger"
 	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/config"
 	sensorcontroller "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/controllers/sensor"
 	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/gateways"
