@@ -85,7 +85,6 @@ message E2E {
   message ExternalServices {
     repeated string kafka_brokers = 1;  // Default: ["localhost:9092"]
     string postgres_url = 2;            // For database setup/teardown
-    string redis_url = 3;               // For cache testing
   }
   ServiceEndpoints service = 1;
   TestConfig test = 2;

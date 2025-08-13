@@ -62,11 +62,6 @@ func NewFakeConfig() *conf.Bootstrap {
 				MaxIdleConns: 10,
 				MaxOpenConns: 100,
 			},
-			Redis: &conf.Data_Redis{
-				Addr:     "localhost:6379",
-				Password: "",
-				Db:       0,
-			},
 		},
 		Health: &conf.Health{
 			Checks: []*conf.Health_ServiceCheck{

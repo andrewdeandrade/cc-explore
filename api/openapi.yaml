@@ -60,7 +60,6 @@ paths:
                 uptime_seconds: 3600
                 checks:
                   database: "healthy"
-                  redis: "healthy"
         '503':
           description: Service is unhealthy
           content:
@@ -797,7 +796,6 @@ components:
             type: string
           example:
             database: "healthy"
-            redis: "healthy"
 
     ErrorResponse:
       type: object
