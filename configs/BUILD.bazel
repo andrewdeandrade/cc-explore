@@ -1,11 +1,11 @@
 filegroup(
-    name = "config.yaml",
+    name = "config_yaml",
     srcs = ["config.yaml"],
     visibility = ["//visibility:public"],
 )
 
 filegroup(
-    name = "docker.yaml",
+    name = "docker_yaml",
     srcs = ["docker.yaml"],
     visibility = ["//visibility:public"],
 )
