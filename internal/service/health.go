@@ -74,7 +74,6 @@ func (s *HealthService) checkDatabase(ctx context.Context) (string, error) {
 	return HealthStatusHealthy, nil
 }
 
-
 func (s *HealthService) Check(ctx context.Context, req *pb.HealthRequest) (*pb.HealthResponse, error) {
 	s.log.WithContext(ctx).Infow("Health check requested")
 
@@ -91,7 +90,6 @@ func (s *HealthService) Check(ctx context.Context, req *pb.HealthRequest) (*pb.H
 			overallStatus = pb.HealthStatus_HEALTH_STATUS_UNHEALTHY
 		}
 	}
-
 
 	// Basic memory check (simplified)
 	checks["memory"] = HealthStatusHealthy
@@ -130,4 +128,3 @@ func (s *HealthService) Watch(req *pb.HealthRequest, stream pb.HealthService_Wat
 		}
 	}
 }
-

@@ -3363,10 +3363,9 @@ go test -v ./tests/ -run TestSensorLifecycle
    - gRPC connection reuse
    - Kafka producer/consumer optimization
 
-2. **Caching Strategy**
-   - Redis for frequently accessed sensors
-   - Application-level caching for geo-spatial queries
-   - CDN for static content
+2. **Database Optimization**
+   - Spatial indexing with PostGIS R-tree indexes
+   - Connection pooling and prepared statements
 
 3. **Horizontal Scaling**
    - Stateless service design

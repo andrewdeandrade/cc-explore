@@ -182,7 +182,7 @@ GridTelemetry Pods (3 replicas)
 ├── GridTelemetry Service (Go)
 └── Envoy Proxy (HTTP/gRPC translation)
     ↓
-┌─── PostgreSQL + PostGIS ──── Redis Cache
+├─── PostgreSQL + PostGIS
 │
 └─── Prometheus ──── Grafana
 ```
@@ -190,7 +190,6 @@ GridTelemetry Pods (3 replicas)
 ### Storage
 
 - **PostgreSQL**: 20GB persistent disk (100GB in production)
-- **Redis**: 5GB persistent disk for AOF persistence  
 - **Prometheus**: 10GB persistent disk (50GB in production)
 - **Grafana**: 5GB persistent disk for dashboards
 
@@ -209,7 +208,6 @@ GridTelemetry Pods (3 replicas)
 Prometheus automatically scrapes metrics from:
 - GridTelemetry application (`/metrics` endpoint)
 - PostgreSQL via postgres_exporter
-- Redis via redis_exporter  
 - Kubernetes API server
 - Node metrics
 
@@ -335,8 +333,6 @@ kubectl -n gridtelemetry exec deployment/gridtelemetry-deployment -- curl -f htt
 # Database connectivity
 kubectl -n gridtelemetry exec deployment/gridtelemetry-deployment -- pg_isready -h postgres-service -p 5432
 
-# Redis connectivity  
-kubectl -n gridtelemetry exec deployment/redis-deployment -- redis-cli ping
 ```
 
 ### Log Analysis

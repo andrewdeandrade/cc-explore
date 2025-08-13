@@ -14,14 +14,12 @@ This guide helps developers set up and work with the complete GridTelemetry deve
 **Services Started:**
 - **GridTelemetry API**: `localhost:8000` (HTTP), `localhost:9000` (gRPC) *[Real service implementation]*
 - **PostgreSQL + PostGIS**: `localhost:5432` (spatial database)
-- **Redis**: `localhost:6379` (caching layer)
 - **Kafka**: `localhost:9092` (log aggregation)
 - **Prometheus**: `localhost:9090` (metrics collection)
 - **Grafana**: `localhost:3000` (metrics visualization)
 - **Jaeger**: `localhost:16686` (distributed tracing)
 - **Kafka UI**: `localhost:8082` (message queue management)
 - **Adminer**: `localhost:8080` (database admin)
-- **Redis Commander**: `localhost:8081` (Redis admin)
 
 > **Note**: The GridTelemetry service build may take several minutes on first startup due to Bazel compilation. Subsequent starts will be faster due to Docker layer caching.
 
@@ -44,7 +42,6 @@ This guide helps developers set up and work with the complete GridTelemetry deve
 Grafana provides unified monitoring of all services:
 - GridTelemetry service metrics (requests, latency, errors)
 - PostgreSQL database metrics
-- Redis performance metrics  
 - Kafka message throughput
 - System resource utilization
 

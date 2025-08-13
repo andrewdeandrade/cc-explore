@@ -22,13 +22,6 @@ data:
     max_idle_conns: 10
     max_open_conns: 100
     max_lifetime: 3600
-  redis:
-    network: tcp
-    addr: redis:6379
-    db: 0
-    dial_timeout: 5
-    read_timeout: 5
-    write_timeout: 5
 
 telemetry:
   tracing:
@@ -61,16 +54,10 @@ e2e:
     kafka_brokers:
       - kafka:9092
     # postgres_url: # Should be provided via environment variables for E2E tests
-    redis_url: redis://redis:6379
 
 # Health check configuration for Docker environment
 health:
   checks:
-    - name: redis
-      addr: redis:6379
-      timeout_seconds: 2
-      interval_seconds: 30
-      retries: 3
     - name: database
       addr: postgres:5432
       timeout_seconds: 5
