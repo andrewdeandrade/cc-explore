@@ -31,7 +31,7 @@ go_test(
     deps = [
         "//api/v1/proto",
         "//e2e/pkg",
-        "//test/fuzzing",
+        "//internal/testutil/fuzzing",
         "@com_github_stretchr_testify//require",
         "@org_uber_go_zap//:go_default_library",
     ],
@@ -46,7 +46,7 @@ go_test(
     deps = [
         "//api/v1/proto",
         "//e2e/pkg",
-        "//test/fuzzing",
+        "//internal/testutil/fuzzing",
         "@com_github_stretchr_testify//require",
         "@org_uber_go_zap//:go_default_library",
     ],
@@ -115,7 +115,7 @@ go_test(
     deps = [
         "//api/v1/proto",
         "//e2e/pkg",
-        "//test/fuzzing",
+        "//internal/testutil/fuzzing",
         "@com_github_stretchr_testify//require",
         "@org_uber_go_zap//:zap",
     ],

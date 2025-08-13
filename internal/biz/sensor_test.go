@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 
-	"github.com/andrewdeandrade/gridtelemetry/test/helpers"
+	"github.com/andrewdeandrade/gridtelemetry/internal/testutil/helpers"
 )
 
 // Use centralized test helpers for cleaner, DRY test code

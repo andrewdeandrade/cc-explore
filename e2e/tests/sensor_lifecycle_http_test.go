@@ -8,7 +8,7 @@ import (
 	"time"
 
 	pkg "github.com/andrewdeandrade/gridtelemetry/e2e/pkg"
-	testfuzz "github.com/andrewdeandrade/gridtelemetry/test/fuzzing"
+	testfuzz "github.com/andrewdeandrade/gridtelemetry/internal/testutil/fuzzing"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )

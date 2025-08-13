@@ -3,8 +3,8 @@ load("@rules_go//go:def.bzl", "go_library")
 go_library(
     name = "helpers",
     srcs = ["fakes.go"],
-    importpath = "github.com/andrewdeandrade/gridtelemetry/test/helpers",
-    visibility = ["//visibility:public"],
+    importpath = "github.com/andrewdeandrade/gridtelemetry/internal/testutil/helpers",
+    visibility = ["//:__subpackages__"],
     deps = [
         "//internal/conf",
         "@com_github_go_kratos_kratos_v2//log",

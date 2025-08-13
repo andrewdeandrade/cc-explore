@@ -6,8 +6,8 @@ go_library(
         "protobuf_fuzzing.go",
         "sensor.go",
     ],
-    importpath = "github.com/andrewdeandrade/gridtelemetry/test/fuzzing",
-    visibility = ["//visibility:public"],
+    importpath = "github.com/andrewdeandrade/gridtelemetry/internal/testutil/fuzzing",
+    visibility = ["//:__subpackages__"],
     deps = [
         "//api/v1/proto",
         "//internal/biz",

@@ -7,7 +7,7 @@ import (
 	"time"
 
 	pb "github.com/andrewdeandrade/gridtelemetry/api/v1/proto"
-	testfuzz "github.com/andrewdeandrade/gridtelemetry/test/fuzzing"
+	testfuzz "github.com/andrewdeandrade/gridtelemetry/internal/testutil/fuzzing"
 	"go.uber.org/zap"
 )
 
