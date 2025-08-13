@@ -12,8 +12,8 @@ exports_files([
 filegroup(
     name = "api_docs",
     srcs = [
-        "openapi.yaml",
         "README.md",
+        "openapi.yaml",
     ],
     visibility = ["//visibility:public"],
 )
@@ -45,3 +45,4 @@ genrule(
     """,
     visibility = ["//visibility:public"],
 )
+
