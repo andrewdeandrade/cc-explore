@@ -66,12 +66,6 @@ func main() {
 		panic(err)
 	}
 
-	// Step 2.5: Debug dump configuration (before structured logging to Kafka)
-	// This helps diagnose configuration loading issues during development
-	if debugErr := configLoader.DumpConfigurationDebug(); debugErr != nil {
-		fmt.Fprintf(os.Stderr, "Failed to dump configuration debug: %v\n", debugErr)
-		// Don't panic on debug failure - continue with service startup
-	}
 
 	// Step 3: Create properly configured logger based on loaded configuration
 	logger := log.With(log.NewStdLogger(os.Stdout),
@@ -91,9 +85,13 @@ func main() {
 		sanitizedSource := "[EMPTY]"
 		if bc.Data.Database.Source != "" {
 			// Show just the length and schema for debugging
+			prefix := bc.Data.Database.Source
+			if len(prefix) > 20 {
+				prefix = prefix[:20] + "..."
+			}
 			sanitizedSource = fmt.Sprintf("[LENGTH:%d,STARTS_WITH:%s]",
 				len(bc.Data.Database.Source),
-				conf.GetPrefix(bc.Data.Database.Source, 20))
+				prefix)
 		}
 
 		log.Infow("Database configuration loaded successfully",

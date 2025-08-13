@@ -167,71 +167,6 @@ func (cl *ConfigLoader) Close() error {
 	return nil
 }
 
-// DumpConfigurationDebug dumps the entire loaded configuration for debugging purposes
-// This method should only be called during development or when debug logging is enabled
-func (cl *ConfigLoader) DumpConfigurationDebug() error {
-	if cl.config == nil {
-		return fmt.Errorf("no configuration loaded")
-	}
-
-	cl.helper.Info("=== Configuration Debug Dump (START) ===")
-
-	// Get the root configuration value
-	rootValue := cl.config.Value("")
-	if rootValue == nil {
-		cl.helper.Warn("Root configuration value is nil")
-		return nil
-	}
-
-	// Get all configuration as a map
-	configMap, err := rootValue.Map()
-	if err != nil {
-		cl.helper.Warnw("Failed to get config map", "error", err)
-		// Try to get the raw value directly
-		rawValue := rootValue.Load()
-		cl.helper.Infow("Raw configuration value", "value", rawValue, "type", fmt.Sprintf("%T", rawValue))
-		return nil
-	}
-
-	// Recursively iterate through all configuration keys
-	if err := cl.dumpConfigMap(configMap, ""); err != nil {
-		return fmt.Errorf("failed to dump config: %w", err)
-	}
-
-	cl.helper.Info("=== Configuration Debug Dump (END) ===")
-	return nil
-}
-
-// sanitizeCredentials redacts sensitive configuration values
-func (cl *ConfigLoader) sanitizeCredentials(key string, value any) any {
-	if value == nil {
-		return nil
-	}
-
-	keyLower := strings.ToLower(key)
-
-	// List of credential-like keys to redact
-	credentialKeys := []string{
-		"password", "passwd", "secret", "token", "key",
-		"credential", "auth", "api_key", "private", "cert",
-		"source", // Database connection strings often contain credentials
-	}
-
-	for _, credKey := range credentialKeys {
-		if strings.Contains(keyLower, credKey) {
-			// For strings, show just the type and length for debugging
-			if str, ok := value.(string); ok {
-				if str == "" {
-					return "[EMPTY]"
-				}
-				return fmt.Sprintf("[REDACTED-STRING-LENGTH:%d]", len(str))
-			}
-			return "[REDACTED]"
-		}
-	}
-
-	return value
-}
 
 // validateConfiguration ensures that critical configuration values are present
 func (cl *ConfigLoader) validateConfiguration(bc *Bootstrap) error {
@@ -262,29 +197,3 @@ func (cl *ConfigLoader) validateConfiguration(bc *Bootstrap) error {
 	return nil
 }
 
-// dumpConfigMap recursively dumps configuration map
-func (cl *ConfigLoader) dumpConfigMap(configMap map[string]config.Value, prefix string) error {
-	for key, value := range configMap {
-		fullKey := prefix + key
-
-		// Try to get as nested map first
-		if nestedMap, err := value.Map(); err == nil {
-			cl.helper.Infow("Configuration section", "key", fullKey, "type", "map")
-			if err := cl.dumpConfigMap(nestedMap, fullKey+"."); err != nil {
-				return err
-			}
-		} else {
-			// Get the raw value using Load()
-			rawValue := value.Load()
-
-			// Sanitize credentials
-			sanitizedValue := cl.sanitizeCredentials(fullKey, rawValue)
-
-			cl.helper.Infow("Configuration value",
-				"key", fullKey,
-				"value", sanitizedValue,
-				"type", fmt.Sprintf("%T", rawValue))
-		}
-	}
-	return nil
-}
