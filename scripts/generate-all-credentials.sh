@@ -113,7 +113,8 @@ create_grafana_env() {
 # Generated: $(date)
 # Used by: grafana container only
 
-# Grafana admin credentials
+# Grafana admin credentials (using Grafana's expected environment variable name)
+GF_SECURITY_ADMIN_PASSWORD=$GRAFANA_ADMIN_PASSWORD
 GRAFANA_ADMIN_PASSWORD=$GRAFANA_ADMIN_PASSWORD
 EOF
 
