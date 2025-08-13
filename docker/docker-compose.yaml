@@ -25,23 +25,6 @@ services:
     networks:
       - gridtelemetry
 
-  redis:
-    image: redis:7.2-alpine
-    container_name: gridtelemetry-redis
-    ports:
-      - "6379:6379"
-    command: redis-server --appendonly yes
-    volumes:
-      - redis_data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 3s
-      retries: 5
-      start_period: 30s
-    networks:
-      - gridtelemetry
-
   adminer:
     image: adminer:4.8.1
     container_name: gridtelemetry-adminer
@@ -52,20 +35,6 @@ services:
       ADMINER_DESIGN: flat
     depends_on:
       postgres:
-        condition: service_healthy
-    networks:
-      - gridtelemetry
-
-  redis-commander:
-    image: rediscommander/redis-commander:latest
-    platform: linux/amd64
-    container_name: gridtelemetry-redis-commander
-    ports:
-      - "8081:8081"
-    environment:
-      REDIS_HOSTS: redis:gridtelemetry-redis:6379
-    depends_on:
-      redis:
         condition: service_healthy
     networks:
       - gridtelemetry
@@ -202,8 +171,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      redis:
-        condition: service_healthy
       kafka:
         condition: service_healthy
     networks:
@@ -230,8 +197,6 @@ services:
 
 volumes:
   postgres_data:
-    driver: local
-  redis_data:
     driver: local
   prometheus_data:
     driver: local

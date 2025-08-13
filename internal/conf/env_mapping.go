@@ -3,9 +3,6 @@ package conf
 import (
 	"fmt"
 	"net"
-	"net/url"
-	"strconv"
-	"strings"
 
 	"github.com/go-kratos/kratos/v2/config"
 	"github.com/go-kratos/kratos/v2/log"
@@ -15,7 +12,6 @@ import (
 // Coordinates all environment variable mappings using focused helper functions
 func (cl *ConfigLoader) mapEnvironmentVariables(cfg config.Config, bc *Bootstrap) {
 	cl.mapDatabaseConfig(cfg, bc)
-	cl.mapRedisConfig(cfg, bc)
 	cl.mapServerConfig(cfg, bc)
 	cl.mapObservabilityConfig(cfg, bc)
 	cl.mapEnvironmentMode(cfg, bc)
@@ -89,73 +85,6 @@ func (cl *ConfigLoader) constructDatabaseURLFromComponents(cfg config.Config) st
 	return fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=require",
 		components["user"], components["password"], components["host"],
 		components["port"], components["dbname"])
-}
-
-// mapRedisConfig handles Redis configuration from environment variables
-// Priority order: DATA_REDIS_ADDR -> REDIS_URL -> component construction
-func (cl *ConfigLoader) mapRedisConfig(cfg config.Config, bc *Bootstrap) {
-	// Ensure nested structure exists
-	if bc.Data == nil {
-		bc.Data = &Data{}
-	}
-	if bc.Data.Redis == nil {
-		bc.Data.Redis = &Data_Redis{}
-	}
-
-	// Try DATA_REDIS_ADDR first (production)
-	if redisAddrValue := cfg.Value("DATA_REDIS_ADDR"); redisAddrValue != nil {
-		if redisAddr, err := redisAddrValue.String(); err == nil && redisAddr != "" {
-			cl.configureRedisFromAddr(bc, redisAddr, "DATA_REDIS_ADDR")
-			return
-		}
-	}
-
-	// Fall back to REDIS_URL (legacy)
-	if redisURLValue := cfg.Value("REDIS_URL"); redisURLValue != nil {
-		if redisURL, err := redisURLValue.String(); err == nil && redisURL != "" {
-			cl.configureRedisFromURL(bc, redisURL, "REDIS_URL (legacy)")
-		}
-	}
-}
-
-// configureRedisFromAddr configures Redis from an address string (host:port or redis://...)
-func (cl *ConfigLoader) configureRedisFromAddr(bc *Bootstrap, addr, source string) {
-	if strings.HasPrefix(addr, "redis://") {
-		cl.configureRedisFromURL(bc, addr, source)
-		return
-	}
-
-	// Simple host:port format
-	bc.Data.Redis.Network = "tcp"
-	bc.Data.Redis.Addr = addr
-	log.Infof("Redis configured from %s: %s", source, addr)
-}
-
-// configureRedisFromURL configures Redis from a full redis:// URL
-func (cl *ConfigLoader) configureRedisFromURL(bc *Bootstrap, redisURL, source string) {
-	parsedURL, err := url.Parse(redisURL)
-	if err != nil {
-		log.Warnf("Failed to parse Redis URL from %s: %s", source, redisURL)
-		return
-	}
-
-	bc.Data.Redis.Network = "tcp"
-	bc.Data.Redis.Addr = parsedURL.Host
-
-	// Extract database number from path (e.g., /0)
-	if parsedURL.Path != "" && len(parsedURL.Path) > 1 {
-		if db, err := strconv.ParseInt(parsedURL.Path[1:], 10, 32); err == nil {
-			// Validate Redis database number is within valid range (typically 0-15 for Redis)
-			if db >= 0 && db <= 15 {
-				bc.Data.Redis.Db = int32(db) // Safe: db is already validated to be within int32 range
-			} else {
-				log.Warnf("Invalid Redis database number %d from URL %s, using default 0", db, source)
-				bc.Data.Redis.Db = 0
-			}
-		}
-	}
-
-	log.Infof("Redis configured from %s: %s", source, parsedURL.Host)
 }
 
 // mapServerConfig handles server port overrides

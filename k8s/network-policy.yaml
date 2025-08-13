@@ -39,13 +39,6 @@ spec:
     ports:
     - protocol: TCP
       port: 5432
-  - to:
-    - podSelector:
-        matchLabels:
-          app.kubernetes.io/name: redis
-    ports:
-    - protocol: TCP
-      port: 6379
   - to: []
     ports:
     - protocol: TCP
@@ -80,32 +73,6 @@ spec:
     ports:
     - protocol: TCP
       port: 5432
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: redis-network-policy
-  namespace: gridtelemetry
-  labels:
-    app.kubernetes.io/name: redis
-    app.kubernetes.io/component: network-policy
-spec:
-  podSelector:
-    matchLabels:
-      app.kubernetes.io/name: redis
-  policyTypes:
-  - Ingress
-  ingress:
-  - from:
-    - podSelector:
-        matchLabels:
-          app.kubernetes.io/name: gridtelemetry
-    - podSelector:
-        matchLabels:
-          app.kubernetes.io/name: redis-exporter
-    ports:
-    - protocol: TCP
-      port: 6379
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -148,13 +115,6 @@ spec:
     ports:
     - protocol: TCP
       port: 9187
-  - to:
-    - podSelector:
-        matchLabels:
-          app.kubernetes.io/name: redis-exporter
-    ports:
-    - protocol: TCP
-      port: 9121
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

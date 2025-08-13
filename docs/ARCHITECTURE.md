@@ -97,7 +97,6 @@ If go-kratos/config proves insufficient for advanced use cases, we may consider:
 - **Framework**: go-kratos/kratos v2
 - **Build System**: Bazel with Gazelle
 - **Database**: PostgreSQL with PostGIS spatial extension
-- **Caching**: Redis
 - **Message Queue**: Kafka (for logging/events)
 - **Observability**: Prometheus, Grafana, Jaeger
 
@@ -109,10 +108,6 @@ If go-kratos/config proves insufficient for advanced use cases, we may consider:
 - **Triggers**: Automatic timestamp and version management
 - **Spatial Types**: GEOMETRY(POINT, 4326) for location data
 
-**Caching Strategy**: Redis
-- **Session Data**: User sessions and temporary data
-- **Query Caching**: Spatial query result caching
-- **Rate Limiting**: API rate limiting counters
 
 ### 4. Security Architecture
 
@@ -123,7 +118,7 @@ If go-kratos/config proves insufficient for advanced use cases, we may consider:
 - **Secret Management**: Kubernetes secrets, no hardcoded credentials
 
 **Data Protection**:
-- **Encryption at Rest**: Database and Redis encryption
+- **Encryption at Rest**: Database encryption
 - **Encryption in Transit**: TLS for all network communication
 - **Input Validation**: Comprehensive request validation
 - **SQL Injection Prevention**: Parameterized queries only

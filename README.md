@@ -163,7 +163,6 @@ bazel clean --expunge               # Clean all artifacts
 
 # Services available:
 # - PostgreSQL + PostGIS: localhost:5432
-# - Redis: localhost:6379  
 # - GridTelemetry Service: localhost:9000 (gRPC), localhost:8000 (HTTP via Envoy)
 # - Prometheus: localhost:9090
 # - Grafana: localhost:3000

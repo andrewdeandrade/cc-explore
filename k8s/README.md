@@ -69,9 +69,6 @@ export GOOGLE_CLOUD_PROJECT=your-project-id
   - Sample data initialization
   - Spatial indexes for performance
 
-- **`redis.yaml`** - Redis cache deployment
-  - Persistent storage with AOF enabled
-  - Health checks and resource management
 
 ### Networking & Security
 

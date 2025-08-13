@@ -136,8 +136,6 @@ DATABASE_SERVICE_URL=$DATABASE_SERVICE_URL
 DATA_DATABASE_SOURCE=$DATABASE_SERVICE_URL
 
 # External service connections (no auth required in development)
-REDIS_URL=redis:6379
-DATA_REDIS_ADDR=redis:6379
 KAFKA_BROKERS=kafka:9092
 
 # Observability endpoints
@@ -198,9 +196,6 @@ grafana:
   username: admin
   password: "$GRAFANA_ADMIN_PASSWORD"
 
-redis:
-  url: "redis://localhost:6379"
-  # No authentication required in development
 
 services:
   gridtelemetry_api: "http://localhost:8000"
@@ -208,15 +203,12 @@ services:
   prometheus: "http://localhost:9090"
   jaeger: "http://localhost:16686"
   kafka_ui: "http://localhost:8082"
-  redis_commander: "http://localhost:8081"
   adminer: "http://localhost:8080"
 
 connection_examples:
   # Connect to database with admin privileges
   database_admin: "PGPASSWORD='$POSTGRES_ADMIN_PASSWORD' psql -h localhost -p 5432 -U $POSTGRES_ADMIN_USER -d $POSTGRES_DB"
   
-  # Connect to Redis CLI  
-  redis: "redis-cli -h localhost -p 6379"
   
   # Test GridTelemetry health endpoint
   health_check: "curl http://localhost:8000/health"

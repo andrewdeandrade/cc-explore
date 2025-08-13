@@ -4,8 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"net"
-	"os"
 	"time"
 
 	"github.com/go-kratos/kratos/v2/log"
@@ -76,29 +74,6 @@ func (s *HealthService) checkDatabase(ctx context.Context) (string, error) {
 	return HealthStatusHealthy, nil
 }
 
-// checkRedis performs a simple Redis health check
-func (s *HealthService) checkRedis(ctx context.Context) (string, error) {
-	// Get Redis address with proper priority: config > env vars > default
-	redisAddr := s.getRedisAddress()
-	if redisAddr == "" {
-		return "unconfigured", fmt.Errorf("redis address not configured")
-	}
-
-	dialCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-
-	var d net.Dialer
-	conn, err := d.DialContext(dialCtx, "tcp", redisAddr)
-	if err != nil {
-		return "unreachable", fmt.Errorf("redis connection failed: %w", err)
-	}
-	if err := conn.Close(); err != nil {
-		// Log but don't return error, connection was successful
-		return HealthStatusHealthy, nil
-	}
-
-	return HealthStatusHealthy, nil
-}
 
 func (s *HealthService) Check(ctx context.Context, req *pb.HealthRequest) (*pb.HealthResponse, error) {
 	s.log.WithContext(ctx).Infow("Health check requested")
@@ -117,16 +92,6 @@ func (s *HealthService) Check(ctx context.Context, req *pb.HealthRequest) (*pb.H
 		}
 	}
 
-	// Check Redis
-	redisStatus, redisErr := s.checkRedis(ctx)
-	checks["redis"] = redisStatus
-	if redisErr != nil {
-		s.log.WithContext(ctx).Warnw("Redis health check failed", "error", redisErr)
-		// Redis being down shouldn't make the whole service unhealthy (it's a cache)
-		if redisStatus == "unreachable" {
-			checks["redis"] = "degraded"
-		}
-	}
 
 	// Basic memory check (simplified)
 	checks["memory"] = HealthStatusHealthy
@@ -166,50 +131,3 @@ func (s *HealthService) Watch(req *pb.HealthRequest, stream pb.HealthService_Wat
 	}
 }
 
-// getRedisAddress resolves Redis address with proper priority:
-// 1. Health configuration from config file
-// 2. Environment variables (DATA_REDIS_ADDR, REDIS_URL)
-// 3. Default fallback (127.0.0.1:6379)
-func (s *HealthService) getRedisAddress() string {
-	// Priority 1: Check health configuration
-	if s.config != nil {
-		for _, check := range s.config.Checks {
-			if check.Name == "redis" && check.Addr != "" {
-				return check.Addr
-			}
-		}
-	}
-
-	// Priority 2: Check environment variables
-	if addr := os.Getenv("DATA_REDIS_ADDR"); addr != "" {
-		return addr
-	}
-	if redisURL := os.Getenv("REDIS_URL"); redisURL != "" {
-		// Simple parsing for redis://host:port format
-		if len(redisURL) > 8 && redisURL[:8] == "redis://" {
-			// Extract host:port from redis://host:port/db format
-			hostPort := redisURL[8:]
-			if slashIdx := len(hostPort); slashIdx > 0 {
-				for i, char := range hostPort {
-					if char == '/' {
-						slashIdx = i
-						break
-					}
-				}
-				return hostPort[:slashIdx]
-			}
-		}
-		// If not redis:// format, assume it's host:port
-		return redisURL
-	}
-
-	// Priority 3: Environment-aware default
-	environment := os.Getenv("ENVIRONMENT")
-	if environment == "production" {
-		// In production, require explicit configuration
-		return ""
-	}
-
-	// Development default
-	return conf.GetRedisDefaultAddress()
-}

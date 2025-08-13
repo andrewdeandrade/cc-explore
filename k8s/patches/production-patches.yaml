@@ -24,8 +24,6 @@ spec:
           value: "info"
         - name: DATABASE_MAX_CONNECTIONS
           value: "20"
-        - name: REDIS_POOL_SIZE
-          value: "10"
 ---
 apiVersion: apps/v1
 kind: Deployment

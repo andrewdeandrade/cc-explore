@@ -25,17 +25,3 @@ spec:
   selector:
     matchLabels:
       app.kubernetes.io/name: postgres
----
-apiVersion: policy/v1
-kind: PodDisruptionBudget
-metadata:
-  name: redis-pdb
-  namespace: gridtelemetry
-  labels:
-    app.kubernetes.io/name: redis
-    app.kubernetes.io/component: disruption-budget
-spec:
-  minAvailable: 1
-  selector:
-    matchLabels:
-      app.kubernetes.io/name: redis

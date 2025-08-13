@@ -16,7 +16,6 @@ resources:
   - configmap.yaml
   - rbac.yaml
   - postgres.yaml
-  - redis.yaml
   - gridtelemetry-service.yaml
   - ingress.yaml
   - monitoring.yaml
@@ -40,7 +39,6 @@ secretGenerator:
   - name: gridtelemetry-secrets-generated
     literals:
       - db-password=REPLACE_WITH_SECURE_DB_PASSWORD
-      - redis-password=REPLACE_WITH_SECURE_REDIS_PASSWORD
       - jwt-secret=REPLACE_WITH_SECURE_JWT_SECRET
     type: Opaque
 

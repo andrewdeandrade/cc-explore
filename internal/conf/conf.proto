@@ -40,17 +40,7 @@ message Data {
     int32 max_open_conns = 4;
     int32 max_lifetime = 5;
   }
-  message Redis {
-    string network = 1;
-    string addr = 2;
-    string password = 3;
-    int32 db = 4;
-    int32 dial_timeout = 5;
-    int32 read_timeout = 6;
-    int32 write_timeout = 7;
-  }
   Database database = 1;
-  Redis redis = 2;
 }
 
 // Telemetry configuration for observability
