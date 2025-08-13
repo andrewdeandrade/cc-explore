@@ -13,6 +13,7 @@ go_library(
     deps = [
         "//api/v1/proto",
         "//internal/conf",
+        "//internal/service",
         "//test/fuzzing",
         "@org_golang_google_grpc//:grpc",
         "@org_golang_google_grpc//credentials/insecure",

@@ -10,6 +10,19 @@ import (
 	pb "github.com/andrewdeandrade/gridtelemetry/api/v1/proto"
 )
 
+// Mock sensor metrics constants (in production, these would come from the database)
+const (
+	mockGPSTrackerCount      = 25
+	mockWeatherStationCount  = 10
+	mockVehicleTrackerCount  = 15
+	mockIOTDeviceCount       = 20
+	mockActiveSensorsCount   = 60
+	mockInactiveSensorsCount = 8
+	mockTotalSensorsCount    = 70
+	mockBaseResponseTimeMS   = 45.0
+	mockResponseVariability  = 100
+)
+
 type MetricsService struct {
 	pb.UnimplementedMetricsServiceServer
 	
@@ -56,23 +69,23 @@ func (s *MetricsService) GetMetrics(ctx context.Context, req *pb.MetricsRequest)
 	
 	// Basic sensor metrics (in production, these would come from the database)
 	sensorTypesCount := map[string]int64{
-		"GPS_TRACKER":      25,
-		"WEATHER_STATION":  10,
-		"VEHICLE_TRACKER":  15,
-		"IOT_DEVICE":       20,
+		"GPS_TRACKER":      mockGPSTrackerCount,
+		"WEATHER_STATION":  mockWeatherStationCount,
+		"VEHICLE_TRACKER":  mockVehicleTrackerCount,
+		"IOT_DEVICE":       mockIOTDeviceCount,
 	}
 	
 	sensorStatusesCount := map[string]int64{
-		"ACTIVE":      60,
-		"INACTIVE":    8,
+		"ACTIVE":      mockActiveSensorsCount,
+		"INACTIVE":    mockInactiveSensorsCount,
 		"MAINTENANCE": 2,
 		"ERROR":       0,
 	}
 	
 	// Calculate average response time (simplified - in production use histograms)
-	avgResponseTime := 45.0 + float64(totalRequests%100) // Simulated variability
+	avgResponseTime := mockBaseResponseTimeMS + float64(totalRequests%mockResponseVariability) // Simulated variability
 	
-	totalSensors := int64(70) // Sum of all sensor types
+	totalSensors := int64(mockTotalSensorsCount) // Sum of all sensor types
 	activeSensors := sensorStatusesCount["ACTIVE"]
 	
 	return &pb.MetricsResponse{

@@ -6,7 +6,10 @@ go_test(
     size = "medium",
     timeout = "moderate",
     srcs = ["sensor_lifecycle_grpc_test.go"],
-    tags = ["e2e", "grpc"],
+    tags = [
+        "e2e",
+        "grpc",
+    ],
     deps = [
         "//api/v1/proto",
         "//e2e/pkg",
@@ -21,7 +24,10 @@ go_test(
     size = "medium",
     timeout = "moderate",
     srcs = ["sensor_lifecycle_http_test.go"],
-    tags = ["e2e", "http"],
+    tags = [
+        "e2e",
+        "http",
+    ],
     deps = [
         "//api/v1/proto",
         "//e2e/pkg",
@@ -63,7 +69,10 @@ go_test(
 # Test suite for gRPC E2E tests (run first)
 test_suite(
     name = "e2e_grpc_tests",
-    tags = ["e2e", "grpc"],
+    tags = [
+        "e2e",
+        "grpc",
+    ],
     tests = [
         ":sensor_lifecycle_grpc_test",
         # Add more gRPC-based tests here
@@ -72,12 +81,15 @@ test_suite(
 
 # Test suite for HTTP REST E2E tests (run after gRPC)
 test_suite(
-    name = "e2e_http_tests", 
-    tags = ["e2e", "http"],
+    name = "e2e_http_tests",
+    tags = [
+        "e2e",
+        "http",
+    ],
     tests = [
+        ":error_scenarios_test",
         ":sensor_lifecycle_http_test",
         ":spatial_queries_test",
-        ":error_scenarios_test",
     ],
 )
 
@@ -94,7 +106,7 @@ test_suite(
 go_test(
     name = "tests_test",
     srcs = [
-        "error_scenarios_test.go", 
+        "error_scenarios_test.go",
         "sensor_lifecycle_grpc_test.go",
         "sensor_lifecycle_http_test.go",
         "spatial_queries_test.go",

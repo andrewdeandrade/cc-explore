@@ -11,6 +11,7 @@ import (
 	pb "github.com/andrewdeandrade/gridtelemetry/api/v1/proto"
 )
 
+
 // RegisterHTTPRoutes registers basic HTTP routes for e2e testing using kratos best practices
 func RegisterHTTPRoutes(
 	httpServer *kratoshttp.Server,
@@ -39,7 +40,7 @@ func RegisterHTTPRoutes(
 			"checks": resp.Checks,
 		}
 		
-		return ctx.JSON(200, response)
+		return ctx.JSON(http.StatusOK, response)
 	})
 
 	// Metrics endpoint
@@ -50,7 +51,7 @@ func RegisterHTTPRoutes(
 			return err
 		}
 		
-		return ctx.JSON(200, resp)
+		return ctx.JSON(http.StatusOK, resp)
 	})
 
 	// Register SPECIFIC routes FIRST (before parameterized routes)
@@ -65,7 +66,7 @@ func RegisterHTTPRoutes(
 		sensorID := ctx.Vars().Get("id")
 		
 		if sensorID == "" {
-			return ctx.JSON(400, map[string]string{"error": "Sensor ID required"})
+			return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Sensor ID required"})
 		}
 
 		grpcReq := &pb.GetSensorRequest{
@@ -85,10 +86,10 @@ func RegisterHTTPRoutes(
 		case *pb.GetSensorResponse_Sensor:
 			// Convert protobuf sensor to HTTP response format
 			httpResponse := convertSensorToHTTPResponse(result.Sensor)
-			return ctx.JSON(200, httpResponse)
+			return ctx.JSON(http.StatusOK, httpResponse)
 		}
 		
-		return ctx.JSON(500, map[string]string{"error": "Unexpected response type"})
+		return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": "Unexpected response type"})
 	})
 	
 	r.PUT("/sensors/{id}", handleUpdateSensorKratos(sensorService, helper))
@@ -99,7 +100,7 @@ func RegisterHTTPRoutes(
 
 func handleCreateSensorKratos(service *SensorService, helper *log.Helper) kratoshttp.HandlerFunc {
 	return func(ctx kratoshttp.Context) error {
-		helper.Infow("HTTP POST request received", "path", "/sensors", "method", "POST")
+		helper.Infow("HTTP POST request received", "path", "/sensors", "method", http.MethodPost)
 		
 		var reqBody struct {
 			Name        string  `json:"name"`
@@ -115,7 +116,7 @@ func handleCreateSensorKratos(service *SensorService, helper *log.Helper) kratos
 		}
 
 		if err := ctx.Bind(&reqBody); err != nil {
-			return ctx.JSON(400, map[string]string{"error": "Invalid JSON"})
+			return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid JSON"})
 		}
 
 		// Convert type string to enum
@@ -157,10 +158,10 @@ func handleCreateSensorKratos(service *SensorService, helper *log.Helper) kratos
 		case *pb.CreateSensorResponse_Sensor:
 			// Convert protobuf sensor to HTTP response format
 			httpResponse := convertSensorToHTTPResponse(result.Sensor)
-			return ctx.JSON(201, httpResponse)
+			return ctx.JSON(http.StatusCreated, httpResponse)
 		}
 		
-		return ctx.JSON(500, map[string]string{"error": "Unexpected response type"})
+		return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": "Unexpected response type"})
 	}
 }
 
@@ -172,11 +173,11 @@ func handleUpdateSensorKratos(service *SensorService, helper *log.Helper) kratos
 		sensorID := ctx.Vars().Get("id")
 		
 		helper.Infow("HTTP PUT request received for individual sensor", 
-			"method", "PUT",
+			"method", http.MethodPut,
 			"sensor_id", sensorID)
 		
 		if sensorID == "" {
-			return ctx.JSON(400, map[string]string{"error": "Sensor ID required"})
+			return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Sensor ID required"})
 		}
 
 		var reqBody struct {
@@ -193,7 +194,7 @@ func handleUpdateSensorKratos(service *SensorService, helper *log.Helper) kratos
 		}
 
 		if err := ctx.Bind(&reqBody); err != nil {
-			return ctx.JSON(400, map[string]string{"error": "Invalid JSON"})
+			return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid JSON"})
 		}
 
 		grpcReq := &pb.UpdateSensorRequest{
@@ -237,10 +238,10 @@ func handleUpdateSensorKratos(service *SensorService, helper *log.Helper) kratos
 		case *pb.UpdateSensorResponse_Sensor:
 			// Convert protobuf sensor to HTTP response format
 			httpResponse := convertSensorToHTTPResponse(result.Sensor)
-			return ctx.JSON(200, httpResponse)
+			return ctx.JSON(http.StatusOK, httpResponse)
 		}
 		
-		return ctx.JSON(500, map[string]string{"error": "Unexpected response type"})
+		return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": "Unexpected response type"})
 	}
 }
 
@@ -250,11 +251,11 @@ func handleDeleteSensorKratos(service *SensorService, helper *log.Helper) kratos
 		sensorID := ctx.Vars().Get("id")
 		
 		helper.Infow("HTTP DELETE request received for individual sensor", 
-			"method", "DELETE",
+			"method", http.MethodDelete,
 			"sensor_id", sensorID)
 		
 		if sensorID == "" {
-			return ctx.JSON(400, map[string]string{"error": "Sensor ID required"})
+			return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Sensor ID required"})
 		}
 
 		grpcReq := &pb.DeleteSensorRequest{
@@ -272,17 +273,17 @@ func handleDeleteSensorKratos(service *SensorService, helper *log.Helper) kratos
 			statusCode := getHTTPStatusFromError(result.Error)
 			return ctx.JSON(statusCode, map[string]string{"error": result.Error.Errors[0].Message})
 		case *pb.DeleteSensorResponse_Success:
-			return ctx.JSON(204, nil)
+			return ctx.JSON(http.StatusNoContent, nil)
 		}
 		
-		return ctx.JSON(500, map[string]string{"error": "Unexpected response type"})
+		return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": "Unexpected response type"})
 	}
 }
 
 func handleNearestSensorKratos(service *SensorService, helper *log.Helper) kratoshttp.HandlerFunc {
 	return func(ctx kratoshttp.Context) error {
 		helper.Infow("HTTP GET request received for nearest sensor", 
-			"method", "GET")
+			"method", http.MethodGet)
 		
 		// Parse query parameters
 		queryParams := ctx.Query()
@@ -290,17 +291,17 @@ func handleNearestSensorKratos(service *SensorService, helper *log.Helper) krato
 		lngStr := queryParams.Get("lng")
 		
 		if latStr == "" || lngStr == "" {
-			return ctx.JSON(400, map[string]string{"error": "lat and lng query parameters are required"})
+			return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "lat and lng query parameters are required"})
 		}
 		
 		lat, err := strconv.ParseFloat(latStr, 64)
 		if err != nil {
-			return ctx.JSON(400, map[string]string{"error": "Invalid latitude value"})
+			return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid latitude value"})
 		}
 		
 		lng, err := strconv.ParseFloat(lngStr, 64)
 		if err != nil {
-			return ctx.JSON(400, map[string]string{"error": "Invalid longitude value"})
+			return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid longitude value"})
 		}
 		
 		// Use a radius search to find nearby sensors, then find the nearest one
@@ -326,11 +327,11 @@ func handleNearestSensorKratos(service *SensorService, helper *log.Helper) krato
 		// Handle potential error response
 		switch result := resp.Result.(type) {
 		case *pb.SearchSensorsResponse_Error:
-			return ctx.JSON(500, map[string]string{"error": result.Error.Errors[0].Message})
+			return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": result.Error.Errors[0].Message})
 		case *pb.SearchSensorsResponse_Sensors:
 			sensors := result.Sensors.Sensors
 			if len(sensors) == 0 {
-				return ctx.JSON(404, map[string]string{"error": "No sensors found"})
+				return ctx.JSON(http.StatusNotFound, map[string]string{"error": "No sensors found"})
 			}
 			
 			// Find the nearest sensor by calculating distances
@@ -354,15 +355,15 @@ func handleNearestSensorKratos(service *SensorService, helper *log.Helper) krato
 			}
 			
 			if nearestSensor == nil {
-				return ctx.JSON(404, map[string]string{"error": "No valid sensors found"})
+				return ctx.JSON(http.StatusNotFound, map[string]string{"error": "No valid sensors found"})
 			}
 			
 			// Convert protobuf sensor to HTTP response format
 			httpResponse := convertSensorToHTTPResponse(nearestSensor)
-			return ctx.JSON(200, httpResponse)
+			return ctx.JSON(http.StatusOK, httpResponse)
 		}
 		
-		return ctx.JSON(500, map[string]string{"error": "Unexpected response type"})
+		return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": "Unexpected response type"})
 	}
 }
 

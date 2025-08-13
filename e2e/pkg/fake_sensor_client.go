@@ -10,6 +10,7 @@ import (
 	"time"
 
 	pb "github.com/andrewdeandrade/gridtelemetry/api/v1/proto"
+	"github.com/andrewdeandrade/gridtelemetry/internal/service"
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -120,12 +121,12 @@ func (c *FakeSensorClient) CreateSensorHTTP(ctx context.Context, req HTTPSensorR
 		return nil, fmt.Errorf("failed to marshal request: %w", err)
 	}
 
-	httpReq, err := http.NewRequestWithContext(ctx, "POST", c.httpBaseURL+"/sensors", bytes.NewBuffer(reqBody))
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, c.httpBaseURL+"/sensors", bytes.NewBuffer(reqBody))
 	if err != nil {
 		return nil, fmt.Errorf("failed to create HTTP request: %w", err)
 	}
 
-	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set(service.HeaderContentType, service.ContentTypeApplicationJSON)
 
 	resp, err := c.httpClient.Do(httpReq)
 	if err != nil {
@@ -158,7 +159,7 @@ func (c *FakeSensorClient) CreateSensorHTTP(ctx context.Context, req HTTPSensorR
 func (c *FakeSensorClient) GetSensorHTTP(ctx context.Context, uuid string) (*HTTPSensorResponse, error) {
 	c.logger.Info("Retrieving sensor via HTTP REST API", zap.String("uuid", uuid))
 
-	httpReq, err := http.NewRequestWithContext(ctx, "GET", c.httpBaseURL+"/sensors/"+uuid, http.NoBody)
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, c.httpBaseURL+"/sensors/"+uuid, http.NoBody)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create HTTP request: %w", err)
 	}
@@ -201,12 +202,12 @@ func (c *FakeSensorClient) UpdateSensorHTTP(ctx context.Context, uuid string, re
 		return nil, fmt.Errorf("failed to marshal request: %w", err)
 	}
 
-	httpReq, err := http.NewRequestWithContext(ctx, "PUT", c.httpBaseURL+"/sensors/"+uuid, bytes.NewBuffer(reqBody))
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPut, c.httpBaseURL+"/sensors/"+uuid, bytes.NewBuffer(reqBody))
 	if err != nil {
 		return nil, fmt.Errorf("failed to create HTTP request: %w", err)
 	}
 
-	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set(service.HeaderContentType, service.ContentTypeApplicationJSON)
 
 	resp, err := c.httpClient.Do(httpReq)
 	if err != nil {
@@ -342,7 +343,7 @@ func (c *FakeSensorClient) GetNearestSensorHTTP(ctx context.Context, lat, lng fl
 		zap.Float64("query_lng", lng))
 
 	url := fmt.Sprintf("%s/sensors/nearest?lat=%f&lng=%f", c.httpBaseURL, lat, lng)
-	httpReq, err := http.NewRequestWithContext(ctx, "GET", url, http.NoBody)
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, url, http.NoBody)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create HTTP request: %w", err)
 	}

@@ -3,6 +3,7 @@ load("@rules_go//go:def.bzl", "go_library", "go_test")
 go_library(
     name = "service",
     srcs = [
+        "constants.go",
         "converter.go",
         "health.go",
         "http_routes.go",

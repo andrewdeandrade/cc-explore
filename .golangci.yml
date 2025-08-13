@@ -18,6 +18,7 @@ linters:
     - unparam       # Report unused function parameters
     - gocritic      # Comprehensive Go source code linter
     - gocyclo       # Cyclomatic complexity
+    - mnd           # Magic number detector
 
 linters-settings:
   govet:
@@ -44,6 +45,30 @@ linters-settings:
   gocyclo:
     # Start with a relatively high threshold
     min-complexity: 15
+  
+  mnd:
+    # Allow common magic numbers that are typically acceptable
+    ignored-numbers:
+      - '0'
+      - '1'
+      - '-1'
+      - '2'
+      - '3'
+      - '5'
+      - '10'
+      - '20'
+      - '30'
+      - '60'
+      - '100'
+      - '1000'
+    # Check magic numbers in specific contexts
+    checks:
+      - argument
+      - case
+      - condition
+      - operation
+      - return
+      - assign
 
 issues:
   # Exclude rules for test files
@@ -53,16 +78,19 @@ issues:
         - errcheck
         - unparam
         - gocyclo
+        - mnd
     - path: test/
       linters:
         - errcheck
         - unparam
         - gocyclo
+        - mnd
     - path: e2e/
       linters:
         - errcheck
         - unparam
         - gocyclo
+        - mnd
     # Exclude generated code from all linting
     - path: ".*\\.pb\\.go$"
       linters:
