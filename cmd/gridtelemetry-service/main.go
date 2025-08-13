@@ -134,7 +134,7 @@ func main() {
 	// From this point forward, use the production logger
 	prodLogger.Info("Production logger initialized successfully")
 
-	// Update config loader with the properly configured logger (convert to kratos logger)
+	// Update config loader to use the production logger (kratos integration already handled globally)
 	kratosLogger := logger.NewKratosZapLogger(prodLogger)
 	configLoader.SetLogger(kratosLogger)
 
