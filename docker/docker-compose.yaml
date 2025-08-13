@@ -190,6 +190,9 @@ services:
     env_file:
       - ../.env.gridtelemetry
       - ../.env.postgres
+    environment:
+      # Set environment mode for development
+      ENVIRONMENT: development
     ports:
       - "8000:8000"
       - "9000:9000"

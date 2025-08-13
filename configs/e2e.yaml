@@ -2,6 +2,10 @@
 # Configuration specifically for end-to-end testing scenarios
 # Environment variables can override these values using kratos config env source
 
+# Environment mode: "development" or "production"
+# Can be overridden with ENVIRONMENT environment variable
+environment: development
+
 # E2E testing configuration
 e2e:
   service:

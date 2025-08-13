@@ -2,6 +2,10 @@
 # Configuration for running in Docker containers with docker-compose
 # Environment variables can override these values using kratos config env source
 
+# Environment mode: "development" or "production"
+# Can be overridden with ENVIRONMENT environment variable
+environment: development
+
 server:
   http:
     addr: 0.0.0.0:8000

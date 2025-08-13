@@ -2,6 +2,10 @@
 # For production deployment, use k8s/configmap.yaml instead
 # Environment variables can override these values using kratos config env source
 
+# Environment mode: "development" or "production"
+# Can be overridden with ENVIRONMENT environment variable
+environment: development
+
 server:
   http:
     addr: 0.0.0.0:18080

@@ -6,11 +6,13 @@ option go_package = "github.com/andrewdeandrade/gridtelemetry/internal/conf";
 
 // Bootstrap is the root configuration message for all GridTelemetry services
 message Bootstrap {
-  Server server = 1;
-  Data data = 2;
-  Telemetry telemetry = 3;
-  E2E e2e = 4;
-  Health health = 5;
+  // Environment mode: "development" or "production"
+  string environment = 1;
+  Server server = 2;
+  Data data = 3;
+  Telemetry telemetry = 4;
+  E2E e2e = 5;
+  Health health = 6;
 }
 
 // Server configuration for HTTP and gRPC endpoints

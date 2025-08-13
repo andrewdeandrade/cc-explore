@@ -234,7 +234,18 @@ func (cl *ConfigLoader) dumpConfigMap(configMap map[string]config.Value, prefix 
 func (cl *ConfigLoader) mapEnvironmentVariables(c config.Config, bc *Bootstrap) {
 	// Debug: check what environment variables kratos loaded
 	cl.helper.Infow("Debugging environment variable mapping",
-		"available_keys", "checking DATA_DATABASE_SOURCE and DATA_REDIS_ADDR")
+		"available_keys", "checking ENVIRONMENT, DATA_DATABASE_SOURCE and DATA_REDIS_ADDR")
+	
+	// Map ENVIRONMENT variable to root configuration
+	if envValue := c.Value("ENVIRONMENT"); envValue != nil {
+		if envStr, err := envValue.String(); err == nil && envStr != "" {
+			bc.Environment = envStr
+			cl.helper.Infow("🌍 Environment mode detected", 
+				"environment", envStr,
+				"is_production", envStr == "production",
+				"is_development", envStr == "development" || envStr == "")
+		}
+	}
 	
 	// Map database source from flat env var to nested structure
 	if dbSourceValue := c.Value("DATA_DATABASE_SOURCE"); dbSourceValue != nil {
