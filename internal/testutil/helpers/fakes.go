@@ -1,6 +1,7 @@
 package helpers
 
 import (
+	"testing"
 	"time"
 
 	"github.com/go-kratos/kratos/v2/log"
@@ -116,4 +117,64 @@ func (f *FakeTimeProvider) SetTime(t time.Time) {
 // AdvanceBy advances the fake time by a duration
 func (f *FakeTimeProvider) AdvanceBy(d time.Duration) {
 	f.currentTime = f.currentTime.Add(d)
+}
+
+// FakeConfigLoader provides a mock configuration loader for testing
+type FakeConfigLoader struct {
+	t      *testing.T
+	config *conf.Bootstrap
+}
+
+// NewFakeConfigLoader creates a fake config loader with default configuration
+func NewFakeConfigLoader(t *testing.T) *FakeConfigLoader {
+	config := NewFakeConfig()
+	
+	// Add telemetry logging configuration for logger tests
+	config.Telemetry = &conf.Telemetry{
+		Logging: &conf.Telemetry_Logging{
+			Level:  "info",
+			Format: "json",
+			Outputs: []*conf.Telemetry_LogOutput{
+				{
+					Type: "stdout",
+				},
+			},
+		},
+	}
+
+	return &FakeConfigLoader{
+		t:      t,
+		config: config,
+	}
+}
+
+// NewFakeConfigLoaderWithConfig creates a fake config loader with custom configuration
+func NewFakeConfigLoaderWithConfig(t *testing.T, config *conf.Bootstrap) *FakeConfigLoader {
+	return &FakeConfigLoader{
+		t:      t,
+		config: config,
+	}
+}
+
+// LoadConfig implements the ConfigLoader interface for testing
+func (f *FakeConfigLoader) LoadConfig(configPath string) (*conf.Bootstrap, error) {
+	f.t.Logf("FakeConfigLoader.LoadConfig called with path: %s", configPath)
+	return f.config, nil
+}
+
+// LoadE2EConfig implements the ConfigLoader interface for testing
+func (f *FakeConfigLoader) LoadE2EConfig() (*conf.Bootstrap, error) {
+	f.t.Log("FakeConfigLoader.LoadE2EConfig called")
+	return f.config, nil
+}
+
+// Close implements the ConfigLoader interface for testing
+func (f *FakeConfigLoader) Close() error {
+	f.t.Log("FakeConfigLoader.Close called")
+	return nil
+}
+
+// SetConfig allows updating the configuration for testing different scenarios
+func (f *FakeConfigLoader) SetConfig(config *conf.Bootstrap) {
+	f.config = config
 }

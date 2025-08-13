@@ -11,6 +11,7 @@ go_library(
         "//internal/biz",
         "//internal/conf",
         "//internal/data",
+        "//internal/logger",
         "//internal/service",
         "@com_github_go_kratos_kratos_v2//:kratos",
         "@com_github_go_kratos_kratos_v2//log",
@@ -18,6 +19,7 @@ go_library(
         "@com_github_go_kratos_kratos_v2//middleware/tracing",
         "@com_github_go_kratos_kratos_v2//transport/grpc",
         "@com_github_go_kratos_kratos_v2//transport/http",
+        "@org_uber_go_zap//:zap",
     ],
 )
 
