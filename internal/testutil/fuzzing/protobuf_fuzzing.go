@@ -9,6 +9,17 @@ import (
 	pb "github.com/andrewdeandrade/gridtelemetry/api/v1/proto"
 )
 
+// safeIntToInt32 safely converts an int to int32, ensuring no overflow
+func safeIntToInt32(value int) int32 {
+	if value > math.MaxInt32 {
+		return math.MaxInt32
+	}
+	if value < math.MinInt32 {
+		return math.MinInt32
+	}
+	return int32(value)
+}
+
 // FuzzSensorName generates a valid random sensor name using animal names
 func FuzzSensorName() string {
 	animal := AnimalNames[fuzzRand.Intn(len(AnimalNames))]
@@ -145,7 +156,7 @@ func FuzzSearchSensorsRequest() *pb.SearchSensorsRequest {
 
 	req := &pb.SearchSensorsRequest{
 		Pagination: &pb.PaginationRequest{
-			PageSize: int32(1 + fuzzRand.Intn(50)), // 1-50 results
+			PageSize: safeIntToInt32(1 + fuzzRand.Intn(50)), // 1-50 results, safe conversion
 		},
 		OwnerId: "test-owner-1",
 	}

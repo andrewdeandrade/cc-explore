@@ -101,6 +101,7 @@ show_help() {
     echo "  view-coverage-term Terminal coverage visualization (go-carpet)"  
     echo "  view-coverage-html HTML coverage report in browser"
     echo "  security          Run security checks"
+    echo "  validate-api-docs Validate OpenAPI/Swagger documentation"
     echo "  validate          Validate entire project"
     echo "  build-all         Complete build validation with E2E tests"
     echo "  ci                Alias for build-all (CI/CD simulation)"
@@ -627,12 +628,70 @@ run_security() {
     fi
 }
 
+# Validate API documentation
+validate_api_docs() {
+    print_status "Validating API documentation..."
+    
+    # Check if OpenAPI spec exists
+    if [[ ! -f "api/openapi.yaml" ]]; then
+        print_error "OpenAPI specification not found at api/openapi.yaml"
+        return 1
+    fi
+    
+    # Basic YAML syntax validation (check for common issues)
+    print_status "Validating OpenAPI YAML basic syntax..."
+    
+    # Check for basic YAML structure issues
+    local yaml_errors=()
+    
+    # Check for tabs (YAML should use spaces only)
+    if grep -q $'\t' api/openapi.yaml; then
+        yaml_errors+=("YAML contains tab characters (should use spaces only)")
+    fi
+    
+    # Check for basic structure
+    if ! grep -q "^openapi:" api/openapi.yaml; then
+        yaml_errors+=("Missing required 'openapi:' field")
+    fi
+    
+    if ! grep -q "^info:" api/openapi.yaml; then
+        yaml_errors+=("Missing required 'info:' field")  
+    fi
+    
+    if ! grep -q "^paths:" api/openapi.yaml; then
+        yaml_errors+=("Missing required 'paths:' field")
+    fi
+    
+    # Report errors if found
+    if [[ ${#yaml_errors[@]} -gt 0 ]]; then
+        for error in "${yaml_errors[@]}"; do
+            print_error "$error"
+        done
+        return 1
+    fi
+    
+    print_success "OpenAPI basic YAML syntax validation passed"
+    
+    # Run Bazel validation target if available
+    if bazel query "//api:validate_openapi" &>/dev/null; then
+        print_status "Running Bazel OpenAPI validation..."
+        if ! bazel build //api:validate_openapi; then
+            print_error "Bazel OpenAPI validation failed"
+            return 1
+        fi
+        print_success "Bazel OpenAPI validation passed"
+    fi
+    
+    print_success "API documentation validation completed"
+}
+
 # Validate entire project
 validate_project() {
     print_status "Validating entire project..."
     
     update_deps
     generate
+    validate_api_docs
     run_lint
     run_tests
     run_security
@@ -846,6 +905,9 @@ case "${1:-help}" in
         ;;
     security)
         run_security
+        ;;
+    validate-api-docs)
+        validate_api_docs
         ;;
     validate)
         validate_project

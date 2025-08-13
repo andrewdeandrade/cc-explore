@@ -202,6 +202,66 @@ func (cl *ConfigLoader) DumpConfigurationDebug() error {
 	return nil
 }
 
+// sanitizeCredentials redacts sensitive configuration values
+func (cl *ConfigLoader) sanitizeCredentials(key string, value any) any {
+	if value == nil {
+		return nil
+	}
+
+	keyLower := strings.ToLower(key)
+
+	// List of credential-like keys to redact
+	credentialKeys := []string{
+		"password", "passwd", "secret", "token", "key",
+		"credential", "auth", "api_key", "private", "cert",
+		"source", // Database connection strings often contain credentials
+	}
+
+	for _, credKey := range credentialKeys {
+		if strings.Contains(keyLower, credKey) {
+			// For strings, show just the type and length for debugging
+			if str, ok := value.(string); ok {
+				if str == "" {
+					return "[EMPTY]"
+				}
+				return fmt.Sprintf("[REDACTED-STRING-LENGTH:%d]", len(str))
+			}
+			return "[REDACTED]"
+		}
+	}
+
+	return value
+}
+
+// validateConfiguration ensures that critical configuration values are present
+func (cl *ConfigLoader) validateConfiguration(bc *Bootstrap) error {
+	// Validate database configuration
+	if bc.Data == nil {
+		return fmt.Errorf("data configuration is missing")
+	}
+
+	if bc.Data.Database == nil {
+		return fmt.Errorf("database configuration is missing")
+	}
+
+	if bc.Data.Database.Source == "" {
+		cl.helper.Errorf("Database source is empty after configuration loading")
+		cl.helper.Errorf("Available environment variables should include DATA_DATABASE_SOURCE")
+		return fmt.Errorf("database source is required but empty - check environment variable configuration")
+	}
+
+	// Validate that database source looks like a valid postgres connection
+	if !strings.HasPrefix(bc.Data.Database.Source, "postgres://") {
+		return fmt.Errorf("database source must be a postgres:// URL, got: %s", truncateString(bc.Data.Database.Source, 30))
+	}
+
+	cl.helper.Infow("Configuration validation passed",
+		"database_source_length", len(bc.Data.Database.Source),
+		"database_driver", bc.Data.Database.Driver)
+
+	return nil
+}
+
 // dumpConfigMap recursively dumps configuration map
 func (cl *ConfigLoader) dumpConfigMap(configMap map[string]config.Value, prefix string) error {
 	for key, value := range configMap {
@@ -227,23 +287,4 @@ func (cl *ConfigLoader) dumpConfigMap(configMap map[string]config.Value, prefix 
 		}
 	}
 	return nil
-}
-
-// mapEnvironmentVariables handles mapping flat environment variables to nested config structure
-func (cl *ConfigLoader) mapEnvironmentVariables(c config.Config, bc *Bootstrap) {
-	// Debug: check what environment variables kratos loaded
-	cl.helper.Infow("Debugging environment variable mapping",
-		"available_keys", "checking ENVIRONMENT, DATA_DATABASE_SOURCE and DATA_REDIS_ADDR")
-
-	// Map ENVIRONMENT variable to root configuration
-// Add the new simplified function
-// mapEnvironmentVariables maps environment variables to the configuration
-// Implementation moved to env_mapping.go for better maintainability
-func (cl *ConfigLoader) mapEnvironmentVariables(c config.Config, bc *Bootstrap) {
-	// Delegate to focused helper functions in env_mapping.go
-	cl.mapDatabaseConfig(c, bc)
-	cl.mapRedisConfig(c, bc) 
-	cl.mapServerConfig(c, bc)
-	cl.mapObservabilityConfig(c, bc)
-	cl.mapEnvironmentMode(c, bc)
 }

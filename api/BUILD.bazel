@@ -1,0 +1,47 @@
+# API Documentation and Specification Files
+
+package(default_visibility = ["//visibility:public"])
+
+# Export OpenAPI specification for tooling and documentation
+exports_files([
+    "openapi.yaml",
+    "README.md",
+])
+
+# Create a filegroup for API documentation that can be used by other rules
+filegroup(
+    name = "api_docs",
+    srcs = [
+        "openapi.yaml",
+        "README.md",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+# Basic validation target for OpenAPI spec
+genrule(
+    name = "validate_openapi",
+    srcs = ["openapi.yaml"],
+    outs = ["openapi_validated.txt"],
+    cmd = """
+        # Basic YAML structure validation without external dependencies
+        if ! grep -q "^openapi:" $(location openapi.yaml); then
+            echo "Error: Missing required 'openapi:' field" >&2
+            exit 1
+        fi
+        if ! grep -q "^info:" $(location openapi.yaml); then
+            echo "Error: Missing required 'info:' field" >&2
+            exit 1
+        fi
+        if ! grep -q "^paths:" $(location openapi.yaml); then
+            echo "Error: Missing required 'paths:' field" >&2
+            exit 1
+        fi
+        if grep -q $$'\t' $(location openapi.yaml); then
+            echo "Error: YAML contains tab characters (should use spaces only)" >&2
+            exit 1
+        fi
+        echo "OpenAPI specification basic validation passed" > $@
+    """,
+    visibility = ["//visibility:public"],
+)

@@ -20,13 +20,13 @@ func LoadE2EConfig() (*E2EConfig, error) {
 	httpUrl := os.Getenv("SERVICE_HTTP_URL")
 	grpcUrl := os.Getenv("SERVICE_GRPC_URL")
 
-	// Fall back to defaults if environment variables aren't set
+	// Fall back to environment-aware defaults if environment variables aren't set
 	// This ensures compatibility with unit tests and local development
 	if httpUrl == "" {
-		httpUrl = "http://localhost:8000"
+		httpUrl = getDefaultHTTPURL()
 	}
 	if grpcUrl == "" {
-		grpcUrl = "localhost:9000"
+		grpcUrl = getDefaultGRPCURL()
 	}
 
 	return &E2EConfig{
@@ -59,6 +59,34 @@ func NewDefaultE2ETestEndpoints() *E2ETestEndpoints {
 	return &E2ETestEndpoints{
 		HTTPUrl: "http://localhost:8000",
 		GRPCUrl: "localhost:9000",
+	}
+}
+
+// getDefaultHTTPURL returns the default HTTP URL based on environment
+func getDefaultHTTPURL() string {
+	environment := os.Getenv("ENVIRONMENT")
+	switch environment {
+	case "production":
+		// In production, services should be explicitly configured
+		return ""
+	case "development", "test", "":
+		return "http://localhost:8000"
+	default:
+		return "http://localhost:8000"
+	}
+}
+
+// getDefaultGRPCURL returns the default gRPC URL based on environment
+func getDefaultGRPCURL() string {
+	environment := os.Getenv("ENVIRONMENT")
+	switch environment {
+	case "production":
+		// In production, services should be explicitly configured
+		return ""
+	case "development", "test", "":
+		return "localhost:9000"
+	default:
+		return "localhost:9000"
 	}
 }
 

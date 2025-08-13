@@ -24,6 +24,14 @@ func (cl *ConfigLoader) mapEnvironmentVariables(c config.Config, bc *Bootstrap) 
 // mapDatabaseConfig handles database configuration from environment variables
 // Priority order: DATA_DATABASE_SOURCE -> DATABASE_URL -> DATABASE_SERVICE_URL -> component parts
 func (cl *ConfigLoader) mapDatabaseConfig(c config.Config, bc *Bootstrap) {
+	// Ensure nested structure exists
+	if bc.Data == nil {
+		bc.Data = &Data{}
+	}
+	if bc.Data.Database == nil {
+		bc.Data.Database = &Data_Database{}
+	}
+
 	if source := cl.getDatabaseSourceURL(c); source != "" {
 		bc.Data.Database.Source = source
 		return
@@ -52,7 +60,7 @@ func (cl *ConfigLoader) getDatabaseSourceURL(c config.Config) string {
 
 	for _, source := range sources {
 		if value := c.Value(source.key); value != nil {
-			if dbURL, ok := value.(string); ok && dbURL != "" {
+			if dbURL, err := value.String(); err == nil && dbURL != "" {
 				log.Infof("Database source configured via %s", source.logType)
 				return dbURL
 			}
@@ -65,7 +73,7 @@ func (cl *ConfigLoader) getDatabaseSourceURL(c config.Config) string {
 func (cl *ConfigLoader) constructDatabaseURLFromComponents(c config.Config) string {
 	components := map[string]string{
 		"host":     cl.getRequiredEnvString(c, "POSTGRES_HOST"),
-		"port":     cl.getEnvStringWithDefault(c, "POSTGRES_PORT", "5432"),
+		"port":     cl.getEnvStringWithDefault(c, "POSTGRES_PORT", DefaultPostgresPort),
 		"user":     cl.getRequiredEnvString(c, "POSTGRES_USER"),
 		"password": cl.getRequiredEnvString(c, "POSTGRES_PASSWORD"),
 		"dbname":   cl.getRequiredEnvString(c, "POSTGRES_DB"),
@@ -86,9 +94,17 @@ func (cl *ConfigLoader) constructDatabaseURLFromComponents(c config.Config) stri
 // mapRedisConfig handles Redis configuration from environment variables
 // Priority order: DATA_REDIS_ADDR -> REDIS_URL -> component construction
 func (cl *ConfigLoader) mapRedisConfig(c config.Config, bc *Bootstrap) {
+	// Ensure nested structure exists
+	if bc.Data == nil {
+		bc.Data = &Data{}
+	}
+	if bc.Data.Redis == nil {
+		bc.Data.Redis = &Data_Redis{}
+	}
+
 	// Try DATA_REDIS_ADDR first (production)
 	if redisAddrValue := c.Value("DATA_REDIS_ADDR"); redisAddrValue != nil {
-		if redisAddr, ok := redisAddrValue.(string); ok && redisAddr != "" {
+		if redisAddr, err := redisAddrValue.String(); err == nil && redisAddr != "" {
 			cl.configureRedisFromAddr(bc, redisAddr, "DATA_REDIS_ADDR")
 			return
 		}
@@ -96,7 +112,7 @@ func (cl *ConfigLoader) mapRedisConfig(c config.Config, bc *Bootstrap) {
 
 	// Fall back to REDIS_URL (legacy)
 	if redisURLValue := c.Value("REDIS_URL"); redisURLValue != nil {
-		if redisURL, ok := redisURLValue.(string); ok && redisURL != "" {
+		if redisURL, err := redisURLValue.String(); err == nil && redisURL != "" {
 			cl.configureRedisFromURL(bc, redisURL, "REDIS_URL (legacy)")
 		}
 	}
@@ -128,8 +144,14 @@ func (cl *ConfigLoader) configureRedisFromURL(bc *Bootstrap, redisURL, source st
 
 	// Extract database number from path (e.g., /0)
 	if parsedURL.Path != "" && len(parsedURL.Path) > 1 {
-		if db, err := strconv.Atoi(parsedURL.Path[1:]); err == nil {
-			bc.Data.Redis.Db = int32(db)
+		if db, err := strconv.ParseInt(parsedURL.Path[1:], 10, 32); err == nil {
+			// Validate Redis database number is within valid range (typically 0-15 for Redis)
+			if db >= 0 && db <= 15 {
+				bc.Data.Redis.Db = int32(db) // Safe: db is already validated to be within int32 range
+			} else {
+				log.Warnf("Invalid Redis database number %d from URL %s, using default 0", db, source)
+				bc.Data.Redis.Db = 0
+			}
 		}
 	}
 
@@ -142,11 +164,10 @@ func (cl *ConfigLoader) mapServerConfig(c config.Config, bc *Bootstrap) {
 	cl.mapGRPCPortConfig(c, bc)
 }
 
-
 // mapHTTPPortConfig handles HTTP port override
 func (cl *ConfigLoader) mapHTTPPortConfig(c config.Config, bc *Bootstrap) {
 	if httpPortValue := c.Value("HTTP_PORT"); httpPortValue != nil {
-		if httpPort, ok := httpPortValue.(string); ok && httpPort != "" {
+		if httpPort, err := httpPortValue.String(); err == nil && httpPort != "" {
 			if bc.Server != nil && bc.Server.Http != nil && bc.Server.Http.Addr != "" {
 				if host, _, err := net.SplitHostPort(bc.Server.Http.Addr); err == nil {
 					bc.Server.Http.Addr = fmt.Sprintf("%s:%s", host, httpPort)
@@ -163,7 +184,7 @@ func (cl *ConfigLoader) mapHTTPPortConfig(c config.Config, bc *Bootstrap) {
 // mapGRPCPortConfig handles gRPC port override
 func (cl *ConfigLoader) mapGRPCPortConfig(c config.Config, bc *Bootstrap) {
 	if grpcPortValue := c.Value("GRPC_PORT"); grpcPortValue != nil {
-		if grpcPort, ok := grpcPortValue.(string); ok && grpcPort != "" {
+		if grpcPort, err := grpcPortValue.String(); err == nil && grpcPort != "" {
 			if bc.Server != nil && bc.Server.Grpc != nil && bc.Server.Grpc.Addr != "" {
 				if host, _, err := net.SplitHostPort(bc.Server.Grpc.Addr); err == nil {
 					bc.Server.Grpc.Addr = fmt.Sprintf("%s:%s", host, grpcPort)
@@ -181,28 +202,28 @@ func (cl *ConfigLoader) mapGRPCPortConfig(c config.Config, bc *Bootstrap) {
 func (cl *ConfigLoader) mapObservabilityConfig(c config.Config, bc *Bootstrap) {
 	// Log level override
 	if logLevelValue := c.Value("LOG_LEVEL"); logLevelValue != nil {
-		if logLevel, ok := logLevelValue.(string); ok && logLevel != "" {
+		if logLevel, err := logLevelValue.String(); err == nil && logLevel != "" {
 			log.Infof("Log level overridden to: %s", logLevel)
 		}
 	}
 
 	// Log format override
 	if logFormatValue := c.Value("LOG_FORMAT"); logFormatValue != nil {
-		if logFormat, ok := logFormatValue.(string); ok && logFormat != "" {
+		if logFormat, err := logFormatValue.String(); err == nil && logFormat != "" {
 			log.Infof("Log format overridden to: %s", logFormat)
 		}
 	}
 
 	// Jaeger endpoint override
 	if jaegerEndpointValue := c.Value("JAEGER_ENDPOINT"); jaegerEndpointValue != nil {
-		if jaegerEndpoint, ok := jaegerEndpointValue.(string); ok && jaegerEndpoint != "" {
+		if jaegerEndpoint, err := jaegerEndpointValue.String(); err == nil && jaegerEndpoint != "" {
 			log.Infof("Jaeger tracing endpoint overridden to: %s", jaegerEndpoint)
 		}
 	}
 
 	// Prometheus endpoint override
 	if prometheusEndpointValue := c.Value("PROMETHEUS_ENDPOINT"); prometheusEndpointValue != nil {
-		if prometheusEndpoint, ok := prometheusEndpointValue.(string); ok && prometheusEndpoint != "" {
+		if prometheusEndpoint, err := prometheusEndpointValue.String(); err == nil && prometheusEndpoint != "" {
 			log.Infof("Prometheus metrics endpoint overridden to: %s", prometheusEndpoint)
 		}
 	}
@@ -211,7 +232,7 @@ func (cl *ConfigLoader) mapObservabilityConfig(c config.Config, bc *Bootstrap) {
 // mapEnvironmentMode handles environment mode configuration
 func (cl *ConfigLoader) mapEnvironmentMode(c config.Config, bc *Bootstrap) {
 	if envValue := c.Value("ENVIRONMENT"); envValue != nil {
-		if environment, ok := envValue.(string); ok && environment != "" {
+		if environment, err := envValue.String(); err == nil && environment != "" {
 			log.Infof("Environment mode overridden to: %s", environment)
 			// Note: This would require adding Environment field to Bootstrap config
 			// For now, just log the override - actual implementation depends on config structure
@@ -224,7 +245,7 @@ func (cl *ConfigLoader) mapEnvironmentMode(c config.Config, bc *Bootstrap) {
 // getRequiredEnvString gets a required environment variable as string
 func (cl *ConfigLoader) getRequiredEnvString(c config.Config, key string) string {
 	if value := c.Value(key); value != nil {
-		if str, ok := value.(string); ok && str != "" {
+		if str, err := value.String(); err == nil && str != "" {
 			return str
 		}
 	}

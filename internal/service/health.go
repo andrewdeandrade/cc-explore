@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"net"
+	"os"
 	"time"
 
 	"github.com/go-kratos/kratos/v2/log"
@@ -77,16 +78,10 @@ func (s *HealthService) checkDatabase(ctx context.Context) (string, error) {
 
 // checkRedis performs a simple Redis health check
 func (s *HealthService) checkRedis(ctx context.Context) (string, error) {
-	// Use Redis address from kratos configuration
-	redisAddr := "127.0.0.1:6379" // Default fallback
-	if s.config != nil {
-		// Find Redis check in health configuration
-		for _, check := range s.config.Checks {
-			if check.Name == "redis" && check.Addr != "" {
-				redisAddr = check.Addr
-				break
-			}
-		}
+	// Get Redis address with proper priority: config > env vars > default
+	redisAddr := s.getRedisAddress()
+	if redisAddr == "" {
+		return "unconfigured", fmt.Errorf("redis address not configured")
 	}
 
 	dialCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
@@ -169,4 +164,52 @@ func (s *HealthService) Watch(req *pb.HealthRequest, stream pb.HealthService_Wat
 			}
 		}
 	}
+}
+
+// getRedisAddress resolves Redis address with proper priority:
+// 1. Health configuration from config file
+// 2. Environment variables (DATA_REDIS_ADDR, REDIS_URL)
+// 3. Default fallback (127.0.0.1:6379)
+func (s *HealthService) getRedisAddress() string {
+	// Priority 1: Check health configuration
+	if s.config != nil {
+		for _, check := range s.config.Checks {
+			if check.Name == "redis" && check.Addr != "" {
+				return check.Addr
+			}
+		}
+	}
+
+	// Priority 2: Check environment variables
+	if addr := os.Getenv("DATA_REDIS_ADDR"); addr != "" {
+		return addr
+	}
+	if redisURL := os.Getenv("REDIS_URL"); redisURL != "" {
+		// Simple parsing for redis://host:port format
+		if len(redisURL) > 8 && redisURL[:8] == "redis://" {
+			// Extract host:port from redis://host:port/db format
+			hostPort := redisURL[8:]
+			if slashIdx := len(hostPort); slashIdx > 0 {
+				for i, char := range hostPort {
+					if char == '/' {
+						slashIdx = i
+						break
+					}
+				}
+				return hostPort[:slashIdx]
+			}
+		}
+		// If not redis:// format, assume it's host:port
+		return redisURL
+	}
+
+	// Priority 3: Environment-aware default
+	environment := os.Getenv("ENVIRONMENT")
+	if environment == "production" {
+		// In production, require explicit configuration
+		return ""
+	}
+	
+	// Development default
+	return conf.GetRedisDefaultAddress()
 }

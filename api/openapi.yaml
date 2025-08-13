@@ -1,0 +1,827 @@
+openapi: 3.0.3
+info:
+  title: GridTelemetry API
+  description: |
+    GridTelemetry is a comprehensive GPS sensor management system that provides spatial query capabilities
+    with PostGIS-powered geographic indexing. This REST API allows you to manage GPS sensors, perform 
+    spatial searches, and monitor sensor health across distributed IoT deployments.
+
+    ## Features
+    - **CRUD Operations**: Create, read, update, and delete GPS sensors
+    - **Spatial Queries**: Find sensors by bounding box, radius, polygon, or nearest neighbor
+    - **Multi-tenant**: Owner-based sensor isolation
+    - **Real-time Updates**: Location tracking with timestamp metadata
+    - **Health Monitoring**: Service health checks and component status
+    - **Animal-based Naming**: Human-friendly sensor identification
+
+    ## Authentication
+    Currently, the API uses owner-based filtering for multi-tenancy. Authentication and authorization
+    are handled at the infrastructure level (Envoy proxy, Kubernetes ingress).
+
+    ## Rate Limits
+    - Standard operations: 1000 requests/minute
+    - Spatial queries: 100 requests/minute
+    - Batch operations: 50 requests/minute
+
+  version: 1.0.0
+  contact:
+    name: GridTelemetry API Support
+    url: https://github.com/andrewdeandrade/gridtelemetry
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: http://localhost:8000
+    description: Development server
+  - url: https://gridtelemetry.example.com
+    description: Production server
+
+paths:
+  /health:
+    get:
+      tags:
+        - Health
+      summary: Get service health status
+      description: |
+        Returns the current health status of the GridTelemetry service and its dependencies.
+        This endpoint is used by load balancers and monitoring systems for health checks.
+      operationId: getHealth
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              example:
+                status: "healthy"
+                version: "v1.0.0"
+                uptime_seconds: 3600
+                checks:
+                  database: "healthy"
+                  redis: "healthy"
+        '503':
+          description: Service is unhealthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /sensors:
+    get:
+      tags:
+        - Sensors
+      summary: List sensors with optional filtering
+      description: |
+        Retrieve a paginated list of sensors with optional filtering by owner, status, or type.
+        Results are sorted by creation date in descending order by default.
+      operationId: listSensors
+      parameters:
+        - name: owner_id
+          in: query
+          description: Filter sensors by owner ID
+          required: false
+          schema:
+            type: string
+            example: "owner-123"
+        - name: status
+          in: query
+          description: Filter sensors by operational status
+          required: false
+          schema:
+            $ref: '#/components/schemas/SensorStatus'
+        - name: type
+          in: query
+          description: Filter sensors by sensor type
+          required: false
+          schema:
+            $ref: '#/components/schemas/SensorType'
+        - name: page_size
+          in: query
+          description: Number of items per page
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 50
+        - name: page_token
+          in: query
+          description: Token for pagination continuation
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of sensors retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListSensorsResponse'
+        '400':
+          description: Invalid query parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    post:
+      tags:
+        - Sensors
+      summary: Create a new sensor
+      description: |
+        Create a new GPS sensor with the specified properties. The sensor ID is auto-generated
+        using UUIDv7 format, and the name should be unique within the owner scope.
+      operationId: createSensor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSensorRequest'
+            example:
+              name: "Arctic_Fox_42"
+              description: "Weather monitoring station in Alaska"
+              type: "SENSOR_TYPE_WEATHER_STATION"
+              location:
+                latitude: 64.0685
+                longitude: -21.982
+                altitude: 120.5
+              owner_id: "weather-team"
+              metadata:
+                region: "alaska"
+                installation_date: "2024-01-15"
+      responses:
+        '201':
+          description: Sensor created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateSensorResponse'
+        '400':
+          description: Invalid request data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Sensor name already exists for this owner
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /sensors/{id}:
+    get:
+      tags:
+        - Sensors
+      summary: Get sensor by ID
+      description: Retrieve detailed information about a specific sensor by its ID
+      operationId: getSensor
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Sensor ID (UUIDv7 format)
+          schema:
+            type: string
+            format: uuid
+            example: "01234567-89ab-cdef-0123-456789abcdef"
+      responses:
+        '200':
+          description: Sensor details retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sensor'
+        '404':
+          description: Sensor not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    put:
+      tags:
+        - Sensors
+      summary: Update sensor
+      description: |
+        Update an existing sensor's properties. Only provided fields will be updated.
+        Location updates automatically update the last_seen timestamp.
+      operationId: updateSensor
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Sensor ID (UUIDv7 format)
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSensorRequest'
+      responses:
+        '200':
+          description: Sensor updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sensor'
+        '400':
+          description: Invalid request data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Sensor not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      tags:
+        - Sensors
+      summary: Delete sensor
+      description: |
+        Permanently delete a sensor and all its associated data. This action cannot be undone.
+        The sensor will be removed from all spatial indexes.
+      operationId: deleteSensor
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Sensor ID (UUIDv7 format)
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Sensor deleted successfully
+        '404':
+          description: Sensor not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /sensors/nearest:
+    get:
+      tags:
+        - Spatial Queries
+      summary: Find nearest sensors
+      description: |
+        Find the nearest sensors to a given location using spatial indexing.
+        Results are ordered by distance (closest first) and include distance metadata.
+      operationId: findNearestSensors
+      parameters:
+        - name: latitude
+          in: query
+          required: true
+          description: Target latitude (-90.0 to 90.0)
+          schema:
+            type: number
+            format: double
+            minimum: -90.0
+            maximum: 90.0
+            example: 40.7128
+        - name: longitude
+          in: query
+          required: true
+          description: Target longitude (-180.0 to 180.0)
+          schema:
+            type: number
+            format: double
+            minimum: -180.0
+            maximum: 180.0
+            example: -74.0060
+        - name: limit
+          in: query
+          required: false
+          description: Maximum number of sensors to return
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+        - name: max_distance_km
+          in: query
+          required: false
+          description: Maximum search radius in kilometers
+          schema:
+            type: number
+            format: double
+            minimum: 0.1
+            maximum: 1000.0
+        - name: owner_id
+          in: query
+          required: false
+          description: Filter results by owner ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Nearest sensors found successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NearestSensorsResponse'
+        '400':
+          description: Invalid coordinates or parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /sensors/search:
+    post:
+      tags:
+        - Spatial Queries
+      summary: Search sensors by spatial criteria
+      description: |
+        Perform advanced spatial queries to find sensors within specific geographic areas.
+        Supports bounding box, radius, and polygon searches with PostGIS optimization.
+      operationId: searchSensors
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchSensorsRequest'
+            examples:
+              bounding_box:
+                summary: Search within bounding box
+                value:
+                  spatial_query:
+                    bounding_box:
+                      southwest:
+                        latitude: 40.7000
+                        longitude: -74.0200
+                      northeast:
+                        latitude: 40.7500
+                        longitude: -73.9500
+                  owner_id: "nyc-sensors"
+                  pagination:
+                    page_size: 20
+              radius_search:
+                summary: Search within radius
+                value:
+                  spatial_query:
+                    radius_search:
+                      center:
+                        latitude: 40.7128
+                        longitude: -74.0060
+                      radius_km: 5.0
+                  filters:
+                    status: "SENSOR_STATUS_ACTIVE"
+                  pagination:
+                    page_size: 50
+      responses:
+        '200':
+          description: Sensors found successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchSensorsResponse'
+        '400':
+          description: Invalid search criteria
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    Sensor:
+      type: object
+      description: GPS sensor with location tracking and metadata
+      required:
+        - id
+        - name
+        - type
+        - status
+        - location
+        - created_at
+        - updated_at
+        - owner_id
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique sensor identifier (UUIDv7)
+          example: "01234567-89ab-cdef-0123-456789abcdef"
+        name:
+          type: string
+          description: Human-readable sensor name (animal-based)
+          example: "Arctic_Fox_42"
+          maxLength: 100
+        description:
+          type: string
+          description: Optional sensor description
+          example: "Weather monitoring station in Alaska"
+          maxLength: 500
+        type:
+          $ref: '#/components/schemas/SensorType'
+        status:
+          $ref: '#/components/schemas/SensorStatus'
+        location:
+          $ref: '#/components/schemas/Coordinates'
+        created_at:
+          type: string
+          format: date-time
+          description: Sensor creation timestamp
+          example: "2024-01-15T09:30:00Z"
+        updated_at:
+          type: string
+          format: date-time
+          description: Last update timestamp
+          example: "2024-01-15T12:45:30Z"
+        last_seen:
+          type: string
+          format: date-time
+          description: Last activity timestamp
+          example: "2024-01-15T12:45:30Z"
+        metadata:
+          type: object
+          description: Additional key-value metadata
+          additionalProperties:
+            type: string
+          example:
+            region: "alaska"
+            installation_date: "2024-01-15"
+        battery_level:
+          type: number
+          format: double
+          description: Battery percentage (0.0-100.0)
+          minimum: 0.0
+          maximum: 100.0
+          example: 85.2
+        firmware_version:
+          type: string
+          description: Current firmware version
+          example: "v2.1.4"
+          maxLength: 50
+        owner_id:
+          type: string
+          description: Owner/tenant identifier
+          example: "weather-team"
+          maxLength: 100
+
+    Coordinates:
+      type: object
+      description: GPS coordinates with optional altitude
+      required:
+        - latitude
+        - longitude
+      properties:
+        latitude:
+          type: number
+          format: double
+          description: Latitude in decimal degrees
+          minimum: -90.0
+          maximum: 90.0
+          example: 64.0685
+        longitude:
+          type: number
+          format: double
+          description: Longitude in decimal degrees
+          minimum: -180.0
+          maximum: 180.0
+          example: -21.982
+        altitude:
+          type: number
+          format: double
+          description: Altitude in meters above sea level
+          example: 120.5
+
+    SensorType:
+      type: string
+      description: Type of GPS sensor device
+      enum:
+        - SENSOR_TYPE_UNSPECIFIED
+        - SENSOR_TYPE_GPS_TRACKER
+        - SENSOR_TYPE_WEATHER_STATION
+        - SENSOR_TYPE_VEHICLE_TRACKER
+        - SENSOR_TYPE_IOT_DEVICE
+      example: "SENSOR_TYPE_WEATHER_STATION"
+
+    SensorStatus:
+      type: string
+      description: Operational status of sensor
+      enum:
+        - SENSOR_STATUS_UNSPECIFIED
+        - SENSOR_STATUS_ACTIVE
+        - SENSOR_STATUS_INACTIVE
+        - SENSOR_STATUS_MAINTENANCE
+        - SENSOR_STATUS_ERROR
+      example: "SENSOR_STATUS_ACTIVE"
+
+    CreateSensorRequest:
+      type: object
+      description: Request to create a new sensor
+      required:
+        - name
+        - type
+        - location
+        - owner_id
+      properties:
+        name:
+          type: string
+          description: Human-readable sensor name
+          example: "Arctic_Fox_42"
+          maxLength: 100
+        description:
+          type: string
+          description: Optional sensor description
+          example: "Weather monitoring station in Alaska"
+          maxLength: 500
+        type:
+          $ref: '#/components/schemas/SensorType'
+        location:
+          $ref: '#/components/schemas/Coordinates'
+        owner_id:
+          type: string
+          description: Owner/tenant identifier
+          example: "weather-team"
+          maxLength: 100
+        metadata:
+          type: object
+          description: Additional key-value metadata
+          additionalProperties:
+            type: string
+
+    CreateSensorResponse:
+      type: object
+      description: Response after creating a sensor
+      required:
+        - sensor
+      properties:
+        sensor:
+          $ref: '#/components/schemas/Sensor'
+
+    UpdateSensorRequest:
+      type: object
+      description: Request to update sensor properties
+      properties:
+        name:
+          type: string
+          description: Updated sensor name
+          maxLength: 100
+        description:
+          type: string
+          description: Updated sensor description
+          maxLength: 500
+        status:
+          $ref: '#/components/schemas/SensorStatus'
+        location:
+          $ref: '#/components/schemas/Coordinates'
+        metadata:
+          type: object
+          description: Updated metadata (replaces existing)
+          additionalProperties:
+            type: string
+        battery_level:
+          type: number
+          format: double
+          description: Updated battery percentage
+          minimum: 0.0
+          maximum: 100.0
+        firmware_version:
+          type: string
+          description: Updated firmware version
+          maxLength: 50
+
+    ListSensorsResponse:
+      type: object
+      description: Paginated list of sensors
+      required:
+        - sensors
+        - pagination
+      properties:
+        sensors:
+          type: array
+          items:
+            $ref: '#/components/schemas/Sensor'
+        pagination:
+          $ref: '#/components/schemas/PaginationResponse'
+
+    PaginationResponse:
+      type: object
+      description: Pagination metadata
+      required:
+        - has_more
+      properties:
+        next_page_token:
+          type: string
+          description: Token for retrieving the next page
+        total_count:
+          type: integer
+          description: Total number of items available
+          example: 1250
+        has_more:
+          type: boolean
+          description: Whether more pages are available
+          example: true
+
+    SearchSensorsRequest:
+      type: object
+      description: Advanced spatial search request
+      required:
+        - spatial_query
+      properties:
+        spatial_query:
+          $ref: '#/components/schemas/SpatialQuery'
+        filters:
+          $ref: '#/components/schemas/SensorFilters'
+        owner_id:
+          type: string
+          description: Filter by owner ID
+          example: "weather-team"
+        pagination:
+          $ref: '#/components/schemas/PaginationRequest'
+
+    SpatialQuery:
+      type: object
+      description: Spatial query criteria (exactly one must be specified)
+      properties:
+        bounding_box:
+          $ref: '#/components/schemas/BoundingBox'
+        radius_search:
+          $ref: '#/components/schemas/RadiusSearch'
+        polygon_search:
+          $ref: '#/components/schemas/PolygonSearch'
+
+    BoundingBox:
+      type: object
+      description: Rectangular geographic area
+      required:
+        - southwest
+        - northeast
+      properties:
+        southwest:
+          $ref: '#/components/schemas/Coordinates'
+        northeast:
+          $ref: '#/components/schemas/Coordinates'
+
+    RadiusSearch:
+      type: object
+      description: Circular search area
+      required:
+        - center
+        - radius_km
+      properties:
+        center:
+          $ref: '#/components/schemas/Coordinates'
+        radius_km:
+          type: number
+          format: double
+          description: Search radius in kilometers
+          minimum: 0.1
+          maximum: 1000.0
+          example: 5.0
+
+    PolygonSearch:
+      type: object
+      description: Polygonal search area
+      required:
+        - vertices
+      properties:
+        vertices:
+          type: array
+          description: Polygon vertices in order (first and last should be the same for closed polygon)
+          minItems: 4
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/Coordinates'
+
+    SensorFilters:
+      type: object
+      description: Additional filters for search queries
+      properties:
+        status:
+          $ref: '#/components/schemas/SensorStatus'
+        type:
+          $ref: '#/components/schemas/SensorType'
+        min_battery_level:
+          type: number
+          format: double
+          description: Minimum battery level percentage
+          minimum: 0.0
+          maximum: 100.0
+
+    SearchSensorsResponse:
+      type: object
+      description: Spatial search results
+      required:
+        - sensors
+        - pagination
+      properties:
+        sensors:
+          type: array
+          items:
+            $ref: '#/components/schemas/SensorWithDistance'
+        pagination:
+          $ref: '#/components/schemas/PaginationResponse'
+
+    SensorWithDistance:
+      allOf:
+        - $ref: '#/components/schemas/Sensor'
+        - type: object
+          properties:
+            distance_km:
+              type: number
+              format: double
+              description: Distance from query point in kilometers
+              example: 2.34
+
+    NearestSensorsResponse:
+      type: object
+      description: Nearest sensor search results
+      required:
+        - sensors
+      properties:
+        sensors:
+          type: array
+          items:
+            $ref: '#/components/schemas/SensorWithDistance'
+
+    PaginationRequest:
+      type: object
+      description: Pagination parameters
+      properties:
+        page_size:
+          type: integer
+          description: Number of items per page
+          minimum: 1
+          maximum: 1000
+          default: 50
+        page_token:
+          type: string
+          description: Token for pagination continuation
+
+    HealthResponse:
+      type: object
+      description: Service health status
+      required:
+        - status
+        - version
+        - uptime_seconds
+        - checks
+      properties:
+        status:
+          type: string
+          description: Overall service health status
+          enum:
+            - "healthy"
+            - "degraded" 
+            - "unhealthy"
+          example: "healthy"
+        version:
+          type: string
+          description: Service version
+          example: "v1.0.0"
+        uptime_seconds:
+          type: integer
+          format: int64
+          description: Service uptime in seconds
+          example: 3600
+        checks:
+          type: object
+          description: Individual component health checks
+          additionalProperties:
+            type: string
+          example:
+            database: "healthy"
+            redis: "healthy"
+
+    ErrorResponse:
+      type: object
+      description: Standard error response
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          description: Human-readable error message
+          example: "Sensor not found"
+        code:
+          type: string
+          description: Machine-readable error code
+          example: "SENSOR_NOT_FOUND"
+        details:
+          type: object
+          description: Additional error details
+          additionalProperties: true
+
+tags:
+  - name: Health
+    description: Service health monitoring and status checks
+  - name: Sensors
+    description: GPS sensor CRUD operations and management
+  - name: Spatial Queries
+    description: Geographic search and nearest neighbor operations

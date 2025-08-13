@@ -6,6 +6,8 @@ go_library(
     name = "conf",
     srcs = [
         "debug.go",
+        "defaults.go",
+        "env_mapping.go",
         "environment.go",
         "loader.go",
         "validate.go",
