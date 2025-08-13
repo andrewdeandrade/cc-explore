@@ -51,6 +51,7 @@ func (cl *ConfigLoader) LoadConfig(configPath string) (*Bootstrap, error) {
 	c := config.New(
 		config.WithSource(
 			file.NewSource(configPath),  // Load file first (base configuration)
+			env.NewSource(""),           // Load environment variables without prefix for debugging
 			env.NewSource(EnvPrefix),    // Load environment variables second (should override file)
 		),
 	)
@@ -223,8 +224,13 @@ func (cl *ConfigLoader) dumpConfigMap(configMap map[string]config.Value, prefix 
 
 // mapEnvironmentVariables handles mapping flat environment variables to nested config structure
 func (cl *ConfigLoader) mapEnvironmentVariables(c config.Config, bc *Bootstrap) {
+	// Debug: check what environment variables kratos loaded
+	cl.helper.Infow("Debugging environment variable mapping",
+		"available_keys", "checking DATA_DATABASE_SOURCE and DATA_REDIS_ADDR")
+	
 	// Map database source from flat env var to nested structure
 	if dbSourceValue := c.Value("DATA_DATABASE_SOURCE"); dbSourceValue != nil {
+		cl.helper.Infow("Found DATA_DATABASE_SOURCE value", "has_value", true)
 		if dbSourceStr, err := dbSourceValue.String(); err == nil && dbSourceStr != "" {
 			// Ensure nested structure exists
 			if bc.Data == nil {
@@ -240,7 +246,12 @@ func (cl *ConfigLoader) mapEnvironmentVariables(c config.Config, bc *Bootstrap) 
 				"env_key", "DATA_DATABASE_SOURCE", 
 				"config_path", "data.database.source", 
 				"value_length", len(dbSourceStr))
+		} else {
+			cl.helper.Warnw("DATA_DATABASE_SOURCE is empty or failed to convert to string", 
+				"error", err, "empty_check", dbSourceStr == "")
 		}
+	} else {
+		cl.helper.Warnw("DATA_DATABASE_SOURCE value not found", "value_is_nil", true)
 	}
 
 	// Map Redis address from flat env var to nested structure  

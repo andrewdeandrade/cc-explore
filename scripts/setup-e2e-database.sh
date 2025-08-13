@@ -72,101 +72,24 @@ wait_for_database() {
     print_success "Database is ready"
 }
 
-# Clean and recreate database schema
+# Clean existing test data
 setup_clean_database() {
-    print_status "Setting up clean database schema..."
+    print_status "Cleaning existing test data..."
     
-    # Drop all tables if they exist
+    # Clean existing test data, but preserve schema (which is created by init scripts)
     PGPASSWORD="$DB_PASSWORD" "$PSQL_CMD" -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" << 'EOF'
--- Enable PostGIS extension
-CREATE EXTENSION IF NOT EXISTS postgis;
+-- Clean up any existing test data
+DELETE FROM sensors WHERE metadata->>'environment' = 'e2e';
 
--- Drop all tables (cascade to handle foreign keys)
-DROP TABLE IF EXISTS sensors CASCADE;
-DROP TABLE IF EXISTS sensor_data CASCADE;
-DROP TABLE IF EXISTS sensor_updates CASCADE;
-
--- Create sensors table with PostGIS support
-CREATE TABLE sensors (
-    id UUID PRIMARY KEY,
-    name VARCHAR(255) NOT NULL,
-    description TEXT,
-    type VARCHAR(50) NOT NULL,
-    location GEOMETRY(POINT, 4326) NOT NULL,
-    owner_id VARCHAR(255) NOT NULL,
-    metadata JSONB,
-    battery_level FLOAT,
-    firmware_version VARCHAR(50),
-    status VARCHAR(50) DEFAULT 'active',
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-    version INTEGER DEFAULT 1
-);
-
--- Create spatial index for efficient location queries
-CREATE INDEX idx_sensors_location ON sensors USING GIST (location);
-
--- Create other useful indexes
-CREATE INDEX idx_sensors_owner_id ON sensors (owner_id);
-CREATE INDEX idx_sensors_type ON sensors (type);
-CREATE INDEX idx_sensors_status ON sensors (status);
-CREATE INDEX idx_sensors_created_at ON sensors (created_at);
-
--- Create sensor_data table for telemetry data
-CREATE TABLE sensor_data (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    sensor_id UUID NOT NULL REFERENCES sensors(id) ON DELETE CASCADE,
-    timestamp TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-    data JSONB NOT NULL,
-    location GEOMETRY(POINT, 4326),
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-);
-
--- Create indexes for sensor_data
-CREATE INDEX idx_sensor_data_sensor_id ON sensor_data (sensor_id);
-CREATE INDEX idx_sensor_data_timestamp ON sensor_data (timestamp);
-CREATE INDEX idx_sensor_data_location ON sensor_data USING GIST (location);
-
--- Create sensor_updates table for tracking changes
-CREATE TABLE sensor_updates (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    sensor_id UUID NOT NULL REFERENCES sensors(id) ON DELETE CASCADE,
-    field_name VARCHAR(255) NOT NULL,
-    old_value JSONB,
-    new_value JSONB,
-    updated_by VARCHAR(255),
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-);
-
--- Create indexes for sensor_updates
-CREATE INDEX idx_sensor_updates_sensor_id ON sensor_updates (sensor_id);
-CREATE INDEX idx_sensor_updates_updated_at ON sensor_updates (updated_at);
-
--- Create trigger to update updated_at timestamp
-CREATE OR REPLACE FUNCTION update_updated_at_column()
-RETURNS TRIGGER AS $$
-BEGIN
-    NEW.updated_at = NOW();
-    NEW.version = OLD.version + 1;
-    RETURN NEW;
-END;
-$$ language 'plpgsql';
-
-CREATE TRIGGER update_sensors_updated_at 
-    BEFORE UPDATE ON sensors 
-    FOR EACH ROW 
-    EXECUTE FUNCTION update_updated_at_column();
-
--- Grant permissions to service user for E2E tests
--- The service user needs full permissions for E2E test operations
-GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO gridtelemetry_service;
-GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO gridtelemetry_service;
+-- Verify that schema exists and is accessible
+SELECT COUNT(*) as table_count FROM information_schema.tables 
+WHERE table_schema = 'public' AND table_name = 'sensors';
 EOF
 
     if [ $? -eq 0 ]; then
-        print_success "Database schema created successfully"
+        print_success "Database cleaned successfully"
     else
-        print_error "Failed to create database schema"
+        print_error "Failed to clean database"
         return 1
     fi
 }
@@ -176,11 +99,11 @@ insert_test_data() {
     print_status "Inserting test data for E2E tests..."
     
     PGPASSWORD="$DB_PASSWORD" "$PSQL_CMD" -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" << 'EOF'
--- Insert test sensors for E2E testing
+-- Insert test sensors for E2E testing using correct enum values
 INSERT INTO sensors (id, name, description, type, location, owner_id, metadata, status) VALUES
-(gen_random_uuid(), 'TestSensor1', 'Test sensor in San Francisco', 'GPS_TRACKER', ST_SetSRID(ST_MakePoint(-122.4194, 37.7749), 4326), 'test-owner-1', '{"test": true, "environment": "e2e"}', 'active'),
-(gen_random_uuid(), 'TestSensor2', 'Test sensor in New York', 'GPS_TRACKER', ST_SetSRID(ST_MakePoint(-74.0060, 40.7128), 4326), 'test-owner-1', '{"test": true, "environment": "e2e"}', 'active'),
-(gen_random_uuid(), 'TestSensor3', 'Test sensor in Los Angeles', 'WEATHER_STATION', ST_SetSRID(ST_MakePoint(-118.2437, 34.0522), 4326), 'test-owner-2', '{"test": true, "environment": "e2e"}', 'active');
+(gen_random_uuid(), 'TestSensor1', 'Test sensor in San Francisco', 'gps_tracker', ST_SetSRID(ST_MakePoint(-122.4194, 37.7749), 4326), 'test-owner-1', '{"test": true, "environment": "e2e"}', 'active'),
+(gen_random_uuid(), 'TestSensor2', 'Test sensor in New York', 'gps_tracker', ST_SetSRID(ST_MakePoint(-74.0060, 40.7128), 4326), 'test-owner-1', '{"test": true, "environment": "e2e"}', 'active'),
+(gen_random_uuid(), 'TestSensor3', 'Test sensor in Los Angeles', 'weather_station', ST_SetSRID(ST_MakePoint(-118.2437, 34.0522), 4326), 'test-owner-2', '{"test": true, "environment": "e2e"}', 'active');
 EOF
 
     if [ $? -eq 0 ]; then
@@ -248,7 +171,7 @@ main() {
     
     wait_for_database
     setup_clean_database
-    insert_test_data
+    insert_test_data  
     verify_setup
     
     print_success "E2E database setup completed successfully!"
