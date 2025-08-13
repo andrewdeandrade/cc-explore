@@ -13,7 +13,7 @@ server:
 data:
   database:
     driver: postgres
-    # Database source MUST be provided via GRIDTELEMETRY_DATA_DATABASE_SOURCE environment variable
+    # Database source MUST be provided via environment variables
     # source field is intentionally omitted - will be loaded from environment variables
     max_idle_conns: 10
     max_open_conns: 100

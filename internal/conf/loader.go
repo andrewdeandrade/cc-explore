@@ -11,6 +11,14 @@ import (
 	"github.com/go-kratos/kratos/v2/log"
 )
 
+// truncateString truncates a string to a maximum length with ellipsis
+func truncateString(s string, maxLen int) string {
+	if len(s) <= maxLen {
+		return s
+	}
+	return s[:maxLen] + "..."
+}
+
 const (
 	// EnvPrefix is the standard environment variable prefix for all GridTelemetry configuration
 	EnvPrefix = "GRIDTELEMETRY_"
@@ -51,8 +59,7 @@ func (cl *ConfigLoader) LoadConfig(configPath string) (*Bootstrap, error) {
 	c := config.New(
 		config.WithSource(
 			file.NewSource(configPath),  // Load file first (base configuration)
-			env.NewSource(""),           // Load environment variables without prefix for debugging
-			env.NewSource(EnvPrefix),    // Load environment variables second (should override file)
+			env.NewSource(""),           // Load environment variables without prefix
 		),
 	)
 	
@@ -79,6 +86,12 @@ func (cl *ConfigLoader) LoadConfig(configPath string) (*Bootstrap, error) {
 	// Kratos loads GRIDTELEMETRY_DATA_DATABASE_SOURCE as flat key DATA_DATABASE_SOURCE
 	// but we need it in the nested structure data.database.source
 	cl.mapEnvironmentVariables(c, &bc)
+	
+	// Validate critical configuration is present
+	if err := cl.validateConfiguration(&bc); err != nil {
+		cl.cleanup()
+		return nil, fmt.Errorf("configuration validation failed: %w", err)
+	}
 	
 	return &bc, nil
 }
@@ -304,4 +317,33 @@ func (cl *ConfigLoader) sanitizeCredentials(key string, value any) any {
 	}
 
 	return value
+}
+
+// validateConfiguration ensures that critical configuration values are present
+func (cl *ConfigLoader) validateConfiguration(bc *Bootstrap) error {
+	// Validate database configuration
+	if bc.Data == nil {
+		return fmt.Errorf("data configuration is missing")
+	}
+	
+	if bc.Data.Database == nil {
+		return fmt.Errorf("database configuration is missing")
+	}
+	
+	if bc.Data.Database.Source == "" {
+		cl.helper.Errorf("Database source is empty after configuration loading")
+		cl.helper.Errorf("Available environment variables should include GRIDTELEMETRY_DATA_DATABASE_SOURCE or DATA_DATABASE_SOURCE")
+		return fmt.Errorf("database source is required but empty - check environment variable configuration")
+	}
+	
+	// Validate that database source looks like a valid postgres connection
+	if !strings.HasPrefix(bc.Data.Database.Source, "postgres://") {
+		return fmt.Errorf("database source must be a postgres:// URL, got: %s", truncateString(bc.Data.Database.Source, 30))
+	}
+	
+	cl.helper.Infow("Configuration validation passed", 
+		"database_source_length", len(bc.Data.Database.Source),
+		"database_driver", bc.Data.Database.Driver)
+	
+	return nil
 }

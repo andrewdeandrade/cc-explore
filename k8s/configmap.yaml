@@ -18,7 +18,7 @@ data:
     data:
       database:
         driver: postgres
-        source: postgres://gridtelemetry:${DB_PASSWORD}@postgres-service:5432/gridtelemetry?sslmode=require
+        source: postgres://${DB_USER}:${DB_PASSWORD}@postgres-service:5432/gridtelemetry?sslmode=require
       redis:
         addr: redis-service:6379
         read_timeout: 200ms
