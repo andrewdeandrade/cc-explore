@@ -19,6 +19,8 @@ linters:
     - gocritic      # Comprehensive Go source code linter
     - gocyclo       # Cyclomatic complexity
     - mnd           # Magic number detector
+    - nestif        # Reports deeply nested if statements
+    - gocognit      # Cognitive complexity (weights nesting more heavily)
 
 linters-settings:
   govet:
@@ -43,8 +45,18 @@ linters-settings:
       - hugeParam
   
   gocyclo:
-    # Start with a relatively high threshold
-    min-complexity: 15
+    # Make stricter for production code (was 15)
+    min-complexity: 10
+  
+  # Control nesting depth - strict for production code
+  nestif:
+    # Report if statements with 4+ levels of nesting (production limit)
+    min-complexity: 4
+  
+  # Cognitive complexity weights nested constructs more heavily
+  gocognit:
+    # Lower threshold as cognitive complexity grows faster with nesting
+    min-complexity: 8
   
   mnd:
     # Allow common magic numbers that are typically acceptable
@@ -73,24 +85,34 @@ linters-settings:
 issues:
   # Exclude rules for test files
   exclude-rules:
+    # Unit test files - allow deep nesting and higher complexity
     - path: _test\.go
       linters:
         - errcheck
         - unparam
         - gocyclo
         - mnd
+        - nestif      # Allow deep nesting in unit tests
+        - gocognit    # Allow higher cognitive complexity in unit tests
+    
+    # Test utility directories - allow deep nesting
     - path: test/
       linters:
         - errcheck
         - unparam
         - gocyclo
         - mnd
+        - nestif      # Allow deep nesting in test utilities
+        - gocognit    # Allow higher cognitive complexity
+    
+    # E2E tests - moderate restrictions (keep nestif enabled for some control)
     - path: e2e/
       linters:
         - errcheck
         - unparam
-        - gocyclo
         - mnd
+        # Note: gocyclo, nestif, and gocognit are NOT excluded
+        # This means e2e tests get moderate complexity restrictions
     # Exclude generated code from all linting
     - path: ".*\\.pb\\.go$"
       linters:
