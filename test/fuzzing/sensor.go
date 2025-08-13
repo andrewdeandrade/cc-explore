@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	
+
 	"github.com/andrewdeandrade/gridtelemetry/internal/biz"
 )
 
@@ -129,9 +129,9 @@ func FuzzValidSensorStatus() biz.SensorStatus {
 // FuzzValidCoordinates generates valid random GPS coordinates
 func FuzzValidCoordinates() *biz.Coordinates {
 	return &biz.Coordinates{
-		Latitude:  -90.0 + sensorRand.Float64()*180.0,   // -90 to 90
-		Longitude: -180.0 + sensorRand.Float64()*360.0,  // -180 to 180
-		Altitude:  sensorRand.Float64() * 8848.0,        // 0 to Mount Everest height
+		Latitude:  -90.0 + sensorRand.Float64()*180.0,  // -90 to 90
+		Longitude: -180.0 + sensorRand.Float64()*360.0, // -180 to 180
+		Altitude:  sensorRand.Float64() * 8848.0,       // 0 to Mount Everest height
 	}
 }
 
@@ -164,10 +164,10 @@ func FuzzValidOwnerID() string {
 // FuzzValidMetadata generates valid metadata map
 func FuzzValidMetadata() map[string]string {
 	metadata := make(map[string]string)
-	
+
 	keys := []string{"region", "zone", "environment", "project", "version", "team"}
 	values := []string{"us-west", "prod", "staging", "dev", "v1.0", "v2.1", "backend", "frontend"}
-	
+
 	// Add 1-5 random key-value pairs
 	numPairs := 1 + sensorRand.Intn(5)
 	for i := 0; i < numPairs; i++ {
@@ -175,7 +175,7 @@ func FuzzValidMetadata() map[string]string {
 		value := values[sensorRand.Intn(len(values))]
 		metadata[key] = value
 	}
-	
+
 	return metadata
 }
 
@@ -230,10 +230,10 @@ func FuzzValidBoundingBox() *biz.BoundingBox {
 	// Generate two points ensuring southwest is actually southwest of northeast
 	lat1 := -90.0 + sensorRand.Float64()*180.0
 	lng1 := -180.0 + sensorRand.Float64()*360.0
-	
+
 	lat2 := lat1 + sensorRand.Float64()*(90.0-lat1)
 	lng2 := lng1 + sensorRand.Float64()*(180.0-lng1)
-	
+
 	return &biz.BoundingBox{
 		Southwest: &biz.Coordinates{Latitude: lat1, Longitude: lng1},
 		Northeast: &biz.Coordinates{Latitude: lat2, Longitude: lng2},
@@ -253,12 +253,12 @@ func FuzzValidPolygonSearch() *biz.PolygonSearch {
 	// Generate 3-8 vertices for a polygon
 	numVertices := 3 + sensorRand.Intn(6)
 	vertices := make([]*biz.Coordinates, numVertices)
-	
+
 	// Generate vertices roughly in a circle to ensure valid polygon
 	centerLat := -45.0 + sensorRand.Float64()*90.0
 	centerLng := -90.0 + sensorRand.Float64()*180.0
 	radius := 0.1 + sensorRand.Float64()*10.0 // Small radius to keep it valid
-	
+
 	for i := 0; i < numVertices; i++ {
 		angle := float64(i) * 2.0 * 3.14159 / float64(numVertices)
 		lat := centerLat + radius*0.5*sensorRand.Float64() + 0.1*radius*math.Cos(angle) // Add some randomness
@@ -268,7 +268,7 @@ func FuzzValidPolygonSearch() *biz.PolygonSearch {
 			Longitude: lng,
 		}
 	}
-	
+
 	return &biz.PolygonSearch{Vertices: vertices}
 }
 

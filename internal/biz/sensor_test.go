@@ -11,7 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
-	
+
 	"github.com/andrewdeandrade/gridtelemetry/test/helpers"
 )
 
@@ -96,12 +96,12 @@ func generateValidSensorType() SensorType {
 }
 
 // generateInvalidSensorType generates an invalid sensor type based on type
-//nolint:unparam // Test helper designed to always return SensorTypeUnspecified
 func generateInvalidSensorType(invalidType InvalidSensorTypeType) SensorType {
 	switch invalidType {
 	case InvalidSensorTypeUnspecified:
 		return SensorTypeUnspecified
 	default:
+		// For any unknown/future invalid types, return unspecified
 		return SensorTypeUnspecified
 	}
 }
@@ -109,9 +109,9 @@ func generateInvalidSensorType(invalidType InvalidSensorTypeType) SensorType {
 // generateValidCoordinates generates valid random GPS coordinates
 func generateValidCoordinates() *Coordinates {
 	return &Coordinates{
-		Latitude:  -90.0 + testRand.Float64()*180.0,   // -90 to 90
-		Longitude: -180.0 + testRand.Float64()*360.0,  // -180 to 180
-		Altitude:  testRand.Float64() * 1000.0,        // 0 to 1000m
+		Latitude:  -90.0 + testRand.Float64()*180.0,  // -90 to 90
+		Longitude: -180.0 + testRand.Float64()*360.0, // -180 to 180
+		Altitude:  testRand.Float64() * 1000.0,       // 0 to 1000m
 	}
 }
 
@@ -181,7 +181,6 @@ func generateValidBoundingBox() *BoundingBox {
 		Northeast: &Coordinates{Latitude: 37.7849, Longitude: -122.4094},
 	}
 }
-
 
 // Random generator for tests
 var testRand = rand.New(rand.NewSource(time.Now().UnixNano()))
@@ -346,11 +345,11 @@ func TestSensorUsecase_CreateSensor(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := &MockSensorRepo{}
 			tt.setupMock(repo)
-			
+
 			uc := NewSensorUsecase(repo, helpers.NewFakeKratosLogger())
-			
+
 			result, err := uc.CreateSensor(context.Background(), tt.input)
-			
+
 			assert.Equal(t, tt.expectedErr, err)
 			if tt.expectedErr == nil {
 				assert.NotNil(t, result)
@@ -361,7 +360,7 @@ func TestSensorUsecase_CreateSensor(t *testing.T) {
 			} else {
 				assert.Nil(t, result)
 			}
-			
+
 			repo.AssertExpectations(t)
 		})
 	}
@@ -406,18 +405,18 @@ func TestSensorUsecase_GetSensor(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := &MockSensorRepo{}
 			tt.setupMock(repo)
-			
+
 			uc := NewSensorUsecase(repo, helpers.NewFakeKratosLogger())
-			
+
 			result, err := uc.GetSensor(context.Background(), tt.sensorID)
-			
+
 			assert.Equal(t, tt.expectedErr, err)
 			if tt.expectedErr == nil {
 				assert.NotNil(t, result)
 			} else {
 				assert.Nil(t, result)
 			}
-			
+
 			repo.AssertExpectations(t)
 		})
 	}
@@ -470,18 +469,18 @@ func TestSensorUsecase_UpdateSensor(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := &MockSensorRepo{}
 			tt.setupMock(repo)
-			
+
 			uc := NewSensorUsecase(repo, helpers.NewFakeKratosLogger())
-			
+
 			result, err := uc.UpdateSensor(context.Background(), tt.updates)
-			
+
 			assert.Equal(t, tt.expectedErr, err)
 			if tt.expectedErr == nil {
 				assert.NotNil(t, result)
 			} else {
 				assert.Nil(t, result)
 			}
-			
+
 			repo.AssertExpectations(t)
 		})
 	}
@@ -517,13 +516,13 @@ func TestSensorUsecase_DeleteSensor(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := &MockSensorRepo{}
 			tt.setupMock(repo)
-			
+
 			uc := NewSensorUsecase(repo, helpers.NewFakeKratosLogger())
-			
+
 			err := uc.DeleteSensor(context.Background(), tt.sensorID)
-			
+
 			assert.Equal(t, tt.expectedErr, err)
-			
+
 			repo.AssertExpectations(t)
 		})
 	}
@@ -575,18 +574,18 @@ func TestSensorUsecase_ListSensors(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := &MockSensorRepo{}
 			tt.setupMock(repo)
-			
+
 			uc := NewSensorUsecase(repo, helpers.NewFakeKratosLogger())
-			
+
 			result, err := uc.ListSensors(context.Background(), tt.filters)
-			
+
 			assert.Equal(t, tt.expectedErr, err)
 			if tt.expectedErr == nil {
 				assert.NotNil(t, result)
 			} else {
 				assert.Nil(t, result)
 			}
-			
+
 			repo.AssertExpectations(t)
 		})
 	}
@@ -619,7 +618,7 @@ func TestSensorUsecase_SearchSensors(t *testing.T) {
 			expectedErr: nil,
 		},
 		{
-			name: "validation error - no spatial query specified",
+			name:  "validation error - no spatial query specified",
 			query: &SpatialQuery{
 				// All fields nil
 			},
@@ -637,18 +636,18 @@ func TestSensorUsecase_SearchSensors(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := &MockSensorRepo{}
 			tt.setupMock(repo)
-			
+
 			uc := NewSensorUsecase(repo, helpers.NewFakeKratosLogger())
-			
+
 			result, err := uc.SearchSensors(context.Background(), tt.query, tt.filters)
-			
+
 			assert.Equal(t, tt.expectedErr, err)
 			if tt.expectedErr == nil {
 				assert.NotNil(t, result)
 			} else {
 				assert.Nil(t, result)
 			}
-			
+
 			repo.AssertExpectations(t)
 		})
 	}

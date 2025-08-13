@@ -5,9 +5,9 @@ import (
 	"errors"
 	"strings"
 	"time"
-	
+
 	"google.golang.org/protobuf/types/known/timestamppb"
-	
+
 	pb "github.com/andrewdeandrade/gridtelemetry/api/v1/proto"
 	"github.com/andrewdeandrade/gridtelemetry/internal/biz"
 )
@@ -34,7 +34,7 @@ func convertSensorToProto(sensor *biz.Sensor) *pb.Sensor {
 		FirmwareVersion: sensor.FirmwareVersion,
 		OwnerId:         sensor.OwnerID,
 	}
-	
+
 	if sensor.Location != nil {
 		pbSensor.Location = &pb.Coordinates{
 			Latitude:  sensor.Location.Latitude,
@@ -42,7 +42,7 @@ func convertSensorToProto(sensor *biz.Sensor) *pb.Sensor {
 			Altitude:  sensor.Location.Altitude,
 		}
 	}
-	
+
 	return pbSensor
 }
 
@@ -56,13 +56,13 @@ func convertErrorToResponseWithContext(ctx context.Context, err error) *pb.Error
 	if err == nil {
 		return nil
 	}
-	
+
 	// Extract request ID from context if available
 	requestID := extractRequestID(ctx)
-	
+
 	// Determine error type and code based on error
 	errorType, errorCode := classifyError(err)
-	
+
 	return &pb.ErrorResponse{
 		Errors: []*pb.ErrorDetail{
 			{
@@ -82,7 +82,7 @@ func extractRequestID(ctx context.Context) string {
 	if requestID, ok := ctx.Value(requestIDContextKey).(string); ok {
 		return requestID
 	}
-	
+
 	// Generate a basic request ID if not found
 	return generateBasicRequestID()
 }
@@ -98,7 +98,7 @@ func classifyError(err error) (pb.ErrorType, string) {
 	if err == nil {
 		return pb.ErrorType_ERROR_TYPE_GENERIC, "UNKNOWN"
 	}
-	
+
 	// Check for specific business errors
 	var bizErr *biz.BusinessError
 	if errors.As(err, &bizErr) {
@@ -113,7 +113,7 @@ func classifyError(err error) (pb.ErrorType, string) {
 			return pb.ErrorType_ERROR_TYPE_GENERIC, bizErr.Code
 		}
 	}
-	
+
 	// Check error message for common patterns as fallback
 	errMsg := err.Error()
 	switch {
@@ -146,7 +146,7 @@ func convertStatusesToBiz(statuses []pb.SensorStatus) []biz.SensorStatus {
 	if len(statuses) == 0 {
 		return nil
 	}
-	
+
 	result := make([]biz.SensorStatus, len(statuses))
 	for i, status := range statuses {
 		result[i] = biz.SensorStatus(status)
@@ -159,7 +159,7 @@ func convertTypesToBiz(types []pb.SensorType) []biz.SensorType {
 	if len(types) == 0 {
 		return nil
 	}
-	
+
 	result := make([]biz.SensorType, len(types))
 	for i, sensorType := range types {
 		result[i] = biz.SensorType(sensorType)

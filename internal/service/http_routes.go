@@ -5,12 +5,11 @@ import (
 	"strconv"
 	"strings"
 
-	kratoshttp "github.com/go-kratos/kratos/v2/transport/http"
 	"github.com/go-kratos/kratos/v2/log"
-	
+	kratoshttp "github.com/go-kratos/kratos/v2/transport/http"
+
 	pb "github.com/andrewdeandrade/gridtelemetry/api/v1/proto"
 )
-
 
 // RegisterHTTPRoutes registers basic HTTP routes for e2e testing using kratos best practices
 func RegisterHTTPRoutes(
@@ -20,40 +19,39 @@ func RegisterHTTPRoutes(
 ) {
 	logger := log.GetLogger()
 	helper := log.NewHelper(logger)
-	
+
 	// Create a router for API routes - following kratos example pattern
-	r := httpServer.Route("/")
-	
+	router := httpServer.Route("/")
+
 	// Health endpoint - direct registration
-	r.GET("/health", func(ctx kratoshttp.Context) error {
+	router.GET("/health", func(ctx kratoshttp.Context) error {
 		healthReq := &pb.HealthRequest{}
 		resp, err := healthService.Check(ctx, healthReq)
 		if err != nil {
 			return err
 		}
-		
+
 		response := map[string]interface{}{
-			"status": "healthy",
-			"version": resp.Version,
+			"status":         "healthy",
+			"version":        resp.Version,
 			"uptime_seconds": resp.UptimeSeconds,
-			"checks": resp.Checks,
+			"checks":         resp.Checks,
 		}
-		
+
 		return ctx.JSON(http.StatusOK, response)
 	})
 
-
 	// Register SPECIFIC routes FIRST (before parameterized routes)
-	r.GET("/sensors/nearest", handleNearestSensorKratos(sensorService, helper))
-	
-	// Register collection creation endpoint  
-	r.POST("/sensors", handleCreateSensorKratos(sensorService, helper))
-	
+	router.GET("/sensors/nearest", handleNearestSensorKratos(sensorService, helper))
+
+	// Register collection creation endpoint
+	router.POST("/sensors", handleCreateSensorKratos(sensorService, helper))
+
 	// Use {id} syntax matching the kratos examples exactly
-	r.GET("/sensors/{id}", func(ctx kratoshttp.Context) error {
+	router.GET("/sensors/{id}", func(ctx kratoshttp.Context) error {
 		// Extract sensor ID from path parameter using kratos context
 		sensorID := ctx.Vars().Get("id")
-		
+
 		if sensorID == "" {
 			return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Sensor ID required"})
 		}
@@ -77,12 +75,12 @@ func RegisterHTTPRoutes(
 			httpResponse := convertSensorToHTTPResponse(result.Sensor)
 			return ctx.JSON(http.StatusOK, httpResponse)
 		}
-		
+
 		return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": "Unexpected response type"})
 	})
-	
-	r.PUT("/sensors/{id}", handleUpdateSensorKratos(sensorService, helper))
-	r.DELETE("/sensors/{id}", handleDeleteSensorKratos(sensorService, helper))
+
+	router.PUT("/sensors/{id}", handleUpdateSensorKratos(sensorService, helper))
+	router.DELETE("/sensors/{id}", handleDeleteSensorKratos(sensorService, helper))
 }
 
 // Kratos-style handler functions that return kratoshttp.HandlerFunc
@@ -90,11 +88,11 @@ func RegisterHTTPRoutes(
 func handleCreateSensorKratos(service *SensorService, helper *log.Helper) kratoshttp.HandlerFunc {
 	return func(ctx kratoshttp.Context) error {
 		helper.Infow("HTTP POST request received", "path", "/sensors", "method", http.MethodPost)
-		
+
 		var reqBody struct {
-			Name        string  `json:"name"`
-			Description string  `json:"description"`
-			Type        string  `json:"type"`
+			Name        string `json:"name"`
+			Description string `json:"description"`
+			Type        string `json:"type"`
 			Location    struct {
 				Latitude  float64 `json:"latitude"`
 				Longitude float64 `json:"longitude"`
@@ -149,22 +147,20 @@ func handleCreateSensorKratos(service *SensorService, helper *log.Helper) kratos
 			httpResponse := convertSensorToHTTPResponse(result.Sensor)
 			return ctx.JSON(http.StatusCreated, httpResponse)
 		}
-		
+
 		return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": "Unexpected response type"})
 	}
 }
-
-
 
 func handleUpdateSensorKratos(service *SensorService, helper *log.Helper) kratoshttp.HandlerFunc {
 	return func(ctx kratoshttp.Context) error {
 		// Extract sensor ID from path parameter using kratos context
 		sensorID := ctx.Vars().Get("id")
-		
-		helper.Infow("HTTP PUT request received for individual sensor", 
+
+		helper.Infow("HTTP PUT request received for individual sensor",
 			"method", http.MethodPut,
 			"sensor_id", sensorID)
-		
+
 		if sensorID == "" {
 			return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Sensor ID required"})
 		}
@@ -177,9 +173,9 @@ func handleUpdateSensorKratos(service *SensorService, helper *log.Helper) kratos
 				Longitude float64 `json:"longitude"`
 				Altitude  float64 `json:"altitude"`
 			} `json:"location,omitempty"`
-			BatteryLevel     *float64          `json:"battery_level,omitempty"`
-			FirmwareVersion  *string           `json:"firmware_version,omitempty"`
-			Metadata         map[string]string `json:"metadata,omitempty"`
+			BatteryLevel    *float64          `json:"battery_level,omitempty"`
+			FirmwareVersion *string           `json:"firmware_version,omitempty"`
+			Metadata        map[string]string `json:"metadata,omitempty"`
 		}
 
 		if err := ctx.Bind(&reqBody); err != nil {
@@ -229,7 +225,7 @@ func handleUpdateSensorKratos(service *SensorService, helper *log.Helper) kratos
 			httpResponse := convertSensorToHTTPResponse(result.Sensor)
 			return ctx.JSON(http.StatusOK, httpResponse)
 		}
-		
+
 		return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": "Unexpected response type"})
 	}
 }
@@ -238,11 +234,11 @@ func handleDeleteSensorKratos(service *SensorService, helper *log.Helper) kratos
 	return func(ctx kratoshttp.Context) error {
 		// Extract sensor ID from path parameter using kratos context
 		sensorID := ctx.Vars().Get("id")
-		
-		helper.Infow("HTTP DELETE request received for individual sensor", 
+
+		helper.Infow("HTTP DELETE request received for individual sensor",
 			"method", http.MethodDelete,
 			"sensor_id", sensorID)
-		
+
 		if sensorID == "" {
 			return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Sensor ID required"})
 		}
@@ -264,38 +260,38 @@ func handleDeleteSensorKratos(service *SensorService, helper *log.Helper) kratos
 		case *pb.DeleteSensorResponse_Success:
 			return ctx.JSON(http.StatusNoContent, nil)
 		}
-		
+
 		return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": "Unexpected response type"})
 	}
 }
 
 func handleNearestSensorKratos(service *SensorService, helper *log.Helper) kratoshttp.HandlerFunc {
 	return func(ctx kratoshttp.Context) error {
-		helper.Infow("HTTP GET request received for nearest sensor", 
+		helper.Infow("HTTP GET request received for nearest sensor",
 			"method", http.MethodGet)
-		
+
 		// Parse query parameters
 		queryParams := ctx.Query()
 		latStr := queryParams.Get("lat")
 		lngStr := queryParams.Get("lng")
-		
+
 		if latStr == "" || lngStr == "" {
 			return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "lat and lng query parameters are required"})
 		}
-		
+
 		lat, err := strconv.ParseFloat(latStr, 64)
 		if err != nil {
 			return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid latitude value"})
 		}
-		
+
 		lng, err := strconv.ParseFloat(lngStr, 64)
 		if err != nil {
 			return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid longitude value"})
 		}
-		
+
 		// Use a radius search to find nearby sensors, then find the nearest one
 		searchRadius := 100000.0 // 100km in meters
-		
+
 		grpcReq := &pb.SearchSensorsRequest{
 			Query: &pb.SearchSensorsRequest_RadiusSearch{
 				RadiusSearch: &pb.RadiusSearch{
@@ -307,12 +303,12 @@ func handleNearestSensorKratos(service *SensorService, helper *log.Helper) krato
 				},
 			},
 		}
-		
+
 		resp, err := service.SearchSensors(ctx, grpcReq)
 		if err != nil {
 			return err
 		}
-		
+
 		// Handle potential error response
 		switch result := resp.Result.(type) {
 		case *pb.SearchSensorsResponse_Error:
@@ -322,48 +318,46 @@ func handleNearestSensorKratos(service *SensorService, helper *log.Helper) krato
 			if len(sensors) == 0 {
 				return ctx.JSON(http.StatusNotFound, map[string]string{"error": "No sensors found"})
 			}
-			
+
 			// Find the nearest sensor by calculating distances
 			var nearestSensor *pb.Sensor
 			minDistance := float64(^uint(0) >> 1) // Max float64
-			
+
 			for _, sensor := range sensors {
 				if sensor.Location == nil {
 					continue
 				}
-				
+
 				// Simple distance calculation (not accounting for Earth's curvature)
 				deltaLat := sensor.Location.Latitude - lat
 				deltaLng := sensor.Location.Longitude - lng
 				distance := deltaLat*deltaLat + deltaLng*deltaLng
-				
+
 				if distance < minDistance {
 					minDistance = distance
 					nearestSensor = sensor
 				}
 			}
-			
+
 			if nearestSensor == nil {
 				return ctx.JSON(http.StatusNotFound, map[string]string{"error": "No valid sensors found"})
 			}
-			
+
 			// Convert protobuf sensor to HTTP response format
 			httpResponse := convertSensorToHTTPResponse(nearestSensor)
 			return ctx.JSON(http.StatusOK, httpResponse)
 		}
-		
+
 		return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": "Unexpected response type"})
 	}
 }
-
-
 
 // getHTTPStatusFromError converts protobuf error to HTTP status code
 func getHTTPStatusFromError(errorResp *pb.ErrorResponse) int {
 	if len(errorResp.Errors) == 0 {
 		return http.StatusInternalServerError
 	}
-	
+
 	switch errorResp.Errors[0].Code {
 	case "VALIDATION_ERROR":
 		return http.StatusBadRequest
@@ -382,14 +376,13 @@ func getHTTPStatusFromError(errorResp *pb.ErrorResponse) int {
 	}
 }
 
-
 // convertSensorToHTTPResponse converts a protobuf sensor to HTTP response format
 func convertSensorToHTTPResponse(sensor *pb.Sensor) map[string]interface{} {
 	response := map[string]interface{}{
 		"uuid": sensor.Id,
 		"name": sensor.Name,
 	}
-	
+
 	if sensor.Location != nil {
 		response["location"] = map[string]float64{
 			"lat": sensor.Location.Latitude,
@@ -399,10 +392,10 @@ func convertSensorToHTTPResponse(sensor *pb.Sensor) map[string]interface{} {
 			response["location"].(map[string]float64)["altitude"] = sensor.Location.Altitude
 		}
 	}
-	
+
 	// Set empty tags array since protobuf Sensor doesn't have tags field
 	response["tags"] = []string{}
-	
+
 	if len(sensor.Metadata) > 0 {
 		// Convert protobuf map to interface{} map for JSON
 		meta := make(map[string]interface{})
@@ -411,6 +404,6 @@ func convertSensorToHTTPResponse(sensor *pb.Sensor) map[string]interface{} {
 		}
 		response["meta"] = meta
 	}
-	
+
 	return response
 }

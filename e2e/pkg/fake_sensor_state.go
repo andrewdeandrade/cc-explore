@@ -50,11 +50,11 @@ func (s *FakeSensorState) GetName() string {
 func (s *FakeSensorState) SetName(newName string) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
-	
+
 	oldName := s.name
 	s.name = newName
 	s.lastUpdate = time.Now()
-	
+
 	s.updateHistory = append(s.updateHistory, StateUpdate{
 		Timestamp: s.lastUpdate,
 		Field:     "name",
@@ -74,11 +74,11 @@ func (s *FakeSensorState) GetLocation() *pb.Coordinates {
 func (s *FakeSensorState) SetLocation(newLocation *pb.Coordinates) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
-	
+
 	oldLocation := &pb.Coordinates{Latitude: s.location.Latitude, Longitude: s.location.Longitude, Altitude: s.location.Altitude}
 	s.location = &pb.Coordinates{Latitude: newLocation.Latitude, Longitude: newLocation.Longitude, Altitude: newLocation.Altitude}
 	s.lastUpdate = time.Now()
-	
+
 	s.updateHistory = append(s.updateHistory, StateUpdate{
 		Timestamp: s.lastUpdate,
 		Field:     "location",
@@ -98,11 +98,11 @@ func (s *FakeSensorState) GetTags() []string {
 func (s *FakeSensorState) SetTags(newTags []string) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
-	
+
 	oldTags := append([]string{}, s.tags...)
 	s.tags = append([]string{}, newTags...)
 	s.lastUpdate = time.Now()
-	
+
 	s.updateHistory = append(s.updateHistory, StateUpdate{
 		Timestamp: s.lastUpdate,
 		Field:     "tags",

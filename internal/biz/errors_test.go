@@ -52,9 +52,9 @@ func TestBusinessError_Error(t *testing.T) {
 
 func TestNewValidationError(t *testing.T) {
 	message := "invalid input provided"
-	
+
 	err := NewValidationError(message)
-	
+
 	assert.NotNil(t, err)
 	assert.Equal(t, "VALIDATION_ERROR", err.Code)
 	assert.Equal(t, message, err.Message)
@@ -65,9 +65,9 @@ func TestNewValidationError(t *testing.T) {
 func TestNewBusinessError(t *testing.T) {
 	code := "CUSTOM_ERROR"
 	message := "custom business logic error"
-	
+
 	err := NewBusinessError(code, message)
-	
+
 	assert.NotNil(t, err)
 	assert.Equal(t, code, err.Code)
 	assert.Equal(t, message, err.Message)
@@ -78,9 +78,9 @@ func TestNewBusinessError(t *testing.T) {
 func TestNewGenericError(t *testing.T) {
 	code := "SYSTEM_ERROR"
 	message := "system level error"
-	
+
 	err := NewGenericError(code, message)
-	
+
 	assert.NotNil(t, err)
 	assert.Equal(t, code, err.Code)
 	assert.Equal(t, message, err.Message)
@@ -111,7 +111,7 @@ func TestPredefinedErrors(t *testing.T) {
 			assert.Equal(t, tt.expectedCode, tt.err.Code)
 			assert.Equal(t, tt.expectedType, tt.err.Type)
 			assert.NotEmpty(t, tt.err.Message)
-			
+
 			// Test that error message is properly formatted
 			errorStr := tt.err.Error()
 			assert.Contains(t, errorStr, tt.expectedType)
@@ -123,7 +123,7 @@ func TestPredefinedErrors(t *testing.T) {
 func TestBusinessError_AsError(t *testing.T) {
 	// Test that BusinessError implements the error interface
 	var err error = NewValidationError("test validation error")
-	
+
 	assert.NotNil(t, err)
 	assert.Equal(t, "[VALIDATION] VALIDATION_ERROR: test validation error", err.Error())
 }
@@ -145,11 +145,11 @@ func TestErrorMessageConsistency(t *testing.T) {
 		t.Run("consistency_"+err.Code, func(t *testing.T) {
 			// All predefined errors should be BUSINESS type
 			assert.Equal(t, "BUSINESS", err.Type)
-			
+
 			// Error message should be non-empty and lowercase
 			assert.NotEmpty(t, err.Message)
 			assert.Equal(t, err.Message, strings.ToLower(err.Message))
-			
+
 			// Code should be non-empty and uppercase
 			assert.NotEmpty(t, err.Code)
 			assert.Equal(t, err.Code, strings.ToUpper(err.Code))

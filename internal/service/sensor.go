@@ -2,16 +2,17 @@ package service
 
 import (
 	"context"
+	"math"
 
 	"github.com/go-kratos/kratos/v2/log"
-	
+
 	pb "github.com/andrewdeandrade/gridtelemetry/api/v1/proto"
 	"github.com/andrewdeandrade/gridtelemetry/internal/biz"
 )
 
 type SensorService struct {
 	pb.UnimplementedSensorServiceServer
-	
+
 	uc  *biz.SensorUsecase
 	log *log.Helper
 }
@@ -22,14 +23,14 @@ func NewSensorService(uc *biz.SensorUsecase, logger log.Logger) *SensorService {
 		uc:  uc,
 		log: helper,
 	}
-	
+
 	helper.Info("Sensor service initialized successfully")
 	return service
 }
 
 func (s *SensorService) CreateSensor(ctx context.Context, req *pb.CreateSensorRequest) (*pb.CreateSensorResponse, error) {
 	s.log.WithContext(ctx).Infow("CreateSensor called", "name", req.Name, "type", req.Type)
-	
+
 	sensor, err := s.uc.CreateSensor(ctx, &biz.Sensor{
 		Name:        req.Name,
 		Description: req.Description,
@@ -42,7 +43,7 @@ func (s *SensorService) CreateSensor(ctx context.Context, req *pb.CreateSensorRe
 		Metadata: req.Metadata,
 		OwnerID:  req.OwnerId,
 	})
-	
+
 	if err != nil {
 		s.log.WithContext(ctx).Errorw("failed to create sensor", "error", err)
 		return &pb.CreateSensorResponse{
@@ -61,7 +62,7 @@ func (s *SensorService) CreateSensor(ctx context.Context, req *pb.CreateSensorRe
 
 func (s *SensorService) GetSensor(ctx context.Context, req *pb.GetSensorRequest) (*pb.GetSensorResponse, error) {
 	s.log.WithContext(ctx).Infow("GetSensor called", "id", req.Id)
-	
+
 	sensor, err := s.uc.GetSensor(ctx, req.Id)
 	if err != nil {
 		s.log.WithContext(ctx).Errorw("failed to get sensor", "error", err, "id", req.Id)
@@ -81,17 +82,17 @@ func (s *SensorService) GetSensor(ctx context.Context, req *pb.GetSensorRequest)
 
 func (s *SensorService) UpdateSensor(ctx context.Context, req *pb.UpdateSensorRequest) (*pb.UpdateSensorResponse, error) {
 	s.log.WithContext(ctx).Infow("UpdateSensor called", "id", req.Id)
-	
+
 	updates := &biz.SensorUpdates{
 		ID:              req.Id,
-		Name:           stringPointer(req.Name),
-		Description:    stringPointer(req.Description),
-		Status:         (*biz.SensorStatus)(&req.Status),
-		BatteryLevel:   float64Pointer(req.BatteryLevel),
+		Name:            stringPointer(req.Name),
+		Description:     stringPointer(req.Description),
+		Status:          (*biz.SensorStatus)(&req.Status),
+		BatteryLevel:    float64Pointer(req.BatteryLevel),
 		FirmwareVersion: stringPointer(req.FirmwareVersion),
-		Metadata:       req.Metadata,
+		Metadata:        req.Metadata,
 	}
-	
+
 	if req.Location != nil {
 		updates.Location = &biz.Coordinates{
 			Latitude:  req.Location.Latitude,
@@ -99,7 +100,7 @@ func (s *SensorService) UpdateSensor(ctx context.Context, req *pb.UpdateSensorRe
 			Altitude:  req.Location.Altitude,
 		}
 	}
-	
+
 	sensor, err := s.uc.UpdateSensor(ctx, updates)
 	if err != nil {
 		s.log.WithContext(ctx).Errorw("failed to update sensor", "error", err, "id", req.Id)
@@ -119,7 +120,7 @@ func (s *SensorService) UpdateSensor(ctx context.Context, req *pb.UpdateSensorRe
 
 func (s *SensorService) DeleteSensor(ctx context.Context, req *pb.DeleteSensorRequest) (*pb.DeleteSensorResponse, error) {
 	s.log.WithContext(ctx).Infow("DeleteSensor called", "id", req.Id)
-	
+
 	err := s.uc.DeleteSensor(ctx, req.Id)
 	if err != nil {
 		s.log.WithContext(ctx).Errorw("failed to delete sensor", "error", err, "id", req.Id)
@@ -139,7 +140,7 @@ func (s *SensorService) DeleteSensor(ctx context.Context, req *pb.DeleteSensorRe
 
 func (s *SensorService) ListSensors(ctx context.Context, req *pb.ListSensorsRequest) (*pb.ListSensorsResponse, error) {
 	s.log.WithContext(ctx).Infow("ListSensors called", "owner_id", req.OwnerId)
-	
+
 	filters := &biz.SensorFilters{
 		OwnerID:      req.OwnerId,
 		Statuses:     convertStatusesToBiz(req.Statuses),
@@ -149,7 +150,7 @@ func (s *SensorService) ListSensors(ctx context.Context, req *pb.ListSensorsRequ
 		SortBy:       req.SortBy,
 		SortOrder:    biz.SortOrder(req.SortOrder),
 	}
-	
+
 	if req.BoundingBox != nil {
 		filters.BoundingBox = &biz.BoundingBox{
 			Southwest: &biz.Coordinates{
@@ -162,12 +163,12 @@ func (s *SensorService) ListSensors(ctx context.Context, req *pb.ListSensorsRequ
 			},
 		}
 	}
-	
+
 	if req.Pagination != nil {
 		filters.PageSize = req.Pagination.PageSize
 		filters.PageToken = req.Pagination.PageToken
 	}
-	
+
 	result, err := s.uc.ListSensors(ctx, filters)
 	if err != nil {
 		s.log.WithContext(ctx).Errorw("failed to list sensors", "error", err)
@@ -189,8 +190,8 @@ func (s *SensorService) ListSensors(ctx context.Context, req *pb.ListSensorsRequ
 				Sensors: sensors,
 				Pagination: &pb.PaginationResponse{
 					NextPageToken: result.NextPageToken,
-					TotalCount:    int32(result.TotalCount),
-					HasMore:      result.HasMore,
+					TotalCount:    safeInt64ToInt32(result.TotalCount),
+					HasMore:       result.HasMore,
 				},
 			},
 		},
@@ -199,32 +200,32 @@ func (s *SensorService) ListSensors(ctx context.Context, req *pb.ListSensorsRequ
 
 func (s *SensorService) SearchSensors(ctx context.Context, req *pb.SearchSensorsRequest) (*pb.SearchSensorsResponse, error) {
 	s.log.WithContext(ctx).Infow("SearchSensors called")
-	
+
 	query := &biz.SpatialQuery{}
-	
-	switch q := req.Query.(type) {
+
+	switch queryType := req.Query.(type) {
 	case *pb.SearchSensorsRequest_BoundingBox:
 		query.BoundingBox = &biz.BoundingBox{
 			Southwest: &biz.Coordinates{
-				Latitude:  q.BoundingBox.Southwest.Latitude,
-				Longitude: q.BoundingBox.Southwest.Longitude,
+				Latitude:  queryType.BoundingBox.Southwest.Latitude,
+				Longitude: queryType.BoundingBox.Southwest.Longitude,
 			},
 			Northeast: &biz.Coordinates{
-				Latitude:  q.BoundingBox.Northeast.Latitude,
-				Longitude: q.BoundingBox.Northeast.Longitude,
+				Latitude:  queryType.BoundingBox.Northeast.Latitude,
+				Longitude: queryType.BoundingBox.Northeast.Longitude,
 			},
 		}
 	case *pb.SearchSensorsRequest_RadiusSearch:
 		query.RadiusSearch = &biz.RadiusSearch{
 			Center: &biz.Coordinates{
-				Latitude:  q.RadiusSearch.Center.Latitude,
-				Longitude: q.RadiusSearch.Center.Longitude,
+				Latitude:  queryType.RadiusSearch.Center.Latitude,
+				Longitude: queryType.RadiusSearch.Center.Longitude,
 			},
-			RadiusMeters: q.RadiusSearch.RadiusMeters,
+			RadiusMeters: queryType.RadiusSearch.RadiusMeters,
 		}
 	case *pb.SearchSensorsRequest_PolygonSearch:
-		vertices := make([]*biz.Coordinates, len(q.PolygonSearch.Vertices))
-		for i, v := range q.PolygonSearch.Vertices {
+		vertices := make([]*biz.Coordinates, len(queryType.PolygonSearch.Vertices))
+		for i, v := range queryType.PolygonSearch.Vertices {
 			vertices[i] = &biz.Coordinates{
 				Latitude:  v.Latitude,
 				Longitude: v.Longitude,
@@ -234,18 +235,18 @@ func (s *SensorService) SearchSensors(ctx context.Context, req *pb.SearchSensors
 			Vertices: vertices,
 		}
 	}
-	
+
 	filters := &biz.SensorFilters{
 		OwnerID:  req.OwnerId,
 		Statuses: convertStatusesToBiz(req.Statuses),
 		Types:    convertTypesToBiz(req.Types),
 	}
-	
+
 	if req.Pagination != nil {
 		filters.PageSize = req.Pagination.PageSize
 		filters.PageToken = req.Pagination.PageToken
 	}
-	
+
 	result, err := s.uc.SearchSensors(ctx, query, filters)
 	if err != nil {
 		s.log.WithContext(ctx).Errorw("failed to search sensors", "error", err)
@@ -267,8 +268,8 @@ func (s *SensorService) SearchSensors(ctx context.Context, req *pb.SearchSensors
 				Sensors: sensors,
 				Pagination: &pb.PaginationResponse{
 					NextPageToken: result.NextPageToken,
-					TotalCount:    int32(result.TotalCount),
-					HasMore:      result.HasMore,
+					TotalCount:    safeInt64ToInt32(result.TotalCount),
+					HasMore:       result.HasMore,
 				},
 			},
 		},
@@ -277,7 +278,7 @@ func (s *SensorService) SearchSensors(ctx context.Context, req *pb.SearchSensors
 
 func (s *SensorService) UpdateSensorLocation(ctx context.Context, req *pb.UpdateSensorLocationRequest) (*pb.UpdateSensorLocationResponse, error) {
 	s.log.WithContext(ctx).Infow("UpdateSensorLocation called", "id", req.Id)
-	
+
 	updates := &biz.SensorUpdates{
 		ID: req.Id,
 		Location: &biz.Coordinates{
@@ -286,11 +287,11 @@ func (s *SensorService) UpdateSensorLocation(ctx context.Context, req *pb.Update
 			Altitude:  req.Location.Altitude,
 		},
 	}
-	
+
 	if req.BatteryLevel > 0 {
 		updates.BatteryLevel = float64Pointer(req.BatteryLevel)
 	}
-	
+
 	sensor, err := s.uc.UpdateSensor(ctx, updates)
 	if err != nil {
 		s.log.WithContext(ctx).Errorw("failed to update sensor location", "error", err, "id", req.Id)
@@ -310,25 +311,36 @@ func (s *SensorService) UpdateSensorLocation(ctx context.Context, req *pb.Update
 
 func (s *SensorService) BatchUpdateSensors(ctx context.Context, req *pb.BatchUpdateSensorsRequest) (*pb.BatchUpdateSensorsResponse, error) {
 	s.log.WithContext(ctx).Infow("BatchUpdateSensors called", "count", len(req.Updates))
-	
+
 	results := make([]*pb.UpdateSensorResponse, len(req.Updates))
 	successCount := int32(0)
 	failedCount := int32(0)
-	
+
 	for i, update := range req.Updates {
 		result, err := s.UpdateSensor(ctx, update)
 		results[i] = result
-		
+
 		if err != nil || result.GetError() != nil {
 			failedCount++
 		} else {
 			successCount++
 		}
 	}
-	
+
 	return &pb.BatchUpdateSensorsResponse{
-		Results:          results,
+		Results:           results,
 		SuccessfulUpdates: successCount,
-		FailedUpdates:    failedCount,
+		FailedUpdates:     failedCount,
 	}, nil
+}
+
+// safeInt64ToInt32 safely converts int64 to int32, capping at MaxInt32 to prevent overflow
+func safeInt64ToInt32(value int64) int32 {
+	if value > math.MaxInt32 {
+		return math.MaxInt32
+	}
+	if value < math.MinInt32 {
+		return math.MinInt32
+	}
+	return int32(value)
 }

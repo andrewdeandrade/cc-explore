@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/go-kratos/kratos/v2/log"
 	"github.com/andrewdeandrade/gridtelemetry/internal/conf"
+	"github.com/go-kratos/kratos/v2/log"
 )
 
 func TestNewHealthService(t *testing.T) {
@@ -35,15 +35,15 @@ func TestNewHealthService(t *testing.T) {
 func TestHealthService_SetDatabase(t *testing.T) {
 	config := &conf.Health{} // Empty config for testing
 	service := NewHealthService(config, log.DefaultLogger)
-	
+
 	// Initially db should be nil
 	if service.db != nil {
 		t.Error("Expected db to be nil initially")
 	}
-	
+
 	// SetDatabase should be callable (we can't easily test with real DB in unit test)
 	service.SetDatabase(nil)
-	
+
 	// Should still be nil after setting to nil
 	if service.db != nil {
 		t.Error("Expected db to remain nil after SetDatabase(nil)")

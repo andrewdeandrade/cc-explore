@@ -31,7 +31,7 @@ func TestSensorLifecycleHTTP(t *testing.T) {
 	// Setup test environment using dependency injection (following internal/biz/sensor_test.go patterns)
 	// This avoids relying on environment variables and makes tests self-contained
 	endpoints := pkg.NewDefaultE2ETestEndpoints()
-	
+
 	client, err := endpoints.NewFakeSensorClientForTest(logger)
 	require.NoError(t, err, "Failed to create sensor client")
 	defer func() {
@@ -158,7 +158,7 @@ func TestSensorLifecycleHTTP(t *testing.T) {
 			go func(idx int, s *pkg.FakeSensor) {
 				defer wg.Done()
 				logger.Info("Starting parallel behavior simulation", zap.Int("sensor_index", idx))
-				
+
 				// Perform a realistic sequence of operations
 				if err := s.SimulateRealisticBehavior(ctx); err != nil {
 					errorChan <- fmt.Errorf("sensor %d behavior simulation failed: %w", idx, err)

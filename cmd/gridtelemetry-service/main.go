@@ -12,10 +12,10 @@ import (
 	"github.com/go-kratos/kratos/v2/transport/grpc"
 	"github.com/go-kratos/kratos/v2/transport/http"
 
-	"github.com/andrewdeandrade/gridtelemetry/internal/conf"
-	"github.com/andrewdeandrade/gridtelemetry/internal/service"
 	"github.com/andrewdeandrade/gridtelemetry/internal/biz"
+	"github.com/andrewdeandrade/gridtelemetry/internal/conf"
 	"github.com/andrewdeandrade/gridtelemetry/internal/data"
+	"github.com/andrewdeandrade/gridtelemetry/internal/service"
 )
 
 // go build -ldflags "-X main.Version=x.y.z"
@@ -34,7 +34,6 @@ func init() {
 	flag.StringVar(&flagconf, "conf", "configs", "config path, eg: -conf configs or -conf config.yaml")
 }
 
-
 func newApp(logger log.Logger, gs *grpc.Server, hs *http.Server) *kratos.App {
 	return kratos.New(
 		kratos.ID(id),
@@ -51,7 +50,7 @@ func newApp(logger log.Logger, gs *grpc.Server, hs *http.Server) *kratos.App {
 
 func main() {
 	flag.Parse()
-	
+
 	// Step 1: Create config loader with minimal bootstrap logger
 	configLoader := conf.NewConfigLoader()
 	defer func() {
@@ -59,7 +58,7 @@ func main() {
 			fmt.Fprintf(os.Stderr, "Failed to close config loader: %v\n", err)
 		}
 	}()
-	
+
 	// Step 2: Load configuration using config loader
 	bc, err := configLoader.LoadConfig(flagconf)
 	if err != nil {
@@ -82,22 +81,22 @@ func main() {
 		"service.name", Name,
 		"service.version", Version,
 	)
-	
+
 	// Step 4: Update config loader with the properly configured logger
 	configLoader.SetLogger(logger)
-	
+
 	// Log successful configuration parsing with non-sensitive details
 	if bc.Data != nil && bc.Data.Database != nil {
 		// Sanitize the database source for logging
 		sanitizedSource := "[EMPTY]"
 		if bc.Data.Database.Source != "" {
 			// Show just the length and schema for debugging
-			sanitizedSource = fmt.Sprintf("[LENGTH:%d,STARTS_WITH:%s]", 
-				len(bc.Data.Database.Source), 
+			sanitizedSource = fmt.Sprintf("[LENGTH:%d,STARTS_WITH:%s]",
+				len(bc.Data.Database.Source),
 				conf.GetPrefix(bc.Data.Database.Source, 20))
 		}
-		
-		log.Infow("Database configuration loaded successfully", 
+
+		log.Infow("Database configuration loaded successfully",
 			"driver", bc.Data.Database.Driver,
 			"source", sanitizedSource,
 			"max_idle_conns", bc.Data.Database.MaxIdleConns,

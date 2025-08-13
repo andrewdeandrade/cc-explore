@@ -10,25 +10,25 @@ import (
 
 // ValidateConfigFile loads and validates a configuration file using kratos config
 func ValidateConfigFile(configPath string) (*Bootstrap, error) {
-	c := config.New(
+	kratosConfig := config.New(
 		config.WithSource(
 			file.NewSource(configPath),
 		),
 	)
 	defer func() {
-		if err := c.Close(); err != nil {
+		if err := kratosConfig.Close(); err != nil {
 			logger, _ := zap.NewProduction()
 			logger.Warn("Failed to close config in validation", zap.Error(err), zap.String("config_path", configPath))
 			_ = logger.Sync()
 		}
 	}()
 
-	if err := c.Load(); err != nil {
+	if err := kratosConfig.Load(); err != nil {
 		return nil, fmt.Errorf("failed to load config from %s: %w", configPath, err)
 	}
 
 	var bc Bootstrap
-	if err := c.Scan(&bc); err != nil {
+	if err := kratosConfig.Scan(&bc); err != nil {
 		return nil, fmt.Errorf("failed to scan config into Bootstrap: %w", err)
 	}
 
@@ -39,7 +39,7 @@ func ValidateConfigFile(configPath string) (*Bootstrap, error) {
 func ValidateAllConfigurations() error {
 	configs := []string{
 		"configs/config.yaml",
-		"configs/docker.yaml", 
+		"configs/docker.yaml",
 		"configs/e2e.yaml",
 	}
 

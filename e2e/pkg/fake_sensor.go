@@ -57,9 +57,9 @@ func (s *FakeSensor) SelfRegister(ctx context.Context) error {
 		},
 		OwnerID: "test-owner-e2e", // Test owner ID
 		Metadata: map[string]string{
-			"test_sensor":  "true",
-			"created_by":   "fake_sensor_framework",
-			"environment":  "e2e",
+			"test_sensor": "true",
+			"created_by":  "fake_sensor_framework",
+			"environment": "e2e",
 		},
 		Tags: s.state.GetTags(),
 		Meta: map[string]interface{}{

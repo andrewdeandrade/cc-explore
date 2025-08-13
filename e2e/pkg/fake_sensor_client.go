@@ -28,7 +28,7 @@ type HTTPSensorRequest struct {
 	Meta        map[string]interface{} `json:"meta,omitempty"`
 }
 
-// HTTPLocation represents location in HTTP REST format  
+// HTTPLocation represents location in HTTP REST format
 type HTTPLocation struct {
 	Latitude  float64 `json:"latitude"`
 	Longitude float64 `json:"longitude"`
@@ -44,10 +44,10 @@ type HTTPResponseLocation struct {
 
 // HTTPSensorResponse represents the HTTP REST API sensor response format
 type HTTPSensorResponse struct {
-	UUID     string               `json:"uuid"`
-	Name     string               `json:"name"`
-	Location HTTPResponseLocation `json:"location"`
-	Tags     []string             `json:"tags"`
+	UUID     string                 `json:"uuid"`
+	Name     string                 `json:"name"`
+	Location HTTPResponseLocation   `json:"location"`
+	Tags     []string               `json:"tags"`
 	Meta     map[string]interface{} `json:"meta,omitempty"`
 }
 
@@ -66,19 +66,19 @@ func NewFakeSensorClient(logger *zap.Logger, httpBaseURL, grpcAddress string) (*
 	httpClient := &http.Client{
 		Timeout: 30 * time.Second,
 	}
-	logger.Info("HTTP client initialized successfully", 
+	logger.Info("HTTP client initialized successfully",
 		zap.String("base_url", httpBaseURL),
 		zap.Duration("timeout", 30*time.Second))
 
 	// Create gRPC connection
 	conn, err := grpc.NewClient(grpcAddress, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
-		logger.Error("Failed to establish gRPC connection", 
+		logger.Error("Failed to establish gRPC connection",
 			zap.String("address", grpcAddress),
 			zap.Error(err))
 		return nil, fmt.Errorf("failed to connect to gRPC server: %w", err)
 	}
-	logger.Info("gRPC connection established successfully", 
+	logger.Info("gRPC connection established successfully",
 		zap.String("address", grpcAddress))
 
 	grpcClient := pb.NewSensorServiceClient(conn)

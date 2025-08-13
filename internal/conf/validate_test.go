@@ -12,9 +12,9 @@ import (
 
 func TestValidateConfigFile(t *testing.T) {
 	tests := []struct {
-		name        string
-		setupFile   func(t *testing.T) string
-		expectError bool
+		name           string
+		setupFile      func(t *testing.T) string
+		expectError    bool
 		errorSubstring string
 		validateConfig func(t *testing.T, config *Bootstrap)
 	}{
@@ -69,12 +69,12 @@ health:
 				require.NotNil(t, config.Server.Http)
 				assert.Equal(t, "0.0.0.0:8080", config.Server.Http.Addr)
 				assert.Equal(t, int32(10), config.Server.Http.Timeout)
-				
+
 				require.NotNil(t, config.Data)
 				require.NotNil(t, config.Data.Database)
 				assert.Equal(t, "postgres", config.Data.Database.Driver)
 				assert.Contains(t, config.Data.Database.Source, "postgres://")
-				
+
 				require.NotNil(t, config.E2E)
 				require.NotNil(t, config.E2E.Service)
 				assert.Equal(t, "http://localhost:8000", config.E2E.Service.HttpUrl)
@@ -112,7 +112,7 @@ e2e:
 			setupFile: func(t *testing.T) string {
 				return "/nonexistent/path/config.yaml"
 			},
-			expectError: true,
+			expectError:    true,
 			errorSubstring: "failed to load config",
 		},
 		{
@@ -127,7 +127,7 @@ server:
 `
 				return createTempConfigFile(t, content)
 			},
-			expectError: true,
+			expectError:    true,
 			errorSubstring: "failed to load config",
 		},
 		{
@@ -152,7 +152,7 @@ server:
 `
 				return createTempConfigFile(t, content)
 			},
-			expectError: true,
+			expectError:    true,
 			errorSubstring: "failed to scan config",
 		},
 	}
@@ -160,16 +160,16 @@ server:
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			configPath := tt.setupFile(t)
-			
+
 			// Clean up temp file if it exists
 			if strings.Contains(configPath, "temp_config_") {
 				defer func() {
 					_ = os.Remove(configPath)
 				}()
 			}
-			
+
 			result, err := ValidateConfigFile(configPath)
-			
+
 			if tt.expectError {
 				assert.Error(t, err)
 				if tt.errorSubstring != "" {
@@ -199,7 +199,7 @@ func TestValidateAllConfigurations(t *testing.T) {
 			setupConfigs: func(t *testing.T) {
 				// Don't create any config files, expect them to be missing
 			},
-			expectError: true,
+			expectError:    true,
 			errorSubstring: "validation failed for configs/config.yaml",
 		},
 	}
@@ -212,16 +212,16 @@ func TestValidateAllConfigurations(t *testing.T) {
 			defer func() {
 				_ = os.Chdir(originalDir)
 			}()
-			
+
 			// Create temporary directory for test
 			tempDir := t.TempDir()
 			err = os.Chdir(tempDir)
 			require.NoError(t, err)
-			
+
 			tt.setupConfigs(t)
-			
+
 			err = ValidateAllConfigurations()
-			
+
 			if tt.expectError {
 				assert.Error(t, err)
 				if tt.errorSubstring != "" {
@@ -241,16 +241,16 @@ func TestValidateAllConfigurationsWithValidFiles(t *testing.T) {
 	defer func() {
 		_ = os.Chdir(originalDir)
 	}()
-	
+
 	// Create temporary directory for test
 	tempDir := t.TempDir()
 	err = os.Chdir(tempDir)
 	require.NoError(t, err)
-	
+
 	// Create configs directory
 	err = os.MkdirAll("configs", 0o755)
 	require.NoError(t, err)
-	
+
 	// Create valid config files
 	validConfig := `
 server:
@@ -273,14 +273,14 @@ e2e:
   test:
     timeout_seconds: 120
 `
-	
+
 	configs := []string{"config.yaml", "docker.yaml", "e2e.yaml"}
 	for _, configName := range configs {
 		configPath := filepath.Join("configs", configName)
 		err = os.WriteFile(configPath, []byte(validConfig), 0o644)
 		require.NoError(t, err)
 	}
-	
+
 	// Test validation
 	err = ValidateAllConfigurations()
 	assert.NoError(t, err)
@@ -293,16 +293,16 @@ func TestValidateAllConfigurationsWithInvalidFile(t *testing.T) {
 	defer func() {
 		_ = os.Chdir(originalDir)
 	}()
-	
+
 	// Create temporary directory for test
 	tempDir := t.TempDir()
 	err = os.Chdir(tempDir)
 	require.NoError(t, err)
-	
+
 	// Create configs directory
 	err = os.MkdirAll("configs", 0o755)
 	require.NoError(t, err)
-	
+
 	// Create first valid config
 	validConfig := `
 server:
@@ -319,10 +319,10 @@ e2e:
   service:
     http_url: http://localhost:8000
 `
-	
+
 	err = os.WriteFile("configs/config.yaml", []byte(validConfig), 0o644)
 	require.NoError(t, err)
-	
+
 	// Create invalid config (missing required fields)
 	invalidConfig := `
 server:
@@ -330,10 +330,10 @@ server:
     addr: 0.0.0.0:8080
 # Missing data and e2e sections
 `
-	
+
 	err = os.WriteFile("configs/docker.yaml", []byte(invalidConfig), 0o644)
 	require.NoError(t, err)
-	
+
 	// Test validation - should fail on docker.yaml
 	err = ValidateAllConfigurations()
 	assert.Error(t, err)
@@ -344,13 +344,13 @@ server:
 func createTempConfigFile(t *testing.T, content string) string {
 	tempFile, err := os.CreateTemp("", "temp_config_*.yaml")
 	require.NoError(t, err)
-	
+
 	_, err = tempFile.WriteString(content)
 	require.NoError(t, err)
-	
+
 	err = tempFile.Close()
 	require.NoError(t, err)
-	
+
 	return tempFile.Name()
 }
 
@@ -360,23 +360,23 @@ func TestValidateConfigFileEdgeCases(t *testing.T) {
 		if os.Getuid() == 0 {
 			t.Skip("Skipping permission test when running as root")
 		}
-		
+
 		// Create a file with no read permissions
 		tempFile := createTempConfigFile(t, "server:\n  http:\n    addr: localhost:8080")
 		defer func() { _ = os.Remove(tempFile) }()
-		
+
 		// Remove read permissions
 		err := os.Chmod(tempFile, 0o000)
 		require.NoError(t, err)
-		
+
 		_, err = ValidateConfigFile(tempFile)
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "failed to load config")
-		
+
 		// Restore permissions for cleanup
 		_ = os.Chmod(tempFile, 0o644)
 	})
-	
+
 	t.Run("config with unicode content", func(t *testing.T) {
 		content := `
 server:
@@ -395,7 +395,7 @@ e2e:
 `
 		configPath := createTempConfigFile(t, content)
 		defer func() { _ = os.Remove(configPath) }()
-		
+
 		result, err := ValidateConfigFile(configPath)
 		assert.NoError(t, err)
 		assert.NotNil(t, result)

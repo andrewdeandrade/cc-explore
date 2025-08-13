@@ -30,7 +30,7 @@ func TestSensorLifecycleGRPC(t *testing.T) {
 
 	// Setup test environment
 	endpoints := pkg.NewDefaultE2ETestEndpoints()
-	
+
 	client, err := endpoints.NewFakeSensorClientForTest(logger)
 	require.NoError(t, err, "Failed to create sensor client")
 	defer func() {
@@ -52,7 +52,7 @@ func TestSensorLifecycleGRPC(t *testing.T) {
 				Longitude: -122.4194,
 				Altitude:  0.0,
 			},
-			OwnerId:  "test-user-grpc",
+			OwnerId: "test-user-grpc",
 			Metadata: map[string]string{
 				"test_type": "grpc_lifecycle",
 				"protocol":  "grpc",
@@ -69,7 +69,7 @@ func TestSensorLifecycleGRPC(t *testing.T) {
 		case *pb.CreateSensorResponse_Sensor:
 			require.NotEmpty(t, result.Sensor.Id, "Sensor ID should not be empty")
 			require.Equal(t, "TestSensorGRPC", result.Sensor.Name, "Sensor name should match")
-			logger.Info("Sensor created successfully via gRPC", 
+			logger.Info("Sensor created successfully via gRPC",
 				zap.String("sensor_id", result.Sensor.Id),
 				zap.String("sensor_name", result.Sensor.Name))
 
@@ -78,7 +78,7 @@ func TestSensorLifecycleGRPC(t *testing.T) {
 			getReq := &pb.GetSensorRequest{
 				Id: result.Sensor.Id,
 			}
-			
+
 			getResp, err := client.GetSensorGRPC(ctx, getReq)
 			require.NoError(t, err, "Sensor retrieval should succeed")
 			require.NotNil(t, getResp, "Get response should not be nil")
@@ -149,7 +149,7 @@ func TestSensorLifecycleGRPC(t *testing.T) {
 			wg.Add(1)
 			go func(index int) {
 				defer wg.Done()
-				
+
 				createReq := &pb.CreateSensorRequest{
 					Name:        fmt.Sprintf("ParallelSensorGRPC_%d", index),
 					Description: fmt.Sprintf("Parallel test sensor %d via gRPC", index),
@@ -178,14 +178,14 @@ func TestSensorLifecycleGRPC(t *testing.T) {
 		successCount := 0
 		for i := range numSensors {
 			if errors[i] != nil {
-				logger.Error("Parallel sensor creation failed", 
+				logger.Error("Parallel sensor creation failed",
 					zap.Int("sensor_index", i),
 					zap.Error(errors[i]))
 				continue
 			}
-			
+
 			require.NotNil(t, results[i], "Create response should not be nil")
-			
+
 			switch result := results[i].Result.(type) {
 			case *pb.CreateSensorResponse_Sensor:
 				require.NotEmpty(t, result.Sensor.Id, "Sensor ID should not be empty")

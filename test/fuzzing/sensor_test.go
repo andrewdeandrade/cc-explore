@@ -14,11 +14,11 @@ import (
 func TestFuzzValidSensorName(t *testing.T) {
 	for i := 0; i < 100; i++ {
 		name := FuzzValidSensorName()
-		
+
 		assert.NotEmpty(t, name)
 		assert.LessOrEqual(t, len(name), 100) // Should be within reasonable length
-		assert.Contains(t, name, "-") // Should contain separator
-		
+		assert.Contains(t, name, "-")         // Should contain separator
+
 		// Should start with an animal name
 		parts := strings.Split(name, "-")
 		assert.Len(t, parts, 2)
@@ -76,9 +76,9 @@ func TestFuzzInvalidSensorName(t *testing.T) {
 func TestFuzzValidDescription(t *testing.T) {
 	for i := 0; i < 50; i++ {
 		desc := FuzzValidDescription()
-		
+
 		assert.NotEmpty(t, desc)
-		assert.Greater(t, len(desc), 10) // Should be meaningful length
+		assert.Greater(t, len(desc), 10)      // Should be meaningful length
 		assert.LessOrEqual(t, len(desc), 200) // Should be reasonable length
 	}
 }
@@ -86,7 +86,7 @@ func TestFuzzValidDescription(t *testing.T) {
 func TestFuzzValidSensorType(t *testing.T) {
 	for i := 0; i < 50; i++ {
 		sensorType := FuzzValidSensorType()
-		
+
 		assert.Contains(t, SensorTypes, sensorType)
 		assert.NotEqual(t, biz.SensorTypeUnspecified, sensorType)
 	}
@@ -139,7 +139,7 @@ func TestFuzzValidSensorStatus(t *testing.T) {
 func TestFuzzValidCoordinates(t *testing.T) {
 	for i := 0; i < 100; i++ {
 		coords := FuzzValidCoordinates()
-		
+
 		assert.NotNil(t, coords)
 		assert.GreaterOrEqual(t, coords.Latitude, -90.0)
 		assert.LessOrEqual(t, coords.Latitude, 90.0)
@@ -212,10 +212,10 @@ func TestFuzzInvalidCoordinates(t *testing.T) {
 func TestFuzzValidOwnerID(t *testing.T) {
 	for i := 0; i < 50; i++ {
 		ownerID := FuzzValidOwnerID()
-		
+
 		assert.NotEmpty(t, ownerID)
 		assert.Contains(t, ownerID, "-")
-		
+
 		parts := strings.Split(ownerID, "-")
 		assert.Len(t, parts, 2)
 		assert.Contains(t, []string{"user", "org", "team", "project"}, parts[0])
@@ -225,15 +225,15 @@ func TestFuzzValidOwnerID(t *testing.T) {
 func TestFuzzValidMetadata(t *testing.T) {
 	for i := 0; i < 50; i++ {
 		metadata := FuzzValidMetadata()
-		
+
 		assert.NotNil(t, metadata)
 		assert.GreaterOrEqual(t, len(metadata), 1)
 		assert.LessOrEqual(t, len(metadata), 5)
-		
+
 		// Check that keys and values are from expected sets
 		validKeys := []string{"region", "zone", "environment", "project", "version", "team"}
 		validValues := []string{"us-west", "prod", "staging", "dev", "v1.0", "v2.1", "backend", "frontend"}
-		
+
 		for key, value := range metadata {
 			assert.Contains(t, validKeys, key)
 			assert.Contains(t, validValues, value)
@@ -244,7 +244,7 @@ func TestFuzzValidMetadata(t *testing.T) {
 func TestFuzzValidBatteryLevel(t *testing.T) {
 	for i := 0; i < 100; i++ {
 		level := FuzzValidBatteryLevel()
-		
+
 		assert.GreaterOrEqual(t, level, 0.0)
 		assert.LessOrEqual(t, level, 100.0)
 	}
@@ -253,10 +253,10 @@ func TestFuzzValidBatteryLevel(t *testing.T) {
 func TestFuzzValidFirmwareVersion(t *testing.T) {
 	for i := 0; i < 50; i++ {
 		version := FuzzValidFirmwareVersion()
-		
+
 		assert.NotEmpty(t, version)
 		assert.Regexp(t, `^\d+\.\d+\.\d+$`, version) // Should match semantic version pattern
-		
+
 		parts := strings.Split(version, ".")
 		assert.Len(t, parts, 3)
 	}
@@ -265,7 +265,7 @@ func TestFuzzValidFirmwareVersion(t *testing.T) {
 func TestFuzzValidSensorID(t *testing.T) {
 	for i := 0; i < 50; i++ {
 		id := FuzzValidSensorID()
-		
+
 		assert.NotEmpty(t, id)
 		// Should be a valid UUID
 		_, err := uuid.Parse(id)
@@ -276,10 +276,10 @@ func TestFuzzValidSensorID(t *testing.T) {
 func TestFuzzValidTimestamp(t *testing.T) {
 	now := time.Now()
 	oneYearAgo := now.AddDate(-1, 0, 0)
-	
+
 	for i := 0; i < 50; i++ {
 		timestamp := FuzzValidTimestamp()
-		
+
 		assert.True(t, timestamp.After(oneYearAgo) || timestamp.Equal(oneYearAgo), "Timestamp %v should be after or equal to %v", timestamp, oneYearAgo)
 		assert.True(t, timestamp.Before(now.Add(time.Second)) || timestamp.Equal(now), "Timestamp %v should be before or equal to %v", timestamp, now)
 	}
@@ -288,7 +288,7 @@ func TestFuzzValidTimestamp(t *testing.T) {
 func TestFuzzValidSensor(t *testing.T) {
 	for i := 0; i < 20; i++ {
 		sensor := FuzzValidSensor()
-		
+
 		assert.NotNil(t, sensor)
 		assert.NotEmpty(t, sensor.ID)
 		assert.NotEmpty(t, sensor.Name)
@@ -304,11 +304,11 @@ func TestFuzzValidSensor(t *testing.T) {
 		assert.LessOrEqual(t, sensor.BatteryLevel, 100.0)
 		assert.NotEmpty(t, sensor.FirmwareVersion)
 		assert.NotEmpty(t, sensor.OwnerID)
-		
+
 		// Validate UUID
 		_, err := uuid.Parse(sensor.ID)
 		assert.NoError(t, err)
-		
+
 		// Validate coordinates
 		assert.GreaterOrEqual(t, sensor.Location.Latitude, -90.0)
 		assert.LessOrEqual(t, sensor.Location.Latitude, 90.0)
@@ -320,21 +320,21 @@ func TestFuzzValidSensor(t *testing.T) {
 func TestFuzzValidBoundingBox(t *testing.T) {
 	for i := 0; i < 50; i++ {
 		bbox := FuzzValidBoundingBox()
-		
+
 		assert.NotNil(t, bbox)
 		assert.NotNil(t, bbox.Southwest)
 		assert.NotNil(t, bbox.Northeast)
-		
+
 		// Southwest should be actually southwest of Northeast
 		assert.LessOrEqual(t, bbox.Southwest.Latitude, bbox.Northeast.Latitude)
 		assert.LessOrEqual(t, bbox.Southwest.Longitude, bbox.Northeast.Longitude)
-		
+
 		// Coordinates should be valid
 		assert.GreaterOrEqual(t, bbox.Southwest.Latitude, -90.0)
 		assert.LessOrEqual(t, bbox.Southwest.Latitude, 90.0)
 		assert.GreaterOrEqual(t, bbox.Southwest.Longitude, -180.0)
 		assert.LessOrEqual(t, bbox.Southwest.Longitude, 180.0)
-		
+
 		assert.GreaterOrEqual(t, bbox.Northeast.Latitude, -90.0)
 		assert.LessOrEqual(t, bbox.Northeast.Latitude, 90.0)
 		assert.GreaterOrEqual(t, bbox.Northeast.Longitude, -180.0)
@@ -345,12 +345,12 @@ func TestFuzzValidBoundingBox(t *testing.T) {
 func TestFuzzValidRadiusSearch(t *testing.T) {
 	for i := 0; i < 50; i++ {
 		radiusSearch := FuzzValidRadiusSearch()
-		
+
 		assert.NotNil(t, radiusSearch)
 		assert.NotNil(t, radiusSearch.Center)
 		assert.Greater(t, radiusSearch.RadiusMeters, 0.0)
 		assert.LessOrEqual(t, radiusSearch.RadiusMeters, 100000.0) // Up to 100km
-		
+
 		// Center coordinates should be valid
 		assert.GreaterOrEqual(t, radiusSearch.Center.Latitude, -90.0)
 		assert.LessOrEqual(t, radiusSearch.Center.Latitude, 90.0)
@@ -362,12 +362,12 @@ func TestFuzzValidRadiusSearch(t *testing.T) {
 func TestFuzzValidPolygonSearch(t *testing.T) {
 	for i := 0; i < 20; i++ {
 		polygonSearch := FuzzValidPolygonSearch()
-		
+
 		assert.NotNil(t, polygonSearch)
 		assert.NotNil(t, polygonSearch.Vertices)
 		assert.GreaterOrEqual(t, len(polygonSearch.Vertices), 3) // Minimum for polygon
-		assert.LessOrEqual(t, len(polygonSearch.Vertices), 8) // Maximum generated
-		
+		assert.LessOrEqual(t, len(polygonSearch.Vertices), 8)    // Maximum generated
+
 		// All vertices should have valid coordinates
 		for _, vertex := range polygonSearch.Vertices {
 			assert.NotNil(t, vertex)
@@ -383,7 +383,7 @@ func TestFuzzValidPolygonSearch(t *testing.T) {
 func TestAnimalNames(t *testing.T) {
 	assert.NotEmpty(t, AnimalNames)
 	assert.GreaterOrEqual(t, len(AnimalNames), 10) // Should have reasonable number of names
-	
+
 	// Each name should be non-empty
 	for _, name := range AnimalNames {
 		assert.NotEmpty(t, name)
@@ -397,7 +397,7 @@ func TestSensorTypes(t *testing.T) {
 	assert.Contains(t, SensorTypes, biz.SensorTypeWeatherStation)
 	assert.Contains(t, SensorTypes, biz.SensorTypeVehicleTracker)
 	assert.Contains(t, SensorTypes, biz.SensorTypeIOTDevice)
-	
+
 	// Should not contain unspecified type
 	assert.NotContains(t, SensorTypes, biz.SensorTypeUnspecified)
 }
@@ -414,35 +414,35 @@ func TestSensorStatuses(t *testing.T) {
 func TestFuzzRandomnessDistribution(t *testing.T) {
 	t.Run("sensor names use different animals", func(t *testing.T) {
 		usedAnimals := make(map[string]bool)
-		
+
 		for i := 0; i < 100; i++ {
 			name := FuzzValidSensorName()
 			animal := strings.Split(name, "-")[0]
 			usedAnimals[animal] = true
 		}
-		
+
 		// Should use multiple different animals
 		assert.GreaterOrEqual(t, len(usedAnimals), 5)
 	})
-	
+
 	t.Run("sensor types are varied", func(t *testing.T) {
 		usedTypes := make(map[biz.SensorType]bool)
-		
+
 		for i := 0; i < 100; i++ {
 			sensorType := FuzzValidSensorType()
 			usedTypes[sensorType] = true
 		}
-		
+
 		// Should use multiple different types
 		assert.GreaterOrEqual(t, len(usedTypes), 2)
 	})
-	
+
 	t.Run("coordinates cover different regions", func(t *testing.T) {
 		positiveLatCount := 0
 		negativeLatCount := 0
 		positiveLngCount := 0
 		negativeLngCount := 0
-		
+
 		for i := 0; i < 100; i++ {
 			coords := FuzzValidCoordinates()
 			if coords.Latitude > 0 {
@@ -456,7 +456,7 @@ func TestFuzzRandomnessDistribution(t *testing.T) {
 				negativeLngCount++
 			}
 		}
-		
+
 		// Should have reasonable distribution (not all in one quadrant)
 		assert.Greater(t, positiveLatCount, 10)
 		assert.Greater(t, negativeLatCount, 10)

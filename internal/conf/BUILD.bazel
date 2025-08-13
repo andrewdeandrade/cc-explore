@@ -10,7 +10,7 @@ go_library(
         "loader.go",
         "validate.go",
     ],
-    embed = [":conf_go_proto"],
+    embed = [":conf_go_proto"],  # Embed the generated protobuf types
     importpath = "github.com/andrewdeandrade/gridtelemetry/internal/conf",
     visibility = ["//visibility:public"],
     deps = [

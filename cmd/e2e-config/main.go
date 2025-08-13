@@ -17,26 +17,26 @@ func main() {
 	}
 
 	// Create kratos config source
-	c := config.New(
+	kratosConfig := config.New(
 		config.WithSource(
 			file.NewSource(configPath),
 		),
 	)
 	defer func() {
-		if err := c.Close(); err != nil {
+		if err := kratosConfig.Close(); err != nil {
 			fmt.Fprintf(os.Stderr, `{"level":"warn","msg":"Failed to close config","error":"%v"}%s`, err, "\n")
 		}
 	}()
 
 	// Load configuration
-	if err := c.Load(); err != nil {
+	if err := kratosConfig.Load(); err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to load E2E config from %s: %v\n", configPath, err)
 		return
 	}
 
 	// Scan into Bootstrap structure
 	var bc conf.Bootstrap
-	if err := c.Scan(&bc); err != nil {
+	if err := kratosConfig.Scan(&bc); err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to scan E2E config: %v\n", err)
 		return
 	}

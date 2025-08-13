@@ -32,9 +32,9 @@ func NewFakeKratosLogger() log.Logger {
 // FakeMetrics provides a no-op metrics implementation for testing
 type FakeMetrics struct{}
 
-func (f *FakeMetrics) RecordCounter(name string, value float64, labels ...string) {}
+func (f *FakeMetrics) RecordCounter(name string, value float64, labels ...string)   {}
 func (f *FakeMetrics) RecordHistogram(name string, value float64, labels ...string) {}
-func (f *FakeMetrics) RecordGauge(name string, value float64, labels ...string) {}
+func (f *FakeMetrics) RecordGauge(name string, value float64, labels ...string)     {}
 
 // NewFakeMetrics creates a no-op metrics implementation
 func NewFakeMetrics() *FakeMetrics {
@@ -57,15 +57,15 @@ func NewFakeConfig() *conf.Bootstrap {
 		},
 		Data: &conf.Data{
 			Database: &conf.Data_Database{
-				Driver: "postgres",
-				Source: "postgres://test:test@localhost:5432/test?sslmode=disable",
+				Driver:       "postgres",
+				Source:       "postgres://test:test@localhost:5432/test?sslmode=disable",
 				MaxIdleConns: 10,
 				MaxOpenConns: 100,
 			},
 			Redis: &conf.Data_Redis{
-				Addr: "localhost:6379",
+				Addr:     "localhost:6379",
 				Password: "",
-				Db: 0,
+				Db:       0,
 			},
 		},
 		Health: &conf.Health{

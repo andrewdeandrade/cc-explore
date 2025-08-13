@@ -30,7 +30,7 @@ func TestSpatialQueries(t *testing.T) {
 
 	// Setup test environment using dependency injection (following internal/biz/sensor_test.go patterns)
 	endpoints := pkg.NewDefaultE2ETestEndpoints()
-	
+
 	client, err := endpoints.NewFakeSensorClientForTest(logger)
 	require.NoError(t, err)
 	defer func() {
@@ -137,14 +137,14 @@ func TestSpatialQueries(t *testing.T) {
 				zap.Float64("longitude", sensor.Location.Longitude))
 
 			// Check if this is the London sensor (approximately)
-			if sensor.Location.Latitude > 51.0 && sensor.Location.Latitude < 52.0 && 
-			   sensor.Location.Longitude > -1.0 && sensor.Location.Longitude < 0.0 {
+			if sensor.Location.Latitude > 51.0 && sensor.Location.Latitude < 52.0 &&
+				sensor.Location.Longitude > -1.0 && sensor.Location.Longitude < 0.0 {
 				foundLondon = true
 			}
 
 			// Check if this is the Paris sensor (approximately)
-			if sensor.Location.Latitude > 48.0 && sensor.Location.Latitude < 49.0 && 
-			   sensor.Location.Longitude > 2.0 && sensor.Location.Longitude < 3.0 {
+			if sensor.Location.Latitude > 48.0 && sensor.Location.Latitude < 49.0 &&
+				sensor.Location.Longitude > 2.0 && sensor.Location.Longitude < 3.0 {
 				foundParis = true
 			}
 		}
@@ -159,7 +159,7 @@ func TestSpatialQueries(t *testing.T) {
 		// Search for sensors within 5000km radius of New York
 		radiusQuery := &pb.RadiusSearch{
 			Center:       &pb.Coordinates{Latitude: 40.7128, Longitude: -74.0060}, // New York
-			RadiusMeters: 5000000, // 5000km
+			RadiusMeters: 5000000,                                                 // 5000km
 		}
 
 		searchReq := &pb.SearchSensorsRequest{
@@ -265,7 +265,7 @@ func TestSpatialQueries(t *testing.T) {
 		// Search in an area with no sensors (middle of Pacific Ocean)
 		emptyRadiusQuery := &pb.RadiusSearch{
 			Center:       &pb.Coordinates{Latitude: 0.0, Longitude: -160.0}, // Middle of Pacific
-			RadiusMeters: 1000000, // 1000km radius
+			RadiusMeters: 1000000,                                           // 1000km radius
 		}
 
 		searchReq := &pb.SearchSensorsRequest{

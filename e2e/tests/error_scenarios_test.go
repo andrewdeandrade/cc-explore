@@ -26,9 +26,9 @@ func TestErrorScenarios(t *testing.T) {
 	logger.Info("=== STARTING ERROR SCENARIOS E2E TEST ===")
 	logger.Info("This test validates error handling and edge cases across the system")
 
-	// Setup test environment using dependency injection (following internal/biz/sensor_test.go patterns)  
+	// Setup test environment using dependency injection (following internal/biz/sensor_test.go patterns)
 	endpoints := pkg.NewDefaultE2ETestEndpoints()
-	
+
 	client, err := endpoints.NewFakeSensorClientForTest(logger)
 	require.NoError(t, err)
 	defer func() {
@@ -45,7 +45,7 @@ func TestErrorScenarios(t *testing.T) {
 		invalidLatReq := pkg.HTTPSensorRequest{
 			Name: "TestSensor",
 			Location: pkg.HTTPLocation{
-				Latitude: 91.0, // Invalid: > 90
+				Latitude:  91.0, // Invalid: > 90
 				Longitude: 0.0,
 			},
 			Tags: []string{"test"},
@@ -60,7 +60,7 @@ func TestErrorScenarios(t *testing.T) {
 		invalidLngReq := pkg.HTTPSensorRequest{
 			Name: "TestSensor",
 			Location: pkg.HTTPLocation{
-				Latitude: 0.0,
+				Latitude:  0.0,
 				Longitude: 181.0, // Invalid: > 180
 			},
 			Tags: []string{"test"},
@@ -75,7 +75,7 @@ func TestErrorScenarios(t *testing.T) {
 		emptyNameReq := pkg.HTTPSensorRequest{
 			Name: "", // Invalid: empty name
 			Location: pkg.HTTPLocation{
-				Latitude: 37.7749,
+				Latitude:  37.7749,
 				Longitude: -122.4194,
 			},
 			Tags: []string{"test"},
@@ -95,7 +95,7 @@ func TestErrorScenarios(t *testing.T) {
 		longNameReq := pkg.HTTPSensorRequest{
 			Name: longName,
 			Location: pkg.HTTPLocation{
-				Latitude: 37.7749,
+				Latitude:  37.7749,
 				Longitude: -122.4194,
 			},
 			Tags: []string{"test"},
@@ -121,7 +121,7 @@ func TestErrorScenarios(t *testing.T) {
 		updateReq := pkg.HTTPSensorRequest{
 			Name: "UpdatedSensor",
 			Location: pkg.HTTPLocation{
-				Latitude: 40.7128,
+				Latitude:  40.7128,
 				Longitude: -74.0060,
 			},
 			Tags: []string{"updated"},
@@ -216,15 +216,15 @@ func TestErrorScenarios(t *testing.T) {
 
 		// Test concurrent updates to the same sensor
 		logger.Info("Step 1: Testing concurrent updates to the same sensor")
-		
+
 		done := make(chan error, 2)
-		
+
 		// Concurrent update 1
 		go func() {
 			updateReq := pkg.HTTPSensorRequest{
 				Name: "ConcurrentUpdate1",
 				Location: pkg.HTTPLocation{
-					Latitude: 40.0,
+					Latitude:  40.0,
 					Longitude: -120.0,
 				},
 				Tags: []string{"concurrent1"},
@@ -238,7 +238,7 @@ func TestErrorScenarios(t *testing.T) {
 			updateReq := pkg.HTTPSensorRequest{
 				Name: "ConcurrentUpdate2",
 				Location: pkg.HTTPLocation{
-					Latitude: 41.0,
+					Latitude:  41.0,
 					Longitude: -121.0,
 				},
 				Tags: []string{"concurrent2"},
@@ -316,7 +316,7 @@ func TestErrorScenarios(t *testing.T) {
 		httpReq := pkg.HTTPSensorRequest{
 			Name: "TestSensor",
 			Location: pkg.HTTPLocation{
-				Latitude: 37.7749,
+				Latitude:  37.7749,
 				Longitude: -122.4194,
 			},
 			Tags: []string{"test"},

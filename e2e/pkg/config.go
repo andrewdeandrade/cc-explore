@@ -25,7 +25,7 @@ func LoadE2EConfig() (*E2EConfig, error) {
 			_ = err
 		}
 	}()
-	
+
 	// Load E2E configuration
 	bc, err := configLoader.LoadE2EConfig()
 	if err != nil {
@@ -61,7 +61,7 @@ func GetServiceEndpoints() (httpUrl, grpcUrl string, err error) {
 	if err != nil {
 		return "", "", fmt.Errorf("failed to load E2E configuration: %w", err)
 	}
-	
+
 	return config.HTTPUrl, config.GRPCUrl, nil
 }
 
@@ -72,7 +72,7 @@ type E2ETestEndpoints struct {
 }
 
 // NewDefaultE2ETestEndpoints creates default test endpoints for unit testing
-// This follows the established pattern in internal/biz/sensor_test.go of providing 
+// This follows the established pattern in internal/biz/sensor_test.go of providing
 // bootstrap functions for dependency injection
 func NewDefaultE2ETestEndpoints() *E2ETestEndpoints {
 	return &E2ETestEndpoints{
@@ -99,17 +99,19 @@ func (e *E2ETestEndpoints) GetEndpoints() (httpUrl, grpcUrl string) {
 func (e *E2ETestEndpoints) NewFakeSensorClientForTest(logger interface{}) (*FakeSensorClient, error) {
 	// Handle different logger types (zap.Logger, log.Logger, or noopLogger)
 	var zapLogger *zap.Logger
-	
+
 	switch l := logger.(type) {
 	case *zap.Logger:
 		zapLogger = l
-	case interface{ Log(level interface{}, keyvals ...interface{}) error }:
+	case interface {
+		Log(level interface{}, keyvals ...interface{}) error
+	}:
 		// For noopLogger or other test loggers, create a minimal zap logger
 		zapLogger = zap.NewNop()
 	default:
 		// Default to no-op logger for tests
 		zapLogger = zap.NewNop()
 	}
-	
+
 	return NewFakeSensorClient(zapLogger, e.HTTPUrl, e.GRPCUrl)
 }

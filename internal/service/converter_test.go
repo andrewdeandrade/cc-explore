@@ -16,7 +16,7 @@ import (
 func TestConvertSensorToProto(t *testing.T) {
 	// Create a test time for consistent testing
 	testTime := time.Date(2024, 1, 1, 10, 0, 0, 0, time.UTC)
-	
+
 	tests := []struct {
 		name     string
 		sensor   *biz.Sensor
@@ -25,11 +25,11 @@ func TestConvertSensorToProto(t *testing.T) {
 		{
 			name: "complete sensor with all fields",
 			sensor: &biz.Sensor{
-				ID:              "test-id-123",
-				Name:            "Test Sensor",
-				Description:     "A test sensor for unit testing",
-				Type:            biz.SensorTypeGPSTracker,
-				Status:          biz.SensorStatusActive,
+				ID:          "test-id-123",
+				Name:        "Test Sensor",
+				Description: "A test sensor for unit testing",
+				Type:        biz.SensorTypeGPSTracker,
+				Status:      biz.SensorStatusActive,
 				Location: &biz.Coordinates{
 					Latitude:  37.7749,
 					Longitude: -122.4194,
@@ -37,18 +37,18 @@ func TestConvertSensorToProto(t *testing.T) {
 				},
 				CreatedAt:       testTime,
 				UpdatedAt:       testTime.Add(time.Hour),
-				LastSeen:        testTime.Add(2*time.Hour),
+				LastSeen:        testTime.Add(2 * time.Hour),
 				Metadata:        map[string]string{"region": "us-west", "env": "test"},
 				BatteryLevel:    85.5,
 				FirmwareVersion: "1.2.3",
 				OwnerID:         "owner-123",
 			},
 			expected: &pb.Sensor{
-				Id:              "test-id-123",
-				Name:            "Test Sensor",
-				Description:     "A test sensor for unit testing",
-				Type:            pb.SensorType_SENSOR_TYPE_GPS_TRACKER,
-				Status:          pb.SensorStatus_SENSOR_STATUS_ACTIVE,
+				Id:          "test-id-123",
+				Name:        "Test Sensor",
+				Description: "A test sensor for unit testing",
+				Type:        pb.SensorType_SENSOR_TYPE_GPS_TRACKER,
+				Status:      pb.SensorStatus_SENSOR_STATUS_ACTIVE,
 				Location: &pb.Coordinates{
 					Latitude:  37.7749,
 					Longitude: -122.4194,
@@ -56,7 +56,7 @@ func TestConvertSensorToProto(t *testing.T) {
 				},
 				CreatedAt:       timestamppb.New(testTime),
 				UpdatedAt:       timestamppb.New(testTime.Add(time.Hour)),
-				LastSeen:        timestamppb.New(testTime.Add(2*time.Hour)),
+				LastSeen:        timestamppb.New(testTime.Add(2 * time.Hour)),
 				Metadata:        map[string]string{"region": "us-west", "env": "test"},
 				BatteryLevel:    85.5,
 				FirmwareVersion: "1.2.3",
@@ -89,7 +89,7 @@ func TestConvertSensorToProto(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result := convertSensorToProto(tt.sensor)
-			
+
 			assert.Equal(t, tt.expected.Id, result.Id)
 			assert.Equal(t, tt.expected.Name, result.Name)
 			assert.Equal(t, tt.expected.Description, result.Description)
@@ -99,7 +99,7 @@ func TestConvertSensorToProto(t *testing.T) {
 			assert.Equal(t, tt.expected.FirmwareVersion, result.FirmwareVersion)
 			assert.Equal(t, tt.expected.OwnerId, result.OwnerId)
 			assert.Equal(t, tt.expected.Metadata, result.Metadata)
-			
+
 			// Test location separately due to pointer comparison
 			if tt.expected.Location == nil {
 				assert.Nil(t, result.Location)
@@ -109,7 +109,7 @@ func TestConvertSensorToProto(t *testing.T) {
 				assert.Equal(t, tt.expected.Location.Longitude, result.Location.Longitude)
 				assert.Equal(t, tt.expected.Location.Altitude, result.Location.Altitude)
 			}
-			
+
 			// Test timestamps
 			assert.True(t, tt.expected.CreatedAt.AsTime().Equal(result.CreatedAt.AsTime()))
 			assert.True(t, tt.expected.UpdatedAt.AsTime().Equal(result.UpdatedAt.AsTime()))
@@ -125,8 +125,8 @@ func TestConvertErrorToResponse(t *testing.T) {
 		expected *pb.ErrorResponse
 	}{
 		{
-			name: "nil error returns nil",
-			err:  nil,
+			name:     "nil error returns nil",
+			err:      nil,
 			expected: nil,
 		},
 		{
@@ -173,12 +173,12 @@ func TestConvertErrorToResponse(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result := convertErrorToResponse(tt.err)
-			
+
 			if tt.expected == nil {
 				assert.Nil(t, result)
 				return
 			}
-			
+
 			assert.NotNil(t, result)
 			assert.Len(t, result.Errors, 1)
 			assert.Equal(t, tt.expected.Errors[0].Type, result.Errors[0].Type)
@@ -191,10 +191,10 @@ func TestConvertErrorToResponse(t *testing.T) {
 
 func TestConvertErrorToResponseWithContext(t *testing.T) {
 	tests := []struct {
-		name      string
-		ctx       context.Context
-		err       error
-		expectID  bool
+		name     string
+		ctx      context.Context
+		err      error
+		expectID bool
 	}{
 		{
 			name:     "context with request ID",
@@ -213,7 +213,7 @@ func TestConvertErrorToResponseWithContext(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result := convertErrorToResponseWithContext(tt.ctx, tt.err)
-			
+
 			assert.NotNil(t, result)
 			if tt.expectID {
 				assert.Equal(t, "test-request-123", result.RequestId)
@@ -298,10 +298,10 @@ func TestClassifyError(t *testing.T) {
 
 func TestContains(t *testing.T) {
 	tests := []struct {
-		name        string
-		str         string
-		substrings  []string
-		expected    bool
+		name       string
+		str        string
+		substrings []string
+		expected   bool
 	}{
 		{
 			name:       "single match",
@@ -471,16 +471,16 @@ func TestHelperFunctions(t *testing.T) {
 
 func TestGenerateBasicRequestID(t *testing.T) {
 	id1 := generateBasicRequestID()
-	
+
 	// Add small delay to ensure different timestamps
 	time.Sleep(1 * time.Millisecond)
-	
+
 	id2 := generateBasicRequestID()
-	
+
 	assert.NotEmpty(t, id1)
 	assert.NotEmpty(t, id2)
 	assert.Len(t, id1, 14) // Format: 20060102150405 (14 digits)
-	
+
 	// IDs may be the same if generated within same second, but should be valid timestamps
 	// Test that both IDs are valid timestamp formats
 	_, err1 := time.Parse("20060102150405", id1)

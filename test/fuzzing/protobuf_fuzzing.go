@@ -24,7 +24,7 @@ func FuzzKnownAnimalName(index int) string {
 // FuzzProtobufCoordinates generates a valid random coordinates for protobuf
 func FuzzProtobufCoordinates() *pb.Coordinates {
 	return &pb.Coordinates{
-		Latitude:  -90.0 + fuzzRand.Float64()*180.0, // -90 to 90
+		Latitude:  -90.0 + fuzzRand.Float64()*180.0,  // -90 to 90
 		Longitude: -180.0 + fuzzRand.Float64()*360.0, // -180 to 180
 		Altitude:  fuzzRand.Float64() * 8848.86,      // 0 to Mount Everest height
 	}
@@ -93,7 +93,7 @@ func FuzzPolygonSearch() *pb.PolygonSearch {
 		angle := float64(i) * 2.0 * 3.14159 / float64(numVertices)
 		lat := centerLat + radius*0.8*fuzzRand.Float64()*0.5 + 0.1*radius*math.Cos(angle) // Add some controlled randomness
 		lng := centerLng + radius*0.8*fuzzRand.Float64()*0.5 + 0.1*radius*math.Sin(angle)
-		
+
 		// Ensure we stay within valid bounds
 		if lat > 89.0 {
 			lat = 89.0
@@ -107,7 +107,7 @@ func FuzzPolygonSearch() *pb.PolygonSearch {
 		if lng < -179.0 {
 			lng = -179.0
 		}
-		
+
 		vertices[i] = &pb.Coordinates{Latitude: lat, Longitude: lng}
 	}
 
@@ -142,7 +142,7 @@ func FuzzUpdateSensorRequest(id string) *pb.UpdateSensorRequest {
 func FuzzSearchSensorsRequest() *pb.SearchSensorsRequest {
 	// Randomly choose the type of spatial query
 	queryType := fuzzRand.Intn(3)
-	
+
 	req := &pb.SearchSensorsRequest{
 		Pagination: &pb.PaginationRequest{
 			PageSize: int32(1 + fuzzRand.Intn(50)), // 1-50 results
@@ -205,7 +205,7 @@ func FuzzPredictableCoordinates(seed int) *pb.Coordinates {
 	// Use seed to generate predictable but varied locations
 	lat := -90.0 + float64(seed%180)
 	lng := -180.0 + float64((seed*2)%360)
-	
+
 	return &pb.Coordinates{Latitude: lat, Longitude: lng}
 }
 
