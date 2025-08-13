@@ -19,7 +19,7 @@ go_test(
     embed = [":logger"],
     deps = [
         "//internal/services/gridtelemetry/config",
-        "//internal/testutil/helpers",
+        "//internal/testutil/fakeconfigloader",
         "@com_github_go_kratos_kratos_v2//log",
         "@com_github_stretchr_testify//assert",
         "@com_github_stretchr_testify//require",

@@ -1,0 +1,8 @@
+load("@rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "fakemetrics",
+    srcs = ["fakemetrics.go"],
+    importpath = "github.com/andrewdeandrade/gridtelemetry/internal/testutil/fakemetrics",
+    visibility = ["//:__subpackages__"],
+)

@@ -1,0 +1,11 @@
+load("@rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "fakeconfig",
+    srcs = ["fakeconfig.go"],
+    importpath = "github.com/andrewdeandrade/gridtelemetry/internal/testutil/fakeconfig",
+    visibility = ["//:__subpackages__"],
+    deps = [
+        "//internal/services/gridtelemetry/config",
+    ],
+)

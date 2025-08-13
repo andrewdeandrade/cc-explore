@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/config"
-	"github.com/andrewdeandrade/gridtelemetry/internal/testutil/helpers"
+	"github.com/andrewdeandrade/gridtelemetry/internal/testutil/fakeconfigloader"
 	kratoslog "github.com/go-kratos/kratos/v2/log"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -57,7 +57,7 @@ func TestNewLogger(t *testing.T) {
 
 	t.Run("creates logger with minimal config", func(t *testing.T) {
 		// Create a fake config loader
-		configLoader := helpers.NewFakeConfigLoader(t)
+		configLoader := fakeconfigloader.NewFakeConfigLoader(t)
 
 		cfg := LoggerConfig{ConfigLoader: configLoader}
 		logger, err := NewLogger(cfg)
@@ -378,7 +378,7 @@ func TestLoggerIntegration(t *testing.T) {
 		bootstrapLogger.Info("Starting logger integration test")
 
 		// 2. Create fake config loader
-		configLoader := helpers.NewFakeConfigLoader(t)
+		configLoader := fakeconfigloader.NewFakeConfigLoader(t)
 
 		// 3. Create production logger
 		cfg := LoggerConfig{ConfigLoader: configLoader}
