@@ -21,6 +21,8 @@ go_library(
         "//api/v1/proto",
         "//internal/biz",
         "//internal/conf",
+        "//internal/services/gridtelemetry/errors",
+        "//internal/services/gridtelemetry/types",
     ],
 )
 
@@ -35,6 +37,8 @@ go_test(
         "//api/v1/proto",
         "//internal/biz",
         "//internal/conf",
+        "//internal/services/gridtelemetry/errors",
+        "//internal/services/gridtelemetry/types",
         "@com_github_go_kratos_kratos_v2//log",
         "@com_github_stretchr_testify//assert",
         "@org_golang_google_protobuf//types/known/timestamppb",

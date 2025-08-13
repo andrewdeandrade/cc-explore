@@ -8,6 +8,7 @@ import (
 
 	pb "github.com/andrewdeandrade/gridtelemetry/api/v1/proto"
 	"github.com/andrewdeandrade/gridtelemetry/internal/biz"
+	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/types"
 )
 
 type SensorService struct {
@@ -31,11 +32,11 @@ func NewSensorService(uc *biz.SensorUsecase, logger log.Logger) *SensorService {
 func (s *SensorService) CreateSensor(ctx context.Context, req *pb.CreateSensorRequest) (*pb.CreateSensorResponse, error) {
 	s.log.WithContext(ctx).Infow("CreateSensor called", "name", req.Name, "type", req.Type)
 
-	sensor, err := s.uc.CreateSensor(ctx, &biz.Sensor{
+	sensor, err := s.uc.CreateSensor(ctx, &types.Sensor{
 		Name:        req.Name,
 		Description: req.Description,
-		Type:        biz.SensorType(req.Type),
-		Location: &biz.Coordinates{
+		Type:        types.SensorType(req.Type),
+		Location: &types.Coordinates{
 			Latitude:  req.Location.Latitude,
 			Longitude: req.Location.Longitude,
 			Altitude:  req.Location.Altitude,
@@ -83,18 +84,18 @@ func (s *SensorService) GetSensor(ctx context.Context, req *pb.GetSensorRequest)
 func (s *SensorService) UpdateSensor(ctx context.Context, req *pb.UpdateSensorRequest) (*pb.UpdateSensorResponse, error) {
 	s.log.WithContext(ctx).Infow("UpdateSensor called", "id", req.Id)
 
-	updates := &biz.SensorUpdates{
+	updates := &types.SensorUpdates{
 		ID:              req.Id,
 		Name:            stringPointer(req.Name),
 		Description:     stringPointer(req.Description),
-		Status:          (*biz.SensorStatus)(&req.Status),
+		Status:          (*types.SensorStatus)(&req.Status),
 		BatteryLevel:    float64Pointer(req.BatteryLevel),
 		FirmwareVersion: stringPointer(req.FirmwareVersion),
 		Metadata:        req.Metadata,
 	}
 
 	if req.Location != nil {
-		updates.Location = &biz.Coordinates{
+		updates.Location = &types.Coordinates{
 			Latitude:  req.Location.Latitude,
 			Longitude: req.Location.Longitude,
 			Altitude:  req.Location.Altitude,
@@ -141,23 +142,23 @@ func (s *SensorService) DeleteSensor(ctx context.Context, req *pb.DeleteSensorRe
 func (s *SensorService) ListSensors(ctx context.Context, req *pb.ListSensorsRequest) (*pb.ListSensorsResponse, error) {
 	s.log.WithContext(ctx).Infow("ListSensors called", "owner_id", req.OwnerId)
 
-	filters := &biz.SensorFilters{
+	filters := &types.SensorFilters{
 		OwnerID:      req.OwnerId,
 		Statuses:     convertStatusesToBiz(req.Statuses),
 		Types:        convertTypesToBiz(req.Types),
 		NamePrefix:   req.NamePrefix,
 		UpdatedAfter: req.UpdatedAfter.AsTime(),
 		SortBy:       req.SortBy,
-		SortOrder:    biz.SortOrder(req.SortOrder),
+		SortOrder:    types.SortOrder(req.SortOrder),
 	}
 
 	if req.BoundingBox != nil {
-		filters.BoundingBox = &biz.BoundingBox{
-			Southwest: &biz.Coordinates{
+		filters.BoundingBox = &types.BoundingBox{
+			Southwest: &types.Coordinates{
 				Latitude:  req.BoundingBox.Southwest.Latitude,
 				Longitude: req.BoundingBox.Southwest.Longitude,
 			},
-			Northeast: &biz.Coordinates{
+			Northeast: &types.Coordinates{
 				Latitude:  req.BoundingBox.Northeast.Latitude,
 				Longitude: req.BoundingBox.Northeast.Longitude,
 			},
@@ -201,42 +202,42 @@ func (s *SensorService) ListSensors(ctx context.Context, req *pb.ListSensorsRequ
 func (s *SensorService) SearchSensors(ctx context.Context, req *pb.SearchSensorsRequest) (*pb.SearchSensorsResponse, error) {
 	s.log.WithContext(ctx).Infow("SearchSensors called")
 
-	query := &biz.SpatialQuery{}
+	query := &types.SpatialQuery{}
 
 	switch queryType := req.Query.(type) {
 	case *pb.SearchSensorsRequest_BoundingBox:
-		query.BoundingBox = &biz.BoundingBox{
-			Southwest: &biz.Coordinates{
+		query.BoundingBox = &types.BoundingBox{
+			Southwest: &types.Coordinates{
 				Latitude:  queryType.BoundingBox.Southwest.Latitude,
 				Longitude: queryType.BoundingBox.Southwest.Longitude,
 			},
-			Northeast: &biz.Coordinates{
+			Northeast: &types.Coordinates{
 				Latitude:  queryType.BoundingBox.Northeast.Latitude,
 				Longitude: queryType.BoundingBox.Northeast.Longitude,
 			},
 		}
 	case *pb.SearchSensorsRequest_RadiusSearch:
-		query.RadiusSearch = &biz.RadiusSearch{
-			Center: &biz.Coordinates{
+		query.RadiusSearch = &types.RadiusSearch{
+			Center: &types.Coordinates{
 				Latitude:  queryType.RadiusSearch.Center.Latitude,
 				Longitude: queryType.RadiusSearch.Center.Longitude,
 			},
 			RadiusMeters: queryType.RadiusSearch.RadiusMeters,
 		}
 	case *pb.SearchSensorsRequest_PolygonSearch:
-		vertices := make([]*biz.Coordinates, len(queryType.PolygonSearch.Vertices))
+		vertices := make([]*types.Coordinates, len(queryType.PolygonSearch.Vertices))
 		for i, v := range queryType.PolygonSearch.Vertices {
-			vertices[i] = &biz.Coordinates{
+			vertices[i] = &types.Coordinates{
 				Latitude:  v.Latitude,
 				Longitude: v.Longitude,
 			}
 		}
-		query.PolygonSearch = &biz.PolygonSearch{
+		query.PolygonSearch = &types.PolygonSearch{
 			Vertices: vertices,
 		}
 	}
 
-	filters := &biz.SensorFilters{
+	filters := &types.SensorFilters{
 		OwnerID:  req.OwnerId,
 		Statuses: convertStatusesToBiz(req.Statuses),
 		Types:    convertTypesToBiz(req.Types),
@@ -279,9 +280,9 @@ func (s *SensorService) SearchSensors(ctx context.Context, req *pb.SearchSensors
 func (s *SensorService) UpdateSensorLocation(ctx context.Context, req *pb.UpdateSensorLocationRequest) (*pb.UpdateSensorLocationResponse, error) {
 	s.log.WithContext(ctx).Infow("UpdateSensorLocation called", "id", req.Id)
 
-	updates := &biz.SensorUpdates{
+	updates := &types.SensorUpdates{
 		ID: req.Id,
-		Location: &biz.Coordinates{
+		Location: &types.Coordinates{
 			Latitude:  req.Location.Latitude,
 			Longitude: req.Location.Longitude,
 			Altitude:  req.Location.Altitude,

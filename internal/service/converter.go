@@ -9,7 +9,8 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	pb "github.com/andrewdeandrade/gridtelemetry/api/v1/proto"
-	"github.com/andrewdeandrade/gridtelemetry/internal/biz"
+	griderrors "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/errors"
+	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/types"
 )
 
 // contextKey is a custom type for context keys to avoid collisions
@@ -19,7 +20,7 @@ type contextKey string
 const requestIDContextKey contextKey = "request_id"
 
 // convertSensorToProto converts business sensor to protobuf sensor
-func convertSensorToProto(sensor *biz.Sensor) *pb.Sensor {
+func convertSensorToProto(sensor *types.Sensor) *pb.Sensor {
 	pbSensor := &pb.Sensor{
 		Id:              sensor.ID,
 		Name:            sensor.Name,
@@ -100,7 +101,7 @@ func classifyError(err error) (pb.ErrorType, string) {
 	}
 
 	// Check for specific business errors
-	var bizErr *biz.BusinessError
+	var bizErr *griderrors.BusinessError
 	if errors.As(err, &bizErr) {
 		switch bizErr.Type {
 		case "VALIDATION":
@@ -142,27 +143,27 @@ func contains(str string, substrings ...string) bool {
 }
 
 // convertStatusesToBiz converts protobuf statuses to business statuses
-func convertStatusesToBiz(statuses []pb.SensorStatus) []biz.SensorStatus {
+func convertStatusesToBiz(statuses []pb.SensorStatus) []types.SensorStatus {
 	if len(statuses) == 0 {
 		return nil
 	}
 
-	result := make([]biz.SensorStatus, len(statuses))
+	result := make([]types.SensorStatus, len(statuses))
 	for i, status := range statuses {
-		result[i] = biz.SensorStatus(status)
+		result[i] = types.SensorStatus(status)
 	}
 	return result
 }
 
 // convertTypesToBiz converts protobuf types to business types
-func convertTypesToBiz(types []pb.SensorType) []biz.SensorType {
-	if len(types) == 0 {
+func convertTypesToBiz(sensorTypes []pb.SensorType) []types.SensorType {
+	if len(sensorTypes) == 0 {
 		return nil
 	}
 
-	result := make([]biz.SensorType, len(types))
-	for i, sensorType := range types {
-		result[i] = biz.SensorType(sensorType)
+	result := make([]types.SensorType, len(sensorTypes))
+	for i, sensorType := range sensorTypes {
+		result[i] = types.SensorType(sensorType)
 	}
 	return result
 }

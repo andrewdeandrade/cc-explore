@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/andrewdeandrade/gridtelemetry/internal/biz"
+	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/types"
 )
 
 // AnimalNames provides a list of animal names for sensor naming
@@ -22,19 +22,19 @@ var AnimalNames = []string{
 }
 
 // SensorTypes provides valid sensor types
-var SensorTypes = []biz.SensorType{
-	biz.SensorTypeGPSTracker,
-	biz.SensorTypeWeatherStation,
-	biz.SensorTypeVehicleTracker,
-	biz.SensorTypeIOTDevice,
+var SensorTypes = []types.SensorType{
+	types.SensorTypeGPSTracker,
+	types.SensorTypeWeatherStation,
+	types.SensorTypeVehicleTracker,
+	types.SensorTypeIOTDevice,
 }
 
 // SensorStatuses provides valid sensor statuses
-var SensorStatuses = []biz.SensorStatus{
-	biz.SensorStatusActive,
-	biz.SensorStatusInactive,
-	biz.SensorStatusMaintenance,
-	biz.SensorStatusError,
+var SensorStatuses = []types.SensorStatus{
+	types.SensorStatusActive,
+	types.SensorStatusInactive,
+	types.SensorStatusMaintenance,
+	types.SensorStatusError,
 }
 
 // InvalidSensorNameType represents different types of invalid names
@@ -103,32 +103,32 @@ func FuzzValidDescription() string {
 }
 
 // FuzzValidSensorType generates a valid random sensor type
-func FuzzValidSensorType() biz.SensorType {
+func FuzzValidSensorType() types.SensorType {
 	return SensorTypes[sensorRand.Intn(len(SensorTypes))]
 }
 
 // FuzzInvalidSensorType generates an invalid sensor type based on type
-func FuzzInvalidSensorType(invalidType InvalidSensorTypeType) biz.SensorType {
+func FuzzInvalidSensorType(invalidType InvalidSensorTypeType) types.SensorType {
 	switch invalidType {
 	case InvalidSensorTypeUnspecified:
-		return biz.SensorTypeUnspecified
+		return types.SensorTypeUnspecified
 	case InvalidSensorTypeNegative:
-		return biz.SensorType(-1)
+		return types.SensorType(-1)
 	case InvalidSensorTypeOutOfRange:
-		return biz.SensorType(999)
+		return types.SensorType(999)
 	default:
-		return biz.SensorTypeUnspecified
+		return types.SensorTypeUnspecified
 	}
 }
 
 // FuzzValidSensorStatus generates a valid random sensor status
-func FuzzValidSensorStatus() biz.SensorStatus {
+func FuzzValidSensorStatus() types.SensorStatus {
 	return SensorStatuses[sensorRand.Intn(len(SensorStatuses))]
 }
 
 // FuzzValidCoordinates generates valid random GPS coordinates
-func FuzzValidCoordinates() *biz.Coordinates {
-	return &biz.Coordinates{
+func FuzzValidCoordinates() *types.Coordinates {
+	return &types.Coordinates{
 		Latitude:  -90.0 + sensorRand.Float64()*180.0,  // -90 to 90
 		Longitude: -180.0 + sensorRand.Float64()*360.0, // -180 to 180
 		Altitude:  sensorRand.Float64() * 8848.0,       // 0 to Mount Everest height
@@ -136,16 +136,16 @@ func FuzzValidCoordinates() *biz.Coordinates {
 }
 
 // FuzzInvalidCoordinates generates invalid coordinates based on type
-func FuzzInvalidCoordinates(invalidType InvalidCoordinatesType) *biz.Coordinates {
+func FuzzInvalidCoordinates(invalidType InvalidCoordinatesType) *types.Coordinates {
 	switch invalidType {
 	case InvalidCoordinatesLatitudeTooHigh:
-		return &biz.Coordinates{Latitude: 90.1, Longitude: 0.0, Altitude: 0.0}
+		return &types.Coordinates{Latitude: 90.1, Longitude: 0.0, Altitude: 0.0}
 	case InvalidCoordinatesLatitudeTooLow:
-		return &biz.Coordinates{Latitude: -90.1, Longitude: 0.0, Altitude: 0.0}
+		return &types.Coordinates{Latitude: -90.1, Longitude: 0.0, Altitude: 0.0}
 	case InvalidCoordinatesLongitudeTooHigh:
-		return &biz.Coordinates{Latitude: 0.0, Longitude: 180.1, Altitude: 0.0}
+		return &types.Coordinates{Latitude: 0.0, Longitude: 180.1, Altitude: 0.0}
 	case InvalidCoordinatesLongitudeTooLow:
-		return &biz.Coordinates{Latitude: 0.0, Longitude: -180.1, Altitude: 0.0}
+		return &types.Coordinates{Latitude: 0.0, Longitude: -180.1, Altitude: 0.0}
 	case InvalidCoordinatesNil:
 		return nil
 	default:
@@ -206,9 +206,9 @@ func FuzzValidTimestamp() time.Time {
 }
 
 // FuzzValidSensor generates a complete valid sensor with all fields
-func FuzzValidSensor() *biz.Sensor {
+func FuzzValidSensor() *types.Sensor {
 	now := time.Now()
-	return &biz.Sensor{
+	return &types.Sensor{
 		ID:              FuzzValidSensorID(),
 		Name:            FuzzValidSensorName(),
 		Description:     FuzzValidDescription(),
@@ -226,7 +226,7 @@ func FuzzValidSensor() *biz.Sensor {
 }
 
 // FuzzValidBoundingBox generates a valid bounding box
-func FuzzValidBoundingBox() *biz.BoundingBox {
+func FuzzValidBoundingBox() *types.BoundingBox {
 	// Generate two points ensuring southwest is actually southwest of northeast
 	lat1 := -90.0 + sensorRand.Float64()*180.0
 	lng1 := -180.0 + sensorRand.Float64()*360.0
@@ -234,25 +234,25 @@ func FuzzValidBoundingBox() *biz.BoundingBox {
 	lat2 := lat1 + sensorRand.Float64()*(90.0-lat1)
 	lng2 := lng1 + sensorRand.Float64()*(180.0-lng1)
 
-	return &biz.BoundingBox{
-		Southwest: &biz.Coordinates{Latitude: lat1, Longitude: lng1},
-		Northeast: &biz.Coordinates{Latitude: lat2, Longitude: lng2},
+	return &types.BoundingBox{
+		Southwest: &types.Coordinates{Latitude: lat1, Longitude: lng1},
+		Northeast: &types.Coordinates{Latitude: lat2, Longitude: lng2},
 	}
 }
 
 // FuzzValidRadiusSearch generates a valid radius search
-func FuzzValidRadiusSearch() *biz.RadiusSearch {
-	return &biz.RadiusSearch{
+func FuzzValidRadiusSearch() *types.RadiusSearch {
+	return &types.RadiusSearch{
 		Center:       FuzzValidCoordinates(),
 		RadiusMeters: 1.0 + sensorRand.Float64()*100000.0, // 1m to 100km
 	}
 }
 
 // FuzzValidPolygonSearch generates a valid polygon search
-func FuzzValidPolygonSearch() *biz.PolygonSearch {
+func FuzzValidPolygonSearch() *types.PolygonSearch {
 	// Generate 3-8 vertices for a polygon
 	numVertices := 3 + sensorRand.Intn(6)
-	vertices := make([]*biz.Coordinates, numVertices)
+	vertices := make([]*types.Coordinates, numVertices)
 
 	// Generate vertices roughly in a circle to ensure valid polygon
 	centerLat := -45.0 + sensorRand.Float64()*90.0
@@ -263,13 +263,13 @@ func FuzzValidPolygonSearch() *biz.PolygonSearch {
 		angle := float64(i) * 2.0 * 3.14159 / float64(numVertices)
 		lat := centerLat + radius*0.5*sensorRand.Float64() + 0.1*radius*math.Cos(angle) // Add some randomness
 		lng := centerLng + radius*0.5*sensorRand.Float64() + 0.1*radius*math.Sin(angle)
-		vertices[i] = &biz.Coordinates{
+		vertices[i] = &types.Coordinates{
 			Latitude:  lat,
 			Longitude: lng,
 		}
 	}
 
-	return &biz.PolygonSearch{Vertices: vertices}
+	return &types.PolygonSearch{Vertices: vertices}
 }
 
 // Random generator for sensor fuzzing

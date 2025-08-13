@@ -13,6 +13,8 @@ import (
 	"github.com/stretchr/testify/mock"
 
 	"github.com/andrewdeandrade/gridtelemetry/internal/testutil/helpers"
+	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/errors"
+	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/types"
 )
 
 // Use centralized test helpers for cleaner, DRY test code
@@ -26,48 +28,48 @@ var AnimalNames = []string{
 	"Falcon", "Whale", "Fox", "Bear", "Cheetah",
 }
 
-// InvalidSensorNameType represents different types of invalid names
-type InvalidSensorNameType int
+// Invalidtypes.SensorNameType represents different types of invalid names
+type Invalidtypes.SensorNameType int
 
 const (
-	InvalidSensorNameEmpty InvalidSensorNameType = iota
-	InvalidSensorNameTooLong
-	InvalidSensorNameWhitespace
+	Invalidtypes.SensorNameEmpty Invalidtypes.SensorNameType = iota
+	Invalidtypes.SensorNameTooLong
+	Invalidtypes.SensorNameWhitespace
 )
 
-// InvalidCoordinatesType represents different types of invalid coordinates
-type InvalidCoordinatesType int
+// Invalidtypes.CoordinatesType represents different types of invalid coordinates
+type Invalidtypes.CoordinatesType int
 
 const (
-	InvalidCoordinatesLatitudeTooHigh InvalidCoordinatesType = iota
-	InvalidCoordinatesLatitudeTooLow
-	InvalidCoordinatesLongitudeTooHigh
-	InvalidCoordinatesLongitudeTooLow
-	InvalidCoordinatesNil
+	Invalidtypes.CoordinatesLatitudeTooHigh Invalidtypes.CoordinatesType = iota
+	Invalidtypes.CoordinatesLatitudeTooLow
+	Invalidtypes.CoordinatesLongitudeTooHigh
+	Invalidtypes.CoordinatesLongitudeTooLow
+	Invalidtypes.CoordinatesNil
 )
 
-// InvalidSensorTypeType represents different types of invalid sensor types
-type InvalidSensorTypeType int
+// Invalidtypes.types.SensorTypeType represents different types of invalid sensor types
+type Invalidtypes.types.SensorTypeType int
 
 const (
-	InvalidSensorTypeUnspecified InvalidSensorTypeType = iota
+	Invalidtypes.types.SensorTypeUnspecified Invalidtypes.types.SensorTypeType = iota
 )
 
-// generateValidSensorName generates a valid random sensor name
-func generateValidSensorName() string {
+// generateValidtypes.SensorName generates a valid random sensor name
+func generateValidtypes.SensorName() string {
 	animal := AnimalNames[testRand.Intn(len(AnimalNames))]
 	suffix := testRand.Intn(1000)
 	return fmt.Sprintf("%s-%d", animal, suffix)
 }
 
-// generateInvalidSensorName generates an invalid sensor name based on type
-func generateInvalidSensorName(invalidType InvalidSensorNameType) string {
+// generateInvalidtypes.SensorName generates an invalid sensor name based on type
+func generateInvalidtypes.SensorName(invalidType Invalidtypes.SensorNameType) string {
 	switch invalidType {
-	case InvalidSensorNameEmpty:
+	case Invalidtypes.SensorNameEmpty:
 		return ""
-	case InvalidSensorNameTooLong:
+	case Invalidtypes.SensorNameTooLong:
 		return strings.Repeat("x", 101) // Max is 100 characters
-	case InvalidSensorNameWhitespace:
+	case Invalidtypes.SensorNameWhitespace:
 		return "   "
 	default:
 		return ""
@@ -84,49 +86,49 @@ func generateValidDescription() string {
 	return descriptions[testRand.Intn(len(descriptions))]
 }
 
-// generateValidSensorType generates a valid random sensor type
-func generateValidSensorType() SensorType {
-	types := []SensorType{
-		SensorTypeGPSTracker,
-		SensorTypeWeatherStation,
-		SensorTypeVehicleTracker,
-		SensorTypeIOTDevice,
+// generateValidtypes.types.SensorType generates a valid random sensor type
+func generateValidtypes.types.SensorType() types.types.SensorType {
+	types := []types.types.SensorType{
+		types.types.SensorTypeGPSTracker,
+		types.types.SensorTypeWeatherStation,
+		types.types.SensorTypeVehicleTracker,
+		types.types.SensorTypeIOTDevice,
 	}
 	return types[testRand.Intn(len(types))]
 }
 
-// generateInvalidSensorType generates an invalid sensor type based on type
-func generateInvalidSensorType(invalidType InvalidSensorTypeType) SensorType {
+// generateInvalidtypes.types.SensorType generates an invalid sensor type based on type
+func generateInvalidtypes.types.SensorType(invalidType Invalidtypes.types.SensorTypeType) types.types.SensorType {
 	switch invalidType {
-	case InvalidSensorTypeUnspecified:
-		return SensorTypeUnspecified
+	case Invalidtypes.types.SensorTypeUnspecified:
+		return types.types.SensorTypeUnspecified
 	default:
 		// For any unknown/future invalid types, return unspecified
-		return SensorTypeUnspecified
+		return types.types.SensorTypeUnspecified
 	}
 }
 
-// generateValidCoordinates generates valid random GPS coordinates
-func generateValidCoordinates() *Coordinates {
-	return &Coordinates{
+// generateValidtypes.Coordinates generates valid random GPS coordinates
+func generateValidtypes.Coordinates() *types.Coordinates {
+	return &types.Coordinates{
 		Latitude:  -90.0 + testRand.Float64()*180.0,  // -90 to 90
 		Longitude: -180.0 + testRand.Float64()*360.0, // -180 to 180
 		Altitude:  testRand.Float64() * 1000.0,       // 0 to 1000m
 	}
 }
 
-// generateInvalidCoordinates generates invalid coordinates based on type
-func generateInvalidCoordinates(invalidType InvalidCoordinatesType) *Coordinates {
+// generateInvalidtypes.Coordinates generates invalid coordinates based on type
+func generateInvalidtypes.Coordinates(invalidType Invalidtypes.CoordinatesType) *types.Coordinates {
 	switch invalidType {
-	case InvalidCoordinatesLatitudeTooHigh:
-		return &Coordinates{Latitude: 90.1, Longitude: 0.0, Altitude: 0.0}
-	case InvalidCoordinatesLatitudeTooLow:
-		return &Coordinates{Latitude: -90.1, Longitude: 0.0, Altitude: 0.0}
-	case InvalidCoordinatesLongitudeTooHigh:
-		return &Coordinates{Latitude: 0.0, Longitude: 180.1, Altitude: 0.0}
-	case InvalidCoordinatesLongitudeTooLow:
-		return &Coordinates{Latitude: 0.0, Longitude: -180.1, Altitude: 0.0}
-	case InvalidCoordinatesNil:
+	case Invalidtypes.CoordinatesLatitudeTooHigh:
+		return &types.Coordinates{Latitude: 90.1, Longitude: 0.0, Altitude: 0.0}
+	case Invalidtypes.CoordinatesLatitudeTooLow:
+		return &types.Coordinates{Latitude: -90.1, Longitude: 0.0, Altitude: 0.0}
+	case Invalidtypes.CoordinatesLongitudeTooHigh:
+		return &types.Coordinates{Latitude: 0.0, Longitude: 180.1, Altitude: 0.0}
+	case Invalidtypes.CoordinatesLongitudeTooLow:
+		return &types.Coordinates{Latitude: 0.0, Longitude: -180.1, Altitude: 0.0}
+	case Invalidtypes.CoordinatesNil:
 		return nil
 	default:
 		return nil
@@ -149,21 +151,21 @@ func generateValidMetadata() map[string]string {
 	}
 }
 
-// generateValidSensorID generates a valid UUIDv4 sensor ID
-func generateValidSensorID() string {
+// generateValidtypes.SensorID generates a valid UUIDv4 sensor ID
+func generateValidtypes.SensorID() string {
 	return uuid.New().String()
 }
 
-// generateValidSensor generates a complete valid sensor with all fields
-func generateValidSensor() *Sensor {
+// generateValidtypes.Sensor generates a complete valid sensor with all fields
+func generateValidtypes.Sensor() *types.Sensor {
 	now := time.Now()
-	return &Sensor{
-		ID:              generateValidSensorID(),
-		Name:            generateValidSensorName(),
+	return &types.Sensor{
+		ID:              generateValidtypes.SensorID(),
+		Name:            generateValidtypes.SensorName(),
 		Description:     generateValidDescription(),
-		Type:            generateValidSensorType(),
-		Status:          SensorStatusActive,
-		Location:        generateValidCoordinates(),
+		Type:            generateValidtypes.types.SensorType(),
+		Status:          types.types.SensorStatusActive,
+		Location:        generateValidtypes.Coordinates(),
 		CreatedAt:       now,
 		UpdatedAt:       now,
 		LastSeen:        now,
@@ -174,167 +176,167 @@ func generateValidSensor() *Sensor {
 	}
 }
 
-// generateValidBoundingBox generates a valid bounding box
-func generateValidBoundingBox() *BoundingBox {
-	return &BoundingBox{
-		Southwest: &Coordinates{Latitude: 37.7749, Longitude: -122.4194},
-		Northeast: &Coordinates{Latitude: 37.7849, Longitude: -122.4094},
+// generateValidtypes.BoundingBox generates a valid bounding box
+func generateValidtypes.BoundingBox() *types.BoundingBox {
+	return &types.BoundingBox{
+		Southwest: &types.Coordinates{Latitude: 37.7749, Longitude: -122.4194},
+		Northeast: &types.Coordinates{Latitude: 37.7849, Longitude: -122.4094},
 	}
 }
 
 // Random generator for tests
 var testRand = rand.New(rand.NewSource(time.Now().UnixNano()))
 
-// MockSensorRepo is a mock implementation of SensorRepo for testing
-type MockSensorRepo struct {
+// Mocktypes.SensorRepo is a mock implementation of types.SensorRepo for testing
+type Mocktypes.SensorRepo struct {
 	mock.Mock
 }
 
-func (m *MockSensorRepo) CreateSensor(ctx context.Context, sensor *Sensor) (*Sensor, error) {
+func (m *Mocktypes.SensorRepo) Createtypes.Sensor(ctx context.Context, sensor *types.Sensor) (*types.Sensor, error) {
 	args := m.Called(ctx, sensor)
-	return args.Get(0).(*Sensor), args.Error(1)
+	return args.Get(0).(*types.Sensor), args.Error(1)
 }
 
-func (m *MockSensorRepo) GetSensor(ctx context.Context, id string) (*Sensor, error) {
+func (m *Mocktypes.SensorRepo) Gettypes.Sensor(ctx context.Context, id string) (*types.Sensor, error) {
 	args := m.Called(ctx, id)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}
-	return args.Get(0).(*Sensor), args.Error(1)
+	return args.Get(0).(*types.Sensor), args.Error(1)
 }
 
-func (m *MockSensorRepo) UpdateSensor(ctx context.Context, updates *SensorUpdates) (*Sensor, error) {
+func (m *Mocktypes.SensorRepo) Updatetypes.Sensor(ctx context.Context, updates *types.types.SensorUpdates) (*types.Sensor, error) {
 	args := m.Called(ctx, updates)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}
-	return args.Get(0).(*Sensor), args.Error(1)
+	return args.Get(0).(*types.Sensor), args.Error(1)
 }
 
-func (m *MockSensorRepo) DeleteSensor(ctx context.Context, id string) error {
+func (m *Mocktypes.SensorRepo) Deletetypes.Sensor(ctx context.Context, id string) error {
 	args := m.Called(ctx, id)
 	return args.Error(0)
 }
 
-func (m *MockSensorRepo) ListSensors(ctx context.Context, filters *SensorFilters) (*SensorListResult, error) {
+func (m *Mocktypes.SensorRepo) Listtypes.Sensors(ctx context.Context, filters *types.types.SensorFilters) (*types.types.SensorListResult, error) {
 	args := m.Called(ctx, filters)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}
-	return args.Get(0).(*SensorListResult), args.Error(1)
+	return args.Get(0).(*types.types.SensorListResult), args.Error(1)
 }
 
-func (m *MockSensorRepo) SearchSensors(ctx context.Context, query *SpatialQuery, filters *SensorFilters) (*SensorListResult, error) {
+func (m *Mocktypes.SensorRepo) Searchtypes.Sensors(ctx context.Context, query *types.SpatialQuery, filters *types.types.SensorFilters) (*types.types.SensorListResult, error) {
 	args := m.Called(ctx, query, filters)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}
-	return args.Get(0).(*SensorListResult), args.Error(1)
+	return args.Get(0).(*types.types.SensorListResult), args.Error(1)
 }
 
-func TestSensorUsecase_CreateSensor(t *testing.T) {
+func Testtypes.SensorUsecase_Createtypes.Sensor(t *testing.T) {
 	tests := []struct {
 		name        string
-		input       *Sensor
-		setupMock   func(*MockSensorRepo)
+		input       *types.Sensor
+		setupMock   func(*Mocktypes.SensorRepo)
 		expectedErr error
 	}{
 		{
 			name: "successful creation with valid data",
-			input: &Sensor{
-				Name:        generateValidSensorName(),
+			input: &types.Sensor{
+				Name:        generateValidtypes.SensorName(),
 				Description: generateValidDescription(),
-				Type:        generateValidSensorType(),
-				Location:    generateValidCoordinates(),
+				Type:        generateValidtypes.types.SensorType(),
+				Location:    generateValidtypes.Coordinates(),
 				OwnerID:     generateValidOwnerID(),
 				Metadata:    generateValidMetadata(),
 			},
-			setupMock: func(repo *MockSensorRepo) {
-				repo.On("CreateSensor", mock.Anything, mock.AnythingOfType("*biz.Sensor")).
-					Return(generateValidSensor(), nil)
+			setupMock: func(repo *Mocktypes.SensorRepo) {
+				repo.On("Createtypes.Sensor", mock.Anything, mock.AnythingOfType("*types.types.Sensor")).
+					Return(generateValidtypes.Sensor(), nil)
 			},
 			expectedErr: nil,
 		},
 		{
 			name: "validation error - empty name",
-			input: &Sensor{
-				Name:        generateInvalidSensorName(InvalidSensorNameEmpty),
+			input: &types.Sensor{
+				Name:        generateInvalidtypes.SensorName(Invalidtypes.SensorNameEmpty),
 				Description: generateValidDescription(),
-				Type:        generateValidSensorType(),
-				Location:    generateValidCoordinates(),
+				Type:        generateValidtypes.types.SensorType(),
+				Location:    generateValidtypes.Coordinates(),
 				OwnerID:     generateValidOwnerID(),
 			},
-			setupMock: func(repo *MockSensorRepo) {
+			setupMock: func(repo *Mocktypes.SensorRepo) {
 				// No mock setup needed as validation should fail before repo call
 			},
 			expectedErr: NewValidationError("name is required"),
 		},
 		{
 			name: "validation error - name too long",
-			input: &Sensor{
-				Name:        generateInvalidSensorName(InvalidSensorNameTooLong),
+			input: &types.Sensor{
+				Name:        generateInvalidtypes.SensorName(Invalidtypes.SensorNameTooLong),
 				Description: generateValidDescription(),
-				Type:        generateValidSensorType(),
-				Location:    generateValidCoordinates(),
+				Type:        generateValidtypes.types.SensorType(),
+				Location:    generateValidtypes.Coordinates(),
 				OwnerID:     generateValidOwnerID(),
 			},
-			setupMock: func(repo *MockSensorRepo) {
+			setupMock: func(repo *Mocktypes.SensorRepo) {
 				// No mock setup needed
 			},
 			expectedErr: NewValidationError("name must be 100 characters or less"),
 		},
 		{
 			name: "validation error - unspecified type",
-			input: &Sensor{
-				Name:        generateValidSensorName(),
+			input: &types.Sensor{
+				Name:        generateValidtypes.SensorName(),
 				Description: generateValidDescription(),
-				Type:        generateInvalidSensorType(InvalidSensorTypeUnspecified),
-				Location:    generateValidCoordinates(),
+				Type:        generateInvalidtypes.types.SensorType(Invalidtypes.types.SensorTypeUnspecified),
+				Location:    generateValidtypes.Coordinates(),
 				OwnerID:     generateValidOwnerID(),
 			},
-			setupMock: func(repo *MockSensorRepo) {
+			setupMock: func(repo *Mocktypes.SensorRepo) {
 				// No mock setup needed
 			},
 			expectedErr: NewValidationError("type is required"),
 		},
 		{
 			name: "validation error - nil location",
-			input: &Sensor{
-				Name:        generateValidSensorName(),
+			input: &types.Sensor{
+				Name:        generateValidtypes.SensorName(),
 				Description: generateValidDescription(),
-				Type:        generateValidSensorType(),
-				Location:    generateInvalidCoordinates(InvalidCoordinatesNil),
+				Type:        generateValidtypes.types.SensorType(),
+				Location:    generateInvalidtypes.Coordinates(Invalidtypes.CoordinatesNil),
 				OwnerID:     generateValidOwnerID(),
 			},
-			setupMock: func(repo *MockSensorRepo) {
+			setupMock: func(repo *Mocktypes.SensorRepo) {
 				// No mock setup needed
 			},
 			expectedErr: NewValidationError("location is required"),
 		},
 		{
 			name: "validation error - latitude too high",
-			input: &Sensor{
-				Name:        generateValidSensorName(),
+			input: &types.Sensor{
+				Name:        generateValidtypes.SensorName(),
 				Description: generateValidDescription(),
-				Type:        generateValidSensorType(),
-				Location:    generateInvalidCoordinates(InvalidCoordinatesLatitudeTooHigh),
+				Type:        generateValidtypes.types.SensorType(),
+				Location:    generateInvalidtypes.Coordinates(Invalidtypes.CoordinatesLatitudeTooHigh),
 				OwnerID:     generateValidOwnerID(),
 			},
-			setupMock: func(repo *MockSensorRepo) {
+			setupMock: func(repo *Mocktypes.SensorRepo) {
 				// No mock setup needed
 			},
 			expectedErr: NewValidationError("latitude must be between -90.0 and 90.0"),
 		},
 		{
 			name: "validation error - empty owner_id",
-			input: &Sensor{
-				Name:        generateValidSensorName(),
+			input: &types.Sensor{
+				Name:        generateValidtypes.SensorName(),
 				Description: generateValidDescription(),
-				Type:        generateValidSensorType(),
-				Location:    generateValidCoordinates(),
+				Type:        generateValidtypes.types.SensorType(),
+				Location:    generateValidtypes.Coordinates(),
 				OwnerID:     "",
 			},
-			setupMock: func(repo *MockSensorRepo) {
+			setupMock: func(repo *Mocktypes.SensorRepo) {
 				// No mock setup needed
 			},
 			expectedErr: NewValidationError("owner_id is required"),
@@ -343,12 +345,12 @@ func TestSensorUsecase_CreateSensor(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			repo := &MockSensorRepo{}
+			repo := &Mocktypes.SensorRepo{}
 			tt.setupMock(repo)
 
-			uc := NewSensorUsecase(repo, helpers.NewFakeKratosLogger())
+			uc := Newtypes.SensorUsecase(repo, helpers.NewFakeKratosLogger())
 
-			result, err := uc.CreateSensor(context.Background(), tt.input)
+			result, err := uc.Createtypes.Sensor(context.Background(), tt.input)
 
 			assert.Equal(t, tt.expectedErr, err)
 			if tt.expectedErr == nil {
@@ -356,7 +358,7 @@ func TestSensorUsecase_CreateSensor(t *testing.T) {
 				assert.NotZero(t, result.CreatedAt)
 				assert.NotZero(t, result.UpdatedAt)
 				assert.NotZero(t, result.LastSeen)
-				assert.Equal(t, SensorStatusActive, result.Status)
+				assert.Equal(t, types.types.SensorStatusActive, result.Status)
 			} else {
 				assert.Nil(t, result)
 			}
@@ -366,49 +368,49 @@ func TestSensorUsecase_CreateSensor(t *testing.T) {
 	}
 }
 
-func TestSensorUsecase_GetSensor(t *testing.T) {
+func Testtypes.SensorUsecase_Gettypes.Sensor(t *testing.T) {
 	tests := []struct {
 		name        string
 		sensorID    string
-		setupMock   func(*MockSensorRepo)
+		setupMock   func(*Mocktypes.SensorRepo)
 		expectedErr error
 	}{
 		{
 			name:     "successful retrieval",
-			sensorID: generateValidSensorID(),
-			setupMock: func(repo *MockSensorRepo) {
-				repo.On("GetSensor", mock.Anything, mock.AnythingOfType("string")).
-					Return(generateValidSensor(), nil)
+			sensorID: generateValidtypes.SensorID(),
+			setupMock: func(repo *Mocktypes.SensorRepo) {
+				repo.On("Gettypes.Sensor", mock.Anything, mock.AnythingOfType("string")).
+					Return(generateValidtypes.Sensor(), nil)
 			},
 			expectedErr: nil,
 		},
 		{
 			name:     "validation error - empty id",
 			sensorID: "",
-			setupMock: func(repo *MockSensorRepo) {
+			setupMock: func(repo *Mocktypes.SensorRepo) {
 				// No mock setup needed
 			},
 			expectedErr: NewValidationError("id is required"),
 		},
 		{
 			name:     "sensor not found",
-			sensorID: generateValidSensorID(),
-			setupMock: func(repo *MockSensorRepo) {
-				repo.On("GetSensor", mock.Anything, mock.AnythingOfType("string")).
-					Return((*Sensor)(nil), ErrSensorNotFound)
+			sensorID: generateValidtypes.SensorID(),
+			setupMock: func(repo *Mocktypes.SensorRepo) {
+				repo.On("Gettypes.Sensor", mock.Anything, mock.AnythingOfType("string")).
+					Return((*types.Sensor)(nil), Errtypes.SensorNotFound)
 			},
-			expectedErr: ErrSensorNotFound,
+			expectedErr: Errtypes.SensorNotFound,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			repo := &MockSensorRepo{}
+			repo := &Mocktypes.SensorRepo{}
 			tt.setupMock(repo)
 
-			uc := NewSensorUsecase(repo, helpers.NewFakeKratosLogger())
+			uc := Newtypes.SensorUsecase(repo, helpers.NewFakeKratosLogger())
 
-			result, err := uc.GetSensor(context.Background(), tt.sensorID)
+			result, err := uc.Gettypes.Sensor(context.Background(), tt.sensorID)
 
 			assert.Equal(t, tt.expectedErr, err)
 			if tt.expectedErr == nil {
@@ -422,43 +424,43 @@ func TestSensorUsecase_GetSensor(t *testing.T) {
 	}
 }
 
-func TestSensorUsecase_UpdateSensor(t *testing.T) {
+func Testtypes.SensorUsecase_Updatetypes.Sensor(t *testing.T) {
 	tests := []struct {
 		name        string
-		updates     *SensorUpdates
-		setupMock   func(*MockSensorRepo)
+		updates     *types.types.SensorUpdates
+		setupMock   func(*Mocktypes.SensorRepo)
 		expectedErr error
 	}{
 		{
 			name: "successful update with valid location",
-			updates: &SensorUpdates{
-				ID:       generateValidSensorID(),
-				Location: generateValidCoordinates(),
+			updates: &types.types.SensorUpdates{
+				ID:       generateValidtypes.SensorID(),
+				Location: generateValidtypes.Coordinates(),
 			},
-			setupMock: func(repo *MockSensorRepo) {
-				repo.On("UpdateSensor", mock.Anything, mock.AnythingOfType("*biz.SensorUpdates")).
-					Return(generateValidSensor(), nil)
+			setupMock: func(repo *Mocktypes.SensorRepo) {
+				repo.On("Updatetypes.Sensor", mock.Anything, mock.AnythingOfType("*types.types.types.SensorUpdates")).
+					Return(generateValidtypes.Sensor(), nil)
 			},
 			expectedErr: nil,
 		},
 		{
 			name: "validation error - empty id",
-			updates: &SensorUpdates{
+			updates: &types.types.SensorUpdates{
 				ID:       "",
-				Location: generateValidCoordinates(),
+				Location: generateValidtypes.Coordinates(),
 			},
-			setupMock: func(repo *MockSensorRepo) {
+			setupMock: func(repo *Mocktypes.SensorRepo) {
 				// No mock setup needed
 			},
 			expectedErr: NewValidationError("id is required"),
 		},
 		{
 			name: "validation error - invalid location latitude",
-			updates: &SensorUpdates{
-				ID:       generateValidSensorID(),
-				Location: generateInvalidCoordinates(InvalidCoordinatesLatitudeTooHigh),
+			updates: &types.types.SensorUpdates{
+				ID:       generateValidtypes.SensorID(),
+				Location: generateInvalidtypes.Coordinates(Invalidtypes.CoordinatesLatitudeTooHigh),
 			},
-			setupMock: func(repo *MockSensorRepo) {
+			setupMock: func(repo *Mocktypes.SensorRepo) {
 				// No mock setup needed
 			},
 			expectedErr: NewValidationError("latitude must be between -90.0 and 90.0"),
@@ -467,12 +469,12 @@ func TestSensorUsecase_UpdateSensor(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			repo := &MockSensorRepo{}
+			repo := &Mocktypes.SensorRepo{}
 			tt.setupMock(repo)
 
-			uc := NewSensorUsecase(repo, helpers.NewFakeKratosLogger())
+			uc := Newtypes.SensorUsecase(repo, helpers.NewFakeKratosLogger())
 
-			result, err := uc.UpdateSensor(context.Background(), tt.updates)
+			result, err := uc.Updatetypes.Sensor(context.Background(), tt.updates)
 
 			assert.Equal(t, tt.expectedErr, err)
 			if tt.expectedErr == nil {
@@ -486,18 +488,18 @@ func TestSensorUsecase_UpdateSensor(t *testing.T) {
 	}
 }
 
-func TestSensorUsecase_DeleteSensor(t *testing.T) {
+func Testtypes.SensorUsecase_Deletetypes.Sensor(t *testing.T) {
 	tests := []struct {
 		name        string
 		sensorID    string
-		setupMock   func(*MockSensorRepo)
+		setupMock   func(*Mocktypes.SensorRepo)
 		expectedErr error
 	}{
 		{
 			name:     "successful deletion",
-			sensorID: generateValidSensorID(),
-			setupMock: func(repo *MockSensorRepo) {
-				repo.On("DeleteSensor", mock.Anything, mock.AnythingOfType("string")).
+			sensorID: generateValidtypes.SensorID(),
+			setupMock: func(repo *Mocktypes.SensorRepo) {
+				repo.On("Deletetypes.Sensor", mock.Anything, mock.AnythingOfType("string")).
 					Return(nil)
 			},
 			expectedErr: nil,
@@ -505,7 +507,7 @@ func TestSensorUsecase_DeleteSensor(t *testing.T) {
 		{
 			name:     "validation error - empty id",
 			sensorID: "",
-			setupMock: func(repo *MockSensorRepo) {
+			setupMock: func(repo *Mocktypes.SensorRepo) {
 				// No mock setup needed
 			},
 			expectedErr: NewValidationError("id is required"),
@@ -514,12 +516,12 @@ func TestSensorUsecase_DeleteSensor(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			repo := &MockSensorRepo{}
+			repo := &Mocktypes.SensorRepo{}
 			tt.setupMock(repo)
 
-			uc := NewSensorUsecase(repo, helpers.NewFakeKratosLogger())
+			uc := Newtypes.SensorUsecase(repo, helpers.NewFakeKratosLogger())
 
-			err := uc.DeleteSensor(context.Background(), tt.sensorID)
+			err := uc.Deletetypes.Sensor(context.Background(), tt.sensorID)
 
 			assert.Equal(t, tt.expectedErr, err)
 
@@ -528,23 +530,23 @@ func TestSensorUsecase_DeleteSensor(t *testing.T) {
 	}
 }
 
-func TestSensorUsecase_ListSensors(t *testing.T) {
+func Testtypes.SensorUsecase_Listtypes.Sensors(t *testing.T) {
 	tests := []struct {
 		name        string
-		filters     *SensorFilters
-		setupMock   func(*MockSensorRepo)
+		filters     *types.types.SensorFilters
+		setupMock   func(*Mocktypes.SensorRepo)
 		expectedErr error
 	}{
 		{
 			name: "successful listing with default page size",
-			filters: &SensorFilters{
+			filters: &types.types.SensorFilters{
 				OwnerID: generateValidOwnerID(),
 			},
-			setupMock: func(repo *MockSensorRepo) {
-				repo.On("ListSensors", mock.Anything, mock.MatchedBy(func(f *SensorFilters) bool {
+			setupMock: func(repo *Mocktypes.SensorRepo) {
+				repo.On("Listtypes.Sensors", mock.Anything, mock.MatchedBy(func(f *types.types.SensorFilters) bool {
 					return f.PageSize == 50 // Should be set to default
-				})).Return(&SensorListResult{
-					Sensors:    []*Sensor{generateValidSensor()},
+				})).Return(&types.types.SensorListResult{
+					types.Sensors:    []*types.Sensor{generateValidtypes.Sensor()},
 					TotalCount: 1,
 					HasMore:    false,
 				}, nil)
@@ -553,15 +555,15 @@ func TestSensorUsecase_ListSensors(t *testing.T) {
 		},
 		{
 			name: "page size capped at maximum",
-			filters: &SensorFilters{
+			filters: &types.types.SensorFilters{
 				OwnerID:  generateValidOwnerID(),
 				PageSize: 2000, // Should be capped to 1000
 			},
-			setupMock: func(repo *MockSensorRepo) {
-				repo.On("ListSensors", mock.Anything, mock.MatchedBy(func(f *SensorFilters) bool {
+			setupMock: func(repo *Mocktypes.SensorRepo) {
+				repo.On("Listtypes.Sensors", mock.Anything, mock.MatchedBy(func(f *types.types.SensorFilters) bool {
 					return f.PageSize == 1000 // Should be capped
-				})).Return(&SensorListResult{
-					Sensors:    []*Sensor{generateValidSensor()},
+				})).Return(&types.types.SensorListResult{
+					types.Sensors:    []*types.Sensor{generateValidtypes.Sensor()},
 					TotalCount: 1,
 					HasMore:    false,
 				}, nil)
@@ -572,12 +574,12 @@ func TestSensorUsecase_ListSensors(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			repo := &MockSensorRepo{}
+			repo := &Mocktypes.SensorRepo{}
 			tt.setupMock(repo)
 
-			uc := NewSensorUsecase(repo, helpers.NewFakeKratosLogger())
+			uc := Newtypes.SensorUsecase(repo, helpers.NewFakeKratosLogger())
 
-			result, err := uc.ListSensors(context.Background(), tt.filters)
+			result, err := uc.Listtypes.Sensors(context.Background(), tt.filters)
 
 			assert.Equal(t, tt.expectedErr, err)
 			if tt.expectedErr == nil {
@@ -591,26 +593,26 @@ func TestSensorUsecase_ListSensors(t *testing.T) {
 	}
 }
 
-func TestSensorUsecase_SearchSensors(t *testing.T) {
+func Testtypes.SensorUsecase_Searchtypes.Sensors(t *testing.T) {
 	tests := []struct {
 		name        string
-		query       *SpatialQuery
-		filters     *SensorFilters
-		setupMock   func(*MockSensorRepo)
+		query       *types.SpatialQuery
+		filters     *types.types.SensorFilters
+		setupMock   func(*Mocktypes.SensorRepo)
 		expectedErr error
 	}{
 		{
 			name: "successful bounding box search",
-			query: &SpatialQuery{
-				BoundingBox: generateValidBoundingBox(),
+			query: &types.SpatialQuery{
+				types.BoundingBox: generateValidtypes.BoundingBox(),
 			},
-			filters: &SensorFilters{
+			filters: &types.types.SensorFilters{
 				OwnerID: generateValidOwnerID(),
 			},
-			setupMock: func(repo *MockSensorRepo) {
-				repo.On("SearchSensors", mock.Anything, mock.AnythingOfType("*biz.SpatialQuery"), mock.AnythingOfType("*biz.SensorFilters")).
-					Return(&SensorListResult{
-						Sensors:    []*Sensor{generateValidSensor()},
+			setupMock: func(repo *Mocktypes.SensorRepo) {
+				repo.On("Searchtypes.Sensors", mock.Anything, mock.AnythingOfType("*types.types.SpatialQuery"), mock.AnythingOfType("*types.types.types.SensorFilters")).
+					Return(&types.types.SensorListResult{
+						types.Sensors:    []*types.Sensor{generateValidtypes.Sensor()},
 						TotalCount: 1,
 						HasMore:    false,
 					}, nil)
@@ -619,13 +621,13 @@ func TestSensorUsecase_SearchSensors(t *testing.T) {
 		},
 		{
 			name:  "validation error - no spatial query specified",
-			query: &SpatialQuery{
+			query: &types.SpatialQuery{
 				// All fields nil
 			},
-			filters: &SensorFilters{
+			filters: &types.types.SensorFilters{
 				OwnerID: generateValidOwnerID(),
 			},
-			setupMock: func(repo *MockSensorRepo) {
+			setupMock: func(repo *Mocktypes.SensorRepo) {
 				// No mock setup needed
 			},
 			expectedErr: NewValidationError("at least one spatial query type must be specified"),
@@ -634,12 +636,12 @@ func TestSensorUsecase_SearchSensors(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			repo := &MockSensorRepo{}
+			repo := &Mocktypes.SensorRepo{}
 			tt.setupMock(repo)
 
-			uc := NewSensorUsecase(repo, helpers.NewFakeKratosLogger())
+			uc := Newtypes.SensorUsecase(repo, helpers.NewFakeKratosLogger())
 
-			result, err := uc.SearchSensors(context.Background(), tt.query, tt.filters)
+			result, err := uc.Searchtypes.Sensors(context.Background(), tt.query, tt.filters)
 
 			assert.Equal(t, tt.expectedErr, err)
 			if tt.expectedErr == nil {
