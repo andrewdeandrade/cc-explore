@@ -8,10 +8,16 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-# Database connection parameters
-DB_CONTAINER="gridtelemetry-postgres"
-DB_USER="gridtelemetry"
-DB_NAME="gridtelemetry"
+# Source credential environment variables if available
+if [[ -f "$PROJECT_ROOT/scripts/source-credentials.sh" ]]; then
+    source "$PROJECT_ROOT/scripts/source-credentials.sh" >/dev/null 2>&1 || true
+fi
+
+# Database connection parameters - use environment variables with sensible defaults
+DB_CONTAINER="${DB_CONTAINER:-gridtelemetry-postgres}"
+DB_USER="${POSTGRES_SERVICE_USER:-gridtelemetry_service}"
+DB_NAME="${POSTGRES_DB:-gridtelemetry}"
+DB_PASSWORD="${POSTGRES_SERVICE_PASSWORD:-}"
 
 # Color output
 RED='\033[0;31m'
@@ -56,7 +62,7 @@ exec_sql_file() {
     fi
     
     log_info "$description"
-    if docker exec -i "$DB_CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" < "$sql_file"; then
+    if docker exec -i -e PGPASSWORD="$DB_PASSWORD" "$DB_CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" < "$sql_file"; then
         log_success "Completed: $description"
     else
         log_error "Failed: $description"
@@ -70,7 +76,7 @@ exec_sql_command() {
     local description="$2"
     
     log_info "$description"
-    if docker exec -i "$DB_CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" -c "$sql_command"; then
+    if docker exec -i -e PGPASSWORD="$DB_PASSWORD" "$DB_CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" -c "$sql_command"; then
         log_success "Completed: $description"
     else
         log_error "Failed: $description"
@@ -80,7 +86,7 @@ exec_sql_command() {
 
 # Get sensor count
 get_sensor_count() {
-    local count=$(docker exec "$DB_CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" -t -c "SELECT COUNT(*) FROM sensors;" | tr -d ' ')
+    local count=$(docker exec -e PGPASSWORD="$DB_PASSWORD" "$DB_CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" -t -c "SELECT COUNT(*) FROM sensors;" | tr -d ' ')
     echo "$count"
 }
 
@@ -126,7 +132,7 @@ case "${1:-help}" in
     "psql")
         check_db_container
         log_info "Connecting to database (exit with \\q)"
-        docker exec -it "$DB_CONTAINER" psql -U "$DB_USER" -d "$DB_NAME"
+        docker exec -it -e PGPASSWORD="$DB_PASSWORD" "$DB_CONTAINER" psql -U "$DB_USER" -d "$DB_NAME"
         ;;
     
     "help"|*)

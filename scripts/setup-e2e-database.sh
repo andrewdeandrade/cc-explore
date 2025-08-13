@@ -6,6 +6,14 @@
 
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+# Source credential environment variables if available
+if [[ -f "$PROJECT_ROOT/scripts/source-credentials.sh" ]]; then
+    source "$PROJECT_ROOT/scripts/source-credentials.sh" >/dev/null 2>&1 || true
+fi
+
 # Color codes for output
 GREEN='\033[0;32m'
 BLUE='\033[0;34m'
@@ -33,10 +41,17 @@ print_error() {
 # Configuration - Use admin user for schema operations
 DB_HOST="${DB_HOST:-localhost}"
 DB_PORT="${DB_PORT:-5432}"
-DB_NAME="${DB_NAME:-gridtelemetry}"
-# Use administrative user for E2E database setup
+DB_NAME="${POSTGRES_DB:-gridtelemetry}"
+# Use administrative user for E2E database setup  
 DB_USER="${POSTGRES_ADMIN_USER:-gridtelemetry_admin}"
-DB_PASSWORD="${POSTGRES_ADMIN_PASSWORD:-dev_admin_password}"
+DB_PASSWORD="${POSTGRES_ADMIN_PASSWORD:-}"
+
+# Validate required credentials are available
+if [[ -z "$DB_PASSWORD" ]]; then
+    print_error "POSTGRES_ADMIN_PASSWORD environment variable is required for E2E database setup"
+    print_status "Please run: ./scripts/generate-all-credentials.sh --force"
+    exit 1
+fi
 
 # Wait for database to be ready
 wait_for_database() {
@@ -142,9 +157,10 @@ CREATE TRIGGER update_sensors_updated_at
     FOR EACH ROW 
     EXECUTE FUNCTION update_updated_at_column();
 
--- Grant permissions
-GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO gridtelemetry;
-GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO gridtelemetry;
+-- Grant permissions to service user for E2E tests
+-- The service user needs full permissions for E2E test operations
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO gridtelemetry_service;
+GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO gridtelemetry_service;
 EOF
 
     if [ $? -eq 0 ]; then
