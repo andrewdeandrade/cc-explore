@@ -152,16 +152,16 @@ func main() {
 	clock := clockwork.NewRealClock()
 	prodLogger.Info("Clock initialized successfully")
 
-	// Initialize data layer
-	dataRepo, cleanup, err := gateways.NewData(bc.Data, clock, kratosLogger)
+	// Initialize sensor gateway (data layer)
+	sensorGateway, cleanup, err := gateways.NewSensorGateway(bc.Data, clock, kratosLogger)
 	if err != nil {
-		prodLogger.Fatal("Failed to initialize data layer", zap.Error(err))
+		prodLogger.Fatal("Failed to initialize sensor gateway", zap.Error(err))
 	}
 	defer cleanup()
-	prodLogger.Info("Data layer initialized successfully")
+	prodLogger.Info("Sensor gateway initialized successfully")
 
 	// Initialize business layer (controllers)
-	sensorController := sensorcontroller.NewSensorController(dataRepo, clock, kratosLogger)
+	sensorController := sensorcontroller.NewSensorController(sensorGateway, clock, kratosLogger)
 	prodLogger.Info("Business layer initialized successfully")
 
 	// Initialize service layer

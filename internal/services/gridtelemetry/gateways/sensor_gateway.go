@@ -5,38 +5,142 @@ import (
 	"database/sql"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/go-kratos/kratos/v2/log"
 	"github.com/google/uuid"
 	"github.com/jonboulle/clockwork"
+	_ "github.com/lib/pq"
 
+	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/config"
 	sensorcontroller "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/controllers/sensor"
 	sensorentity "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/entities/sensor"
 	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/errors"
 )
 
-// SensorRepo implements the sensor repository interface
-type SensorRepo struct {
-	data  *Data
+const (
+	dbSourcePreviewLength      = 50
+	dbSourceDebugPreviewLength = 60
+)
+
+// truncateString truncates a string to a maximum length with ellipsis
+func truncateString(s string, maxLen int) string {
+	if len(s) <= maxLen {
+		return s
+	}
+	return s[:maxLen] + "..."
+}
+
+// SensorGateway implements the sensor repository interface with direct database access
+type SensorGateway struct {
+	db    *sql.DB
 	clock clockwork.Clock
 	log   *log.Helper
 }
 
-// NewSensorRepo creates a new sensor repository
-func NewSensorRepo(data *Data, clock clockwork.Clock, logger log.Logger) sensorcontroller.SensorGateway {
+// NewSensorGateway creates a new sensor gateway with database connection
+func NewSensorGateway(c *config.Data, clock clockwork.Clock, logger log.Logger) (sensorcontroller.SensorGateway, func(), error) {
 	helper := log.NewHelper(logger)
-	repo := &SensorRepo{
-		data:  data,
+
+	// Log database configuration details with non-sensitive information
+	if c != nil && c.Database != nil {
+		// Sanitize the database source for logging
+		sanitizedSource := "[EMPTY]"
+		if c.Database.Source != "" {
+			// Show just the length and schema for debugging
+			prefix := c.Database.Source
+			if len(prefix) > 20 {
+				prefix = prefix[:20] + "..."
+			}
+			sanitizedSource = fmt.Sprintf("[LENGTH:%d,STARTS_WITH:%s]",
+				len(c.Database.Source),
+				prefix)
+		}
+
+		helper.Infow("Database configuration loaded successfully",
+			"driver", c.Database.Driver,
+			"source", sanitizedSource,
+			"max_idle_conns", c.Database.MaxIdleConns,
+			"max_open_conns", c.Database.MaxOpenConns)
+	}
+
+	// Validate database configuration
+	if c.Database.Source == "" {
+		helper.Errorf("Database source is empty - MUST be provided via environment variables")
+		helper.Errorf("Set DATA_DATABASE_SOURCE environment variable")
+		return nil, nil, fmt.Errorf("database source is required but not provided - check environment variables")
+	}
+
+	// Debug: Log the exact database configuration being used
+	helper.Errorw("DEBUG: NewSensorGateway called with configuration",
+		"driver", c.Database.Driver,
+		"source_length", len(c.Database.Source),
+		"source_empty", c.Database.Source == "",
+		"source_starts_with_postgres", strings.HasPrefix(c.Database.Source, "postgres://"),
+		"source_preview", truncateString(c.Database.Source, dbSourcePreviewLength))
+
+	// Debug: Log right before sql.Open
+	helper.Errorf("DEBUG: About to call sql.Open with source: %s", truncateString(c.Database.Source, dbSourceDebugPreviewLength))
+
+	// Open database connection
+	db, err := sql.Open(c.Database.Driver, c.Database.Source)
+	if err != nil {
+		helper.Errorf("failed to open database: %v", err)
+		return nil, nil, err
+	}
+
+	// Configure connection pool
+	if c.Database.MaxIdleConns > 0 {
+		db.SetMaxIdleConns(int(c.Database.MaxIdleConns))
+	}
+	if c.Database.MaxOpenConns > 0 {
+		db.SetMaxOpenConns(int(c.Database.MaxOpenConns))
+	}
+	if c.Database.MaxLifetime > 0 {
+		db.SetConnMaxLifetime(time.Duration(c.Database.MaxLifetime) * time.Second)
+	}
+
+	// Test the connection
+	if err := db.Ping(); err != nil {
+		helper.Errorf("failed to ping database: %v", err)
+		if closeErr := db.Close(); closeErr != nil {
+			helper.Errorf("failed to close database after ping failure: %v", closeErr)
+		}
+		return nil, nil, err
+	}
+
+	helper.Infow("Database connection established successfully",
+		"driver", c.Database.Driver,
+		"max_idle_conns", c.Database.MaxIdleConns,
+		"max_open_conns", c.Database.MaxOpenConns,
+		"max_lifetime_seconds", c.Database.MaxLifetime)
+
+	// Create sensor gateway
+	gateway := &SensorGateway{
+		db:    db,
 		clock: clock,
 		log:   helper,
 	}
 
-	helper.Info("Sensor repository initialized successfully")
-	return repo
+	helper.Info("Sensor gateway initialized successfully")
+
+	// Cleanup function
+	cleanup := func() {
+		helper.Info("closing sensor gateway resources")
+		if gateway.db != nil {
+			if err := gateway.db.Close(); err != nil {
+				helper.Errorf("Failed to close database connection: %v", err)
+			} else {
+				helper.Info("Database connection closed successfully")
+			}
+		}
+	}
+
+	return gateway, cleanup, nil
 }
 
 // CreateSensor creates a new sensor in the database
-func (r *SensorRepo) CreateSensor(ctx context.Context, sensor *sensorentity.Sensor) (*sensorentity.Sensor, error) {
+func (g *SensorGateway) CreateSensor(ctx context.Context, sensor *sensorentity.Sensor) (*sensorentity.Sensor, error) {
 	// Generate UUIDv7
 	sensor.ID = uuid.NewString()
 
@@ -54,9 +158,9 @@ func (r *SensorRepo) CreateSensor(ctx context.Context, sensor *sensorentity.Sens
 		) RETURNING created_at, updated_at, last_seen
 	`
 
-	metadataJSON := r.marshalMetadata(sensor.Metadata)
+	metadataJSON := g.marshalMetadata(sensor.Metadata)
 
-	err := r.data.db.DB().QueryRowContext(ctx, query,
+	err := g.db.QueryRowContext(ctx, query,
 		sensor.ID, sensor.Name, sensor.Description, sensorTypeToString(sensor.Type), sensorStatusToString(sensor.Status),
 		sensor.Location.Latitude, sensor.Location.Longitude, sensor.Location.Altitude,
 		sensor.CreatedAt, sensor.UpdatedAt, sensor.LastSeen,
@@ -64,16 +168,16 @@ func (r *SensorRepo) CreateSensor(ctx context.Context, sensor *sensorentity.Sens
 	).Scan(&sensor.CreatedAt, &sensor.UpdatedAt, &sensor.LastSeen)
 
 	if err != nil {
-		r.log.WithContext(ctx).Errorf("failed to create sensor: %v", err)
+		g.log.WithContext(ctx).Errorf("failed to create sensor: %v", err)
 		return nil, err
 	}
 
-	r.log.WithContext(ctx).Infow("sensor created", "id", sensor.ID, "name", sensor.Name)
+	g.log.WithContext(ctx).Infow("sensor created", "id", sensor.ID, "name", sensor.Name)
 	return sensor, nil
 }
 
 // GetSensor retrieves a sensor by ID
-func (r *SensorRepo) GetSensor(ctx context.Context, id string) (*sensorentity.Sensor, error) {
+func (g *SensorGateway) GetSensor(ctx context.Context, id string) (*sensorentity.Sensor, error) {
 	query := `
 		SELECT id, name, description, type, status,
 			   latitude, longitude, altitude,
@@ -90,7 +194,7 @@ func (r *SensorRepo) GetSensor(ctx context.Context, id string) (*sensorentity.Se
 	var typeStr, statusStr string
 	var firmwareVersion sql.NullString
 
-	err := r.data.db.DB().QueryRowContext(ctx, query, id).Scan(
+	err := g.db.QueryRowContext(ctx, query, id).Scan(
 		&sensor.ID, &sensor.Name, &sensor.Description, &typeStr, &statusStr,
 		&sensor.Location.Latitude, &sensor.Location.Longitude, &sensor.Location.Altitude,
 		&sensor.CreatedAt, &sensor.UpdatedAt, &sensor.LastSeen,
@@ -99,16 +203,16 @@ func (r *SensorRepo) GetSensor(ctx context.Context, id string) (*sensorentity.Se
 
 	if err != nil {
 		if err == sql.ErrNoRows {
-			r.log.WithContext(ctx).Warnw("sensor not found", "id", id)
+			g.log.WithContext(ctx).Warnw("sensor not found", "id", id)
 			return nil, errors.ErrSensorNotFound
 		}
-		r.log.WithContext(ctx).Errorf("failed to get sensor: %v", err)
+		g.log.WithContext(ctx).Errorf("failed to get sensor: %v", err)
 		return nil, err
 	}
 
 	sensor.Type = stringToSensorType(typeStr)
 	sensor.Status = stringToSensorStatus(statusStr)
-	sensor.Metadata = r.unmarshalMetadata(metadataJSON)
+	sensor.Metadata = g.unmarshalMetadata(metadataJSON)
 	if firmwareVersion.Valid {
 		sensor.FirmwareVersion = firmwareVersion.String
 	}
@@ -117,7 +221,7 @@ func (r *SensorRepo) GetSensor(ctx context.Context, id string) (*sensorentity.Se
 }
 
 // UpdateSensor updates an existing sensor
-func (r *SensorRepo) UpdateSensor(ctx context.Context, updates *sensorentity.SensorUpdates) (*sensorentity.Sensor, error) {
+func (g *SensorGateway) UpdateSensor(ctx context.Context, updates *sensorentity.SensorUpdates) (*sensorentity.Sensor, error) {
 	setParts := []string{}
 	args := []interface{}{}
 	argIndex := 1
@@ -159,18 +263,18 @@ func (r *SensorRepo) UpdateSensor(ctx context.Context, updates *sensorentity.Sen
 	}
 
 	if updates.Metadata != nil {
-		metadataJSON := r.marshalMetadata(updates.Metadata)
+		metadataJSON := g.marshalMetadata(updates.Metadata)
 		setParts = append(setParts, fmt.Sprintf("metadata = $%d", argIndex))
 		args = append(args, metadataJSON)
 		argIndex++
 	}
 
 	if len(setParts) == 0 {
-		return r.GetSensor(ctx, updates.ID)
+		return g.GetSensor(ctx, updates.ID)
 	}
 
 	setParts = append(setParts, fmt.Sprintf("updated_at = $%d", argIndex))
-	args = append(args, r.clock.Now())
+	args = append(args, g.clock.Now())
 	argIndex++
 
 	// Add WHERE condition
@@ -182,9 +286,9 @@ func (r *SensorRepo) UpdateSensor(ctx context.Context, updates *sensorentity.Sen
 		WHERE id = $%d AND deleted_at IS NULL
 	`, strings.Join(setParts, ", "), argIndex)
 
-	result, err := r.data.db.DB().ExecContext(ctx, query, args...)
+	result, err := g.db.ExecContext(ctx, query, args...)
 	if err != nil {
-		r.log.WithContext(ctx).Errorf("failed to update sensor: %v", err)
+		g.log.WithContext(ctx).Errorf("failed to update sensor: %v", err)
 		return nil, err
 	}
 
@@ -197,20 +301,20 @@ func (r *SensorRepo) UpdateSensor(ctx context.Context, updates *sensorentity.Sen
 		return nil, errors.ErrSensorNotFound
 	}
 
-	return r.GetSensor(ctx, updates.ID)
+	return g.GetSensor(ctx, updates.ID)
 }
 
 // DeleteSensor marks a sensor as deleted
-func (r *SensorRepo) DeleteSensor(ctx context.Context, id string) error {
+func (g *SensorGateway) DeleteSensor(ctx context.Context, id string) error {
 	query := `
 		UPDATE sensors 
 		SET deleted_at = $1, updated_at = $1
 		WHERE id = $2 AND deleted_at IS NULL
 	`
 
-	result, err := r.data.db.DB().ExecContext(ctx, query, r.clock.Now(), id)
+	result, err := g.db.ExecContext(ctx, query, g.clock.Now(), id)
 	if err != nil {
-		r.log.WithContext(ctx).Errorf("failed to delete sensor: %v", err)
+		g.log.WithContext(ctx).Errorf("failed to delete sensor: %v", err)
 		return err
 	}
 
@@ -223,12 +327,12 @@ func (r *SensorRepo) DeleteSensor(ctx context.Context, id string) error {
 		return errors.ErrSensorNotFound
 	}
 
-	r.log.WithContext(ctx).Infow("sensor deleted", "id", id)
+	g.log.WithContext(ctx).Infow("sensor deleted", "id", id)
 	return nil
 }
 
 // ListSensors lists sensors with filtering and pagination
-func (r *SensorRepo) ListSensors(ctx context.Context, filters *sensorentity.SensorFilters) (*sensorentity.SensorListResult, error) {
+func (g *SensorGateway) ListSensors(ctx context.Context, filters *sensorentity.SensorFilters) (*sensorentity.SensorListResult, error) {
 	// This is a simplified implementation
 	// In a real implementation, you would build the query dynamically based on filters
 	query := `
@@ -247,18 +351,18 @@ func (r *SensorRepo) ListSensors(ctx context.Context, filters *sensorentity.Sens
 		limit = 50
 	}
 
-	rows, err := r.data.db.DB().QueryContext(ctx, query, limit)
+	rows, err := g.db.QueryContext(ctx, query, limit)
 	if err != nil {
-		r.log.WithContext(ctx).Errorf("failed to list sensors: %v", err)
+		g.log.WithContext(ctx).Errorf("failed to list sensors: %v", err)
 		return nil, err
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			r.log.WithContext(ctx).Errorf("failed to close rows: %v", err)
+			g.log.WithContext(ctx).Errorf("failed to close rows: %v", err)
 		}
 	}()
 
-	sensors, err := r.scanRowsToSensors(ctx, rows)
+	sensors, err := g.scanRowsToSensors(ctx, rows)
 	if err != nil {
 		return nil, err
 	}
@@ -271,12 +375,12 @@ func (r *SensorRepo) ListSensors(ctx context.Context, filters *sensorentity.Sens
 }
 
 // SearchSensors performs spatial queries (simplified implementation)
-func (r *SensorRepo) SearchSensors(ctx context.Context, query *sensorentity.SpatialQuery, filters *sensorentity.SensorFilters) (*sensorentity.SensorListResult, error) {
+func (g *SensorGateway) SearchSensors(ctx context.Context, query *sensorentity.SpatialQuery, filters *sensorentity.SensorFilters) (*sensorentity.SensorListResult, error) {
 	// This is a simplified implementation that just does a bounding box search
 	// In a real implementation with PostGIS, you would use spatial functions
 
 	if query.BoundingBox == nil {
-		return r.ListSensors(ctx, filters)
+		return g.ListSensors(ctx, filters)
 	}
 
 	sqlQuery := `
@@ -297,22 +401,22 @@ func (r *SensorRepo) SearchSensors(ctx context.Context, query *sensorentity.Spat
 		limit = 50
 	}
 
-	rows, err := r.data.db.DB().QueryContext(ctx, sqlQuery,
+	rows, err := g.db.QueryContext(ctx, sqlQuery,
 		query.BoundingBox.Southwest.Latitude, query.BoundingBox.Northeast.Latitude,
 		query.BoundingBox.Southwest.Longitude, query.BoundingBox.Northeast.Longitude,
 		limit)
 
 	if err != nil {
-		r.log.WithContext(ctx).Errorf("failed to search sensors: %v", err)
+		g.log.WithContext(ctx).Errorf("failed to search sensors: %v", err)
 		return nil, err
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			r.log.WithContext(ctx).Errorf("failed to search sensors rows close: %v", err)
+			g.log.WithContext(ctx).Errorf("failed to search sensors rows close: %v", err)
 		}
 	}()
 
-	sensors, err := r.scanRowsToSensors(ctx, rows)
+	sensors, err := g.scanRowsToSensors(ctx, rows)
 	if err != nil {
 		return nil, err
 	}
@@ -327,7 +431,7 @@ func (r *SensorRepo) SearchSensors(ctx context.Context, query *sensorentity.Spat
 // Helper methods for metadata marshaling
 //
 //nolint:unparam // Simplified implementation for now, always returns "{}"
-func (r *SensorRepo) marshalMetadata(metadata map[string]string) string {
+func (g *SensorGateway) marshalMetadata(metadata map[string]string) string {
 	// Simplified JSON marshaling - in production use proper JSON package
 	if len(metadata) == 0 {
 		return "{}"
@@ -336,7 +440,7 @@ func (r *SensorRepo) marshalMetadata(metadata map[string]string) string {
 	return "{}"
 }
 
-func (r *SensorRepo) unmarshalMetadata(data string) map[string]string {
+func (g *SensorGateway) unmarshalMetadata(data string) map[string]string {
 	// Simplified JSON unmarshalling - in production use proper JSON package
 	return make(map[string]string)
 }
@@ -409,7 +513,7 @@ func stringToSensorStatus(statusStr string) sensorentity.SensorStatus {
 
 // scanRowsToSensors is a helper method that scans SQL rows into sensor objects
 // This eliminates code duplication between ListSensors and SearchSensors
-func (r *SensorRepo) scanRowsToSensors(ctx context.Context, rows *sql.Rows) ([]*sensorentity.Sensor, error) {
+func (g *SensorGateway) scanRowsToSensors(ctx context.Context, rows *sql.Rows) ([]*sensorentity.Sensor, error) {
 	sensors := []*sensorentity.Sensor{}
 	for rows.Next() {
 		sensor := &sensorentity.Sensor{
@@ -426,13 +530,13 @@ func (r *SensorRepo) scanRowsToSensors(ctx context.Context, rows *sql.Rows) ([]*
 			&metadataJSON, &sensor.BatteryLevel, &firmwareVersion, &sensor.OwnerID,
 		)
 		if err != nil {
-			r.log.WithContext(ctx).Errorf("failed to scan sensor row: %v", err)
+			g.log.WithContext(ctx).Errorf("failed to scan sensor row: %v", err)
 			return nil, err
 		}
 
 		sensor.Type = stringToSensorType(typeStr)
 		sensor.Status = stringToSensorStatus(statusStr)
-		sensor.Metadata = r.unmarshalMetadata(metadataJSON)
+		sensor.Metadata = g.unmarshalMetadata(metadataJSON)
 		if firmwareVersion.Valid {
 			sensor.FirmwareVersion = firmwareVersion.String
 		}
