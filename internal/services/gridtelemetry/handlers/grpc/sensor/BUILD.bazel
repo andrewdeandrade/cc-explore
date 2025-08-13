@@ -1,0 +1,18 @@
+load("@rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "sensor",
+    srcs = ["sensor.go"],
+    importpath = "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/handlers/grpc/sensor",
+    visibility = [
+        "//cmd/gridtelemetry-service:__pkg__",
+        "//internal/services/gridtelemetry:__subpackages__",
+    ],
+    deps = [
+        "//api/v1/proto",
+        "//internal/services/gridtelemetry/controllers/sensor",
+        "//internal/services/gridtelemetry/mappers",
+        "//internal/services/gridtelemetry/shared",
+        "@com_github_go_kratos_kratos_v2//log",
+    ],
+)

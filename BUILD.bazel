@@ -2,7 +2,7 @@ load("@gazelle//:def.bzl", "gazelle")
 
 # gazelle:prefix github.com/andrewdeandrade/gridtelemetry
 # gazelle:resolve go github.com/andrewdeandrade/gridtelemetry/api/v1/proto //api/v1/proto:proto
-# gazelle:resolve go github.com/andrewdeandrade/gridtelemetry/internal/conf //internal/conf:conf
+# gazelle:resolve go github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/config //internal/services/gridtelemetry/config:config
 gazelle(name = "gazelle")
 
 # gazelle-update-repos is not needed with Bzlmod
@@ -16,10 +16,7 @@ alias(
     actual = "//cmd/gridtelemetry-service:gridtelemetry-service",
 )
 
-alias(
-    name = "test",
-    actual = "//internal/biz:biz_test",
-)
+# No single test alias - use build.sh test to run all tests
 
 # Docker image alias for container builds
 alias(

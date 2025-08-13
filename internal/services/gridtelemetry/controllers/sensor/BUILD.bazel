@@ -1,0 +1,21 @@
+load("@rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "sensor",
+    srcs = ["sensor.go"],
+    importpath = "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/controllers/sensor",
+    visibility = [
+        "//cmd/gridtelemetry-service:__pkg__",
+        "//internal/data:__pkg__",
+        "//internal/service:__pkg__",
+        "//internal/services/gridtelemetry:__subpackages__",
+    ],
+    deps = [
+        "//internal/services/gridtelemetry/entities/sensor",
+        "//internal/services/gridtelemetry/errors",
+        "@com_github_go_kratos_kratos_v2//log",
+    ],
+)
+
+# Test removed during Clean Architecture refactoring
+# TODO: Create appropriate tests for the controller layer

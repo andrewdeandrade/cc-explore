@@ -10,8 +10,7 @@ go_library(
     visibility = ["//:__subpackages__"],
     deps = [
         "//api/v1/proto",
-        "//internal/biz",
-        "//internal/services/gridtelemetry/types",
+        "//internal/services/gridtelemetry/entities/sensor",
         "@com_github_google_uuid//:uuid",
     ],
 )
@@ -21,8 +20,7 @@ go_test(
     srcs = ["sensor_test.go"],
     embed = [":fuzzing"],
     deps = [
-        "//internal/biz",
-        "//internal/services/gridtelemetry/types",
+        "//internal/services/gridtelemetry/entities/sensor",
         "@com_github_google_uuid//:uuid",
         "@com_github_stretchr_testify//assert",
     ],

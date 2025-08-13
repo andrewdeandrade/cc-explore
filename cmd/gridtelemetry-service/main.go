@@ -15,11 +15,13 @@ import (
 	"github.com/go-kratos/kratos/v2/transport/http"
 	"go.uber.org/zap"
 
-	"github.com/andrewdeandrade/gridtelemetry/internal/biz"
-	"github.com/andrewdeandrade/gridtelemetry/internal/conf"
-	"github.com/andrewdeandrade/gridtelemetry/internal/data"
 	"github.com/andrewdeandrade/gridtelemetry/internal/logger"
-	"github.com/andrewdeandrade/gridtelemetry/internal/service"
+	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/config"
+	sensorcontroller "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/controllers/sensor"
+	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/gateways"
+	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/handlers"
+	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/handlers/grpc/health"
+	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/handlers/grpc/sensor"
 )
 
 // go build -ldflags "-X main.Version=x.y.z"
@@ -102,7 +104,7 @@ func main() {
 		zap.String("service.id", id))
 
 	// Step 2: Create config loader with bootstrap logger
-	configLoader := conf.NewConfigLoader()
+	configLoader := config.NewConfigLoader()
 	defer func() {
 		if err := configLoader.Close(); err != nil {
 			bootstrapLogger.Error("Failed to close config loader", zap.Error(err))
@@ -112,7 +114,7 @@ func main() {
 	// Step 3: Load configuration using config loader
 	bc, err := configLoader.LoadConfig(flagconf)
 	if err != nil {
-		bootstrapLogger.Fatal("Failed to load configuration", 
+		bootstrapLogger.Fatal("Failed to load configuration",
 			zap.Error(err),
 			zap.String("config_path", flagconf))
 	}
@@ -146,20 +148,20 @@ func main() {
 	}
 
 	// Initialize data layer
-	dataRepo, cleanup, err := data.NewData(bc.Data, kratosLogger)
+	dataRepo, cleanup, err := gateways.NewData(bc.Data, kratosLogger)
 	if err != nil {
 		prodLogger.Fatal("Failed to initialize data layer", zap.Error(err))
 	}
 	defer cleanup()
 	prodLogger.Info("Data layer initialized successfully")
 
-	// Initialize business layer
-	bizUsecase := biz.NewSensorUsecase(dataRepo, kratosLogger)
+	// Initialize business layer (controllers)
+	sensorController := sensorcontroller.NewSensorController(dataRepo, kratosLogger)
 	prodLogger.Info("Business layer initialized successfully")
 
 	// Initialize service layer
-	sensorService := service.NewSensorService(bizUsecase, kratosLogger)
-	healthService := service.NewHealthService(bc.Health, kratosLogger)
+	sensorService := sensor.NewSensorService(sensorController, kratosLogger)
+	healthService := health.NewHealthService(bc.Health, kratosLogger)
 	prodLogger.Info("Service layer initialized successfully")
 
 	// Initialize servers
@@ -182,7 +184,7 @@ func main() {
 	prodLogger.Info("HTTP server initialized", zap.String("address", bc.Server.Http.Addr))
 
 	// Register services
-	service.RegisterServices(grpcServer, httpServer, sensorService, healthService, kratosLogger)
+	handlers.RegisterServices(grpcServer, httpServer, sensorService, healthService, kratosLogger)
 
 	app := newApp(kratosLogger, grpcServer, httpServer)
 	prodLogger.Info("Application created successfully",

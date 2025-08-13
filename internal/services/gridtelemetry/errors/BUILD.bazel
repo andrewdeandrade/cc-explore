@@ -1,4 +1,4 @@
-load("@rules_go//go:def.bzl", "go_library", "go_test")
+load("@rules_go//go:def.bzl", "go_library")
 
 go_library(
     name = "errors",
@@ -8,11 +8,9 @@ go_library(
     ],
     importpath = "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/errors",
     visibility = [
-        "//internal/biz:__pkg__",
         "//internal/data:__pkg__",
         "//internal/service:__pkg__",
         "//internal/services/gridtelemetry:__subpackages__",
         "//internal/testutil:__subpackages__",
     ],
 )
-

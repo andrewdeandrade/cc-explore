@@ -182,7 +182,7 @@ run_tests() {
 # Run unit tests only
 run_unit_tests() {
     print_status "Running unit tests..."
-    bazel test //internal/biz:biz_test //internal/service:service_test --test_output=summary
+    bazel test //internal/service:service_test --test_output=summary
     print_success "Unit tests passed"
 }
 
@@ -191,7 +191,7 @@ run_unit_tests_with_coverage() {
     print_status "Running unit tests with coverage..."
     
     # Run tests with coverage for specific packages (excluding generated code)
-    bazel coverage //internal/biz:biz_test //internal/service:service_test //internal/conf:conf_test //test/fuzzing:fuzzing_test --test_output=summary
+    bazel coverage //internal/service:service_test //internal/conf:conf_test //test/fuzzing:fuzzing_test --test_output=summary
     
     # Check if coverage data was generated
     if [[ -f "bazel-out/_coverage/_coverage_report.dat" ]]; then

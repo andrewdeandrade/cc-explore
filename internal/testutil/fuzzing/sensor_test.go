@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/andrewdeandrade/gridtelemetry/internal/biz"
+	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/entities/sensor"
 )
 
 func TestFuzzValidSensorName(t *testing.T) {
@@ -88,7 +88,7 @@ func TestFuzzValidSensorType(t *testing.T) {
 		sensorType := FuzzValidSensorType()
 
 		assert.Contains(t, SensorTypes, sensorType)
-		assert.NotEqual(t, biz.SensorTypeUnspecified, sensorType)
+		assert.NotEqual(t, sensor.SensorTypeUnspecified, sensorType)
 	}
 }
 
@@ -96,27 +96,27 @@ func TestFuzzInvalidSensorType(t *testing.T) {
 	tests := []struct {
 		name        string
 		invalidType InvalidSensorTypeType
-		validator   func(t *testing.T, result biz.SensorType)
+		validator   func(t *testing.T, result sensor.SensorType)
 	}{
 		{
 			name:        "unspecified type",
 			invalidType: InvalidSensorTypeUnspecified,
-			validator: func(t *testing.T, result biz.SensorType) {
-				assert.Equal(t, biz.SensorTypeUnspecified, result)
+			validator: func(t *testing.T, result sensor.SensorType) {
+				assert.Equal(t, sensor.SensorTypeUnspecified, result)
 			},
 		},
 		{
 			name:        "negative type",
 			invalidType: InvalidSensorTypeNegative,
-			validator: func(t *testing.T, result biz.SensorType) {
-				assert.Equal(t, biz.SensorType(-1), result)
+			validator: func(t *testing.T, result sensor.SensorType) {
+				assert.Equal(t, sensor.SensorType(-1), result)
 			},
 		},
 		{
 			name:        "out of range type",
 			invalidType: InvalidSensorTypeOutOfRange,
-			validator: func(t *testing.T, result biz.SensorType) {
-				assert.Equal(t, biz.SensorType(999), result)
+			validator: func(t *testing.T, result sensor.SensorType) {
+				assert.Equal(t, sensor.SensorType(999), result)
 			},
 		},
 	}
@@ -154,12 +154,12 @@ func TestFuzzInvalidCoordinates(t *testing.T) {
 	tests := []struct {
 		name        string
 		invalidType InvalidCoordinatesType
-		validator   func(t *testing.T, result *biz.Coordinates)
+		validator   func(t *testing.T, result *sensor.Coordinates)
 	}{
 		{
 			name:        "latitude too high",
 			invalidType: InvalidCoordinatesLatitudeTooHigh,
-			validator: func(t *testing.T, result *biz.Coordinates) {
+			validator: func(t *testing.T, result *sensor.Coordinates) {
 				assert.NotNil(t, result)
 				assert.Greater(t, result.Latitude, 90.0)
 				assert.Equal(t, 90.1, result.Latitude)
@@ -168,7 +168,7 @@ func TestFuzzInvalidCoordinates(t *testing.T) {
 		{
 			name:        "latitude too low",
 			invalidType: InvalidCoordinatesLatitudeTooLow,
-			validator: func(t *testing.T, result *biz.Coordinates) {
+			validator: func(t *testing.T, result *sensor.Coordinates) {
 				assert.NotNil(t, result)
 				assert.Less(t, result.Latitude, -90.0)
 				assert.Equal(t, -90.1, result.Latitude)
@@ -177,7 +177,7 @@ func TestFuzzInvalidCoordinates(t *testing.T) {
 		{
 			name:        "longitude too high",
 			invalidType: InvalidCoordinatesLongitudeTooHigh,
-			validator: func(t *testing.T, result *biz.Coordinates) {
+			validator: func(t *testing.T, result *sensor.Coordinates) {
 				assert.NotNil(t, result)
 				assert.Greater(t, result.Longitude, 180.0)
 				assert.Equal(t, 180.1, result.Longitude)
@@ -186,7 +186,7 @@ func TestFuzzInvalidCoordinates(t *testing.T) {
 		{
 			name:        "longitude too low",
 			invalidType: InvalidCoordinatesLongitudeTooLow,
-			validator: func(t *testing.T, result *biz.Coordinates) {
+			validator: func(t *testing.T, result *sensor.Coordinates) {
 				assert.NotNil(t, result)
 				assert.Less(t, result.Longitude, -180.0)
 				assert.Equal(t, -180.1, result.Longitude)
@@ -195,7 +195,7 @@ func TestFuzzInvalidCoordinates(t *testing.T) {
 		{
 			name:        "nil coordinates",
 			invalidType: InvalidCoordinatesNil,
-			validator: func(t *testing.T, result *biz.Coordinates) {
+			validator: func(t *testing.T, result *sensor.Coordinates) {
 				assert.Nil(t, result)
 			},
 		},
@@ -287,33 +287,33 @@ func TestFuzzValidTimestamp(t *testing.T) {
 
 func TestFuzzValidSensor(t *testing.T) {
 	for i := 0; i < 20; i++ {
-		sensor := FuzzValidSensor()
+		sensorEntity := FuzzValidSensor()
 
-		assert.NotNil(t, sensor)
-		assert.NotEmpty(t, sensor.ID)
-		assert.NotEmpty(t, sensor.Name)
-		assert.NotEmpty(t, sensor.Description)
-		assert.NotEqual(t, biz.SensorTypeUnspecified, sensor.Type)
-		assert.Contains(t, SensorStatuses, sensor.Status)
-		assert.NotNil(t, sensor.Location)
-		assert.NotZero(t, sensor.CreatedAt)
-		assert.NotZero(t, sensor.UpdatedAt)
-		assert.NotZero(t, sensor.LastSeen)
-		assert.NotNil(t, sensor.Metadata)
-		assert.GreaterOrEqual(t, sensor.BatteryLevel, 0.0)
-		assert.LessOrEqual(t, sensor.BatteryLevel, 100.0)
-		assert.NotEmpty(t, sensor.FirmwareVersion)
-		assert.NotEmpty(t, sensor.OwnerID)
+		assert.NotNil(t, sensorEntity)
+		assert.NotEmpty(t, sensorEntity.ID)
+		assert.NotEmpty(t, sensorEntity.Name)
+		assert.NotEmpty(t, sensorEntity.Description)
+		assert.NotEqual(t, sensor.SensorTypeUnspecified, sensorEntity.Type)
+		assert.Contains(t, SensorStatuses, sensorEntity.Status)
+		assert.NotNil(t, sensorEntity.Location)
+		assert.NotZero(t, sensorEntity.CreatedAt)
+		assert.NotZero(t, sensorEntity.UpdatedAt)
+		assert.NotZero(t, sensorEntity.LastSeen)
+		assert.NotNil(t, sensorEntity.Metadata)
+		assert.GreaterOrEqual(t, sensorEntity.BatteryLevel, 0.0)
+		assert.LessOrEqual(t, sensorEntity.BatteryLevel, 100.0)
+		assert.NotEmpty(t, sensorEntity.FirmwareVersion)
+		assert.NotEmpty(t, sensorEntity.OwnerID)
 
 		// Validate UUID
-		_, err := uuid.Parse(sensor.ID)
+		_, err := uuid.Parse(sensorEntity.ID)
 		assert.NoError(t, err)
 
 		// Validate coordinates
-		assert.GreaterOrEqual(t, sensor.Location.Latitude, -90.0)
-		assert.LessOrEqual(t, sensor.Location.Latitude, 90.0)
-		assert.GreaterOrEqual(t, sensor.Location.Longitude, -180.0)
-		assert.LessOrEqual(t, sensor.Location.Longitude, 180.0)
+		assert.GreaterOrEqual(t, sensorEntity.Location.Latitude, -90.0)
+		assert.LessOrEqual(t, sensorEntity.Location.Latitude, 90.0)
+		assert.GreaterOrEqual(t, sensorEntity.Location.Longitude, -180.0)
+		assert.LessOrEqual(t, sensorEntity.Location.Longitude, 180.0)
 	}
 }
 
@@ -393,21 +393,21 @@ func TestAnimalNames(t *testing.T) {
 
 func TestSensorTypes(t *testing.T) {
 	assert.NotEmpty(t, SensorTypes)
-	assert.Contains(t, SensorTypes, biz.SensorTypeGPSTracker)
-	assert.Contains(t, SensorTypes, biz.SensorTypeWeatherStation)
-	assert.Contains(t, SensorTypes, biz.SensorTypeVehicleTracker)
-	assert.Contains(t, SensorTypes, biz.SensorTypeIOTDevice)
+	assert.Contains(t, SensorTypes, sensor.SensorTypeGPSTracker)
+	assert.Contains(t, SensorTypes, sensor.SensorTypeWeatherStation)
+	assert.Contains(t, SensorTypes, sensor.SensorTypeVehicleTracker)
+	assert.Contains(t, SensorTypes, sensor.SensorTypeIOTDevice)
 
 	// Should not contain unspecified type
-	assert.NotContains(t, SensorTypes, biz.SensorTypeUnspecified)
+	assert.NotContains(t, SensorTypes, sensor.SensorTypeUnspecified)
 }
 
 func TestSensorStatuses(t *testing.T) {
 	assert.NotEmpty(t, SensorStatuses)
-	assert.Contains(t, SensorStatuses, biz.SensorStatusActive)
-	assert.Contains(t, SensorStatuses, biz.SensorStatusInactive)
-	assert.Contains(t, SensorStatuses, biz.SensorStatusMaintenance)
-	assert.Contains(t, SensorStatuses, biz.SensorStatusError)
+	assert.Contains(t, SensorStatuses, sensor.SensorStatusActive)
+	assert.Contains(t, SensorStatuses, sensor.SensorStatusInactive)
+	assert.Contains(t, SensorStatuses, sensor.SensorStatusMaintenance)
+	assert.Contains(t, SensorStatuses, sensor.SensorStatusError)
 }
 
 // Test randomness and distribution
@@ -426,7 +426,7 @@ func TestFuzzRandomnessDistribution(t *testing.T) {
 	})
 
 	t.Run("sensor types are varied", func(t *testing.T) {
-		usedTypes := make(map[biz.SensorType]bool)
+		usedTypes := make(map[sensor.SensorType]bool)
 
 		for i := 0; i < 100; i++ {
 			sensorType := FuzzValidSensorType()

@@ -1,0 +1,16 @@
+load("@rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "shared",
+    srcs = ["converter.go"],
+    importpath = "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/shared",
+    visibility = [
+        "//internal/services/gridtelemetry:__subpackages__",
+    ],
+    deps = [
+        "//api/v1/proto",
+        "//internal/services/gridtelemetry/entities/sensor",
+        "//internal/services/gridtelemetry/errors",
+        "@org_golang_google_protobuf//types/known/timestamppb",
+    ],
+)

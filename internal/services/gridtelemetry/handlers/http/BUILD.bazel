@@ -1,0 +1,17 @@
+load("@rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "http",
+    srcs = ["routes.go"],
+    importpath = "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/handlers/http",
+    visibility = [
+        "//internal/services/gridtelemetry:__subpackages__",
+    ],
+    deps = [
+        "//api/v1/proto",
+        "//internal/services/gridtelemetry/handlers/grpc/health",
+        "//internal/services/gridtelemetry/handlers/grpc/sensor",
+        "@com_github_go_kratos_kratos_v2//log",
+        "@com_github_go_kratos_kratos_v2//transport/http",
+    ],
+)

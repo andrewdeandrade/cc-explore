@@ -1,0 +1,16 @@
+load("@rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "sensor",
+    srcs = [
+        "queries.go",
+        "sensor.go",
+    ],
+    importpath = "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/entities/sensor",
+    visibility = [
+        "//internal/data:__pkg__",
+        "//internal/service:__pkg__",
+        "//internal/services/gridtelemetry:__subpackages__",
+        "//internal/testutil:__subpackages__",
+    ],
+)

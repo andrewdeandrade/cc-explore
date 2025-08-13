@@ -10,10 +10,15 @@ import (
 	"time"
 
 	pb "github.com/andrewdeandrade/gridtelemetry/api/v1/proto"
-	"github.com/andrewdeandrade/gridtelemetry/internal/service"
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
+)
+
+// HTTP constants
+const (
+	HeaderContentType          = "Content-Type"
+	ContentTypeApplicationJSON = "application/json"
 )
 
 // HTTPSensorRequest represents the HTTP REST API sensor request format
@@ -126,7 +131,7 @@ func (c *FakeSensorClient) CreateSensorHTTP(ctx context.Context, req HTTPSensorR
 		return nil, fmt.Errorf("failed to create HTTP request: %w", err)
 	}
 
-	httpReq.Header.Set(service.HeaderContentType, service.ContentTypeApplicationJSON)
+	httpReq.Header.Set(HeaderContentType, ContentTypeApplicationJSON)
 
 	resp, err := c.httpClient.Do(httpReq)
 	if err != nil {
@@ -207,7 +212,7 @@ func (c *FakeSensorClient) UpdateSensorHTTP(ctx context.Context, uuid string, re
 		return nil, fmt.Errorf("failed to create HTTP request: %w", err)
 	}
 
-	httpReq.Header.Set(service.HeaderContentType, service.ContentTypeApplicationJSON)
+	httpReq.Header.Set(HeaderContentType, ContentTypeApplicationJSON)
 
 	resp, err := c.httpClient.Do(httpReq)
 	if err != nil {

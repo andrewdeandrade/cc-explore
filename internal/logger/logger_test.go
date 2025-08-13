@@ -5,7 +5,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/andrewdeandrade/gridtelemetry/internal/conf"
+	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/config"
 	"github.com/andrewdeandrade/gridtelemetry/internal/testutil/helpers"
 	kratoslog "github.com/go-kratos/kratos/v2/log"
 	"github.com/stretchr/testify/assert"
@@ -39,10 +39,10 @@ func TestNewBootstrapLogger(t *testing.T) {
 		assert.NotNil(t, logger)
 
 		// Test logging at different levels
-		logger.Debug("debug message")   // Should not appear (INFO level)
-		logger.Info("info message")     // Should appear
-		logger.Warn("warning message")  // Should appear
-		logger.Error("error message")   // Should appear
+		logger.Debug("debug message")  // Should not appear (INFO level)
+		logger.Info("info message")    // Should appear
+		logger.Warn("warning message") // Should appear
+		logger.Error("error message")  // Should appear
 	})
 }
 
@@ -212,7 +212,7 @@ func TestConfigureOutputPaths(t *testing.T) {
 	})
 
 	t.Run("stdout output type", func(t *testing.T) {
-		outputs := []*conf.Telemetry_LogOutput{
+		outputs := []*config.Telemetry_LogOutput{
 			{Type: "stdout"},
 		}
 		outputPaths, errorOutputPaths := configureOutputPaths(outputs)
@@ -221,7 +221,7 @@ func TestConfigureOutputPaths(t *testing.T) {
 	})
 
 	t.Run("empty output type defaults to stdout", func(t *testing.T) {
-		outputs := []*conf.Telemetry_LogOutput{
+		outputs := []*config.Telemetry_LogOutput{
 			{Type: ""},
 		}
 		outputPaths, errorOutputPaths := configureOutputPaths(outputs)
@@ -230,7 +230,7 @@ func TestConfigureOutputPaths(t *testing.T) {
 	})
 
 	t.Run("file output type", func(t *testing.T) {
-		outputs := []*conf.Telemetry_LogOutput{
+		outputs := []*config.Telemetry_LogOutput{
 			{Type: "file", FilePath: "/tmp/test.log"},
 		}
 		outputPaths, errorOutputPaths := configureOutputPaths(outputs)
@@ -239,7 +239,7 @@ func TestConfigureOutputPaths(t *testing.T) {
 	})
 
 	t.Run("file output without path ignored", func(t *testing.T) {
-		outputs := []*conf.Telemetry_LogOutput{
+		outputs := []*config.Telemetry_LogOutput{
 			{Type: "file", FilePath: ""},
 		}
 		outputPaths, errorOutputPaths := configureOutputPaths(outputs)
@@ -249,7 +249,7 @@ func TestConfigureOutputPaths(t *testing.T) {
 	})
 
 	t.Run("kafka output falls back to stdout", func(t *testing.T) {
-		outputs := []*conf.Telemetry_LogOutput{
+		outputs := []*config.Telemetry_LogOutput{
 			{
 				Type:        "kafka",
 				Brokers:     []string{"localhost:9092"},
@@ -265,7 +265,7 @@ func TestConfigureOutputPaths(t *testing.T) {
 	})
 
 	t.Run("multiple outputs", func(t *testing.T) {
-		outputs := []*conf.Telemetry_LogOutput{
+		outputs := []*config.Telemetry_LogOutput{
 			{Type: "stdout"},
 			{Type: "file", FilePath: "/tmp/app.log"},
 		}

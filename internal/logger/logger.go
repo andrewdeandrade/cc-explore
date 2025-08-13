@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"unsafe"
 
-	"github.com/andrewdeandrade/gridtelemetry/internal/conf"
+	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/config"
 	kratoslog "github.com/go-kratos/kratos/v2/log"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
@@ -30,7 +30,7 @@ type LoggerConfig struct {
 
 // ConfigLoaderInterface defines the methods we need from a config loader
 type ConfigLoaderInterface interface {
-	LoadConfig(configPath string) (*conf.Bootstrap, error)
+	LoadConfig(configPath string) (*config.Bootstrap, error)
 }
 
 // NewBootstrapLogger creates a minimal bootstrap logger for early application startup.
@@ -44,7 +44,7 @@ func NewBootstrapLogger() (*zap.Logger, error) {
 	bootstrapCfg.EncoderConfig.LevelKey = "level"
 	bootstrapCfg.EncoderConfig.MessageKey = "msg"
 	bootstrapCfg.EncoderConfig.CallerKey = "caller"
-	
+
 	logger, err := bootstrapCfg.Build()
 	if err != nil {
 		return nil, fmt.Errorf("failed to build bootstrap logger: %w", err)
@@ -120,8 +120,8 @@ func SetGlobalLogger(newLogger *zap.Logger, bootstrapLogger *zap.Logger) error {
 		if oldLogger := (*zap.Logger)(oldPtr); oldLogger != nil {
 			if err := oldLogger.Sync(); err != nil && bootstrapLogger != nil {
 				// Only log sync errors that aren't common test environment issues
-				if err.Error() != "sync /dev/stdout: bad file descriptor" && 
-				   err.Error() != "sync /dev/stderr: bad file descriptor" {
+				if err.Error() != "sync /dev/stdout: bad file descriptor" &&
+					err.Error() != "sync /dev/stderr: bad file descriptor" {
 					bootstrapLogger.Error("Failed to sync old logger", zap.Error(err))
 				}
 			}
@@ -168,7 +168,7 @@ func parseLogLevel(level string) (zapcore.Level, error) {
 
 // configureOutputPaths converts telemetry log outputs to zap output paths
 // For now, we support stdout and defer Kafka integration to future implementation
-func configureOutputPaths(outputs []*conf.Telemetry_LogOutput) ([]string, []string) {
+func configureOutputPaths(outputs []*config.Telemetry_LogOutput) ([]string, []string) {
 	if len(outputs) == 0 {
 		return []string{"stdout"}, []string{"stderr"}
 	}
