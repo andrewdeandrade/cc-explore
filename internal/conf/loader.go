@@ -236,119 +236,14 @@ func (cl *ConfigLoader) mapEnvironmentVariables(c config.Config, bc *Bootstrap) 
 		"available_keys", "checking ENVIRONMENT, DATA_DATABASE_SOURCE and DATA_REDIS_ADDR")
 
 	// Map ENVIRONMENT variable to root configuration
-	if envValue := c.Value("ENVIRONMENT"); envValue != nil {
-		if envStr, err := envValue.String(); err == nil && envStr != "" {
-			bc.Environment = envStr
-			cl.helper.Infow("🌍 Environment mode detected",
-				"environment", envStr,
-				"is_production", envStr == "production",
-				"is_development", envStr == "development" || envStr == "")
-		}
-	}
-
-	// Map database source from flat env var to nested structure
-	if dbSourceValue := c.Value("DATA_DATABASE_SOURCE"); dbSourceValue != nil {
-		cl.helper.Infow("Found DATA_DATABASE_SOURCE value", "has_value", true)
-		if dbSourceStr, err := dbSourceValue.String(); err == nil && dbSourceStr != "" {
-			// Ensure nested structure exists
-			if bc.Data == nil {
-				bc.Data = &Data{}
-			}
-			if bc.Data.Database == nil {
-				bc.Data.Database = &Data_Database{}
-			}
-
-			// Override the database source with environment variable value
-			bc.Data.Database.Source = dbSourceStr
-			cl.helper.Infow("Mapped environment variable to nested config",
-				"env_key", "DATA_DATABASE_SOURCE",
-				"config_path", "data.database.source",
-				"value_length", len(dbSourceStr))
-		} else {
-			cl.helper.Warnw("DATA_DATABASE_SOURCE is empty or failed to convert to string",
-				"error", err, "empty_check", dbSourceStr == "")
-		}
-	} else {
-		cl.helper.Warnw("DATA_DATABASE_SOURCE value not found", "value_is_nil", true)
-	}
-
-	// Map Redis address from flat env var to nested structure
-	if redisAddrValue := c.Value("DATA_REDIS_ADDR"); redisAddrValue != nil {
-		if redisAddrStr, err := redisAddrValue.String(); err == nil && redisAddrStr != "" {
-			// Ensure nested structure exists
-			if bc.Data == nil {
-				bc.Data = &Data{}
-			}
-			if bc.Data.Redis == nil {
-				bc.Data.Redis = &Data_Redis{}
-			}
-
-			// Override the Redis address with environment variable value
-			bc.Data.Redis.Addr = redisAddrStr
-			cl.helper.Infow("Mapped environment variable to nested config",
-				"env_key", "DATA_REDIS_ADDR",
-				"config_path", "data.redis.addr",
-				"value", redisAddrStr)
-		}
-	}
-}
-
-// sanitizeCredentials redacts sensitive configuration values
-func (cl *ConfigLoader) sanitizeCredentials(key string, value any) any {
-	if value == nil {
-		return nil
-	}
-
-	keyLower := strings.ToLower(key)
-
-	// List of credential-like keys to redact
-	credentialKeys := []string{
-		"password", "passwd", "secret", "token", "key",
-		"credential", "auth", "api_key", "private", "cert",
-		"source", // Database connection strings often contain credentials
-	}
-
-	for _, credKey := range credentialKeys {
-		if strings.Contains(keyLower, credKey) {
-			// For strings, show just the type and length for debugging
-			if str, ok := value.(string); ok {
-				if str == "" {
-					return "[EMPTY]"
-				}
-				return fmt.Sprintf("[REDACTED-STRING-LENGTH:%d]", len(str))
-			}
-			return "[REDACTED]"
-		}
-	}
-
-	return value
-}
-
-// validateConfiguration ensures that critical configuration values are present
-func (cl *ConfigLoader) validateConfiguration(bc *Bootstrap) error {
-	// Validate database configuration
-	if bc.Data == nil {
-		return fmt.Errorf("data configuration is missing")
-	}
-
-	if bc.Data.Database == nil {
-		return fmt.Errorf("database configuration is missing")
-	}
-
-	if bc.Data.Database.Source == "" {
-		cl.helper.Errorf("Database source is empty after configuration loading")
-		cl.helper.Errorf("Available environment variables should include DATA_DATABASE_SOURCE")
-		return fmt.Errorf("database source is required but empty - check environment variable configuration")
-	}
-
-	// Validate that database source looks like a valid postgres connection
-	if !strings.HasPrefix(bc.Data.Database.Source, "postgres://") {
-		return fmt.Errorf("database source must be a postgres:// URL, got: %s", truncateString(bc.Data.Database.Source, 30))
-	}
-
-	cl.helper.Infow("Configuration validation passed",
-		"database_source_length", len(bc.Data.Database.Source),
-		"database_driver", bc.Data.Database.Driver)
-
-	return nil
+// Add the new simplified function
+// mapEnvironmentVariables maps environment variables to the configuration
+// Implementation moved to env_mapping.go for better maintainability
+func (cl *ConfigLoader) mapEnvironmentVariables(c config.Config, bc *Bootstrap) {
+	// Delegate to focused helper functions in env_mapping.go
+	cl.mapDatabaseConfig(c, bc)
+	cl.mapRedisConfig(c, bc) 
+	cl.mapServerConfig(c, bc)
+	cl.mapObservabilityConfig(c, bc)
+	cl.mapEnvironmentMode(c, bc)
 }
