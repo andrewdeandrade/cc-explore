@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	kratoshttp "github.com/go-kratos/kratos/v2/transport/http"
+	"github.com/go-kratos/kratos/v2/log"
 	
 	pb "github.com/andrewdeandrade/gridtelemetry/api/v1/proto"
 )
@@ -19,6 +20,7 @@ func RegisterHTTPRoutes(
 	healthService *HealthService,
 	metricsService *MetricsService,
 ) {
+	logger := log.GetLogger()
 	// Health endpoint
 	httpServer.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		req := &pb.HealthRequest{}
@@ -68,17 +70,52 @@ func RegisterHTTPRoutes(
 		}
 	})
 
-	// Individual sensor operations - register a catch-all route that handles path extraction  
+	// Special endpoint for nearest sensor search
+	httpServer.HandleFunc("/sensors/nearest", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			handleNearestSensor(w, r, sensorService)
+		} else {
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		}
+	})
+
+	// Individual sensor operations - register with more explicit patterns
+	// This pattern should catch /sensors/{anything}
 	httpServer.HandleFunc("/sensors/", func(w http.ResponseWriter, r *http.Request) {
+		// Log all requests to this handler with structured logging
+		helper := log.NewHelper(logger)
+		helper.Infow("HTTP request received for sensor route with trailing slash", 
+			"path", r.URL.Path, 
+			"method", r.Method,
+			"remote_addr", r.RemoteAddr)
+		
+		handleSensorByID(sensorService, logger)(w, r)
+	})
+}
+
+// handleSensorByID creates a handler function for individual sensor operations
+func handleSensorByID(sensorService *SensorService, logger log.Logger) http.HandlerFunc {
+	helper := log.NewHelper(logger)
+	return func(w http.ResponseWriter, r *http.Request) {
+		// Log all requests to this handler with structured logging
+		helper.Infow("HTTP request received for individual sensor operation", 
+			"path", r.URL.Path, 
+			"method", r.Method,
+			"remote_addr", r.RemoteAddr)
 		
 		// Extract sensor ID from path
 		path := strings.TrimPrefix(r.URL.Path, "/sensors/")
 		parts := strings.Split(path, "/")
 		sensorID := parts[0]
 		
-		// Handle nearest neighbor search specifically
+		helper.Infow("Extracted sensor ID from path", 
+			"sensor_id", sensorID, 
+			"original_path", r.URL.Path,
+			"trimmed_path", path)
+		
+		// Skip if this is the nearest endpoint (handled separately)
 		if sensorID == "nearest" {
-			handleNearestSensor(w, r, sensorService)
+			http.Error(w, "Use /sensors/nearest endpoint for nearest search", http.StatusBadRequest)
 			return
 		}
 		
@@ -89,15 +126,18 @@ func RegisterHTTPRoutes(
 
 		switch r.Method {
 		case http.MethodGet:
+			helper.Infow("Calling handleGetSensor", "sensor_id", sensorID, "method", r.Method)
 			handleGetSensor(w, r, sensorService, sensorID)
 		case http.MethodPut:
+			helper.Infow("Calling handleUpdateSensor", "sensor_id", sensorID, "method", r.Method)
 			handleUpdateSensor(w, r, sensorService, sensorID)
 		case http.MethodDelete:
+			helper.Infow("Calling handleDeleteSensor", "sensor_id", sensorID, "method", r.Method)
 			handleDeleteSensor(w, r, sensorService, sensorID)
 		default:
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		}
-	})
+	}
 }
 
 func handleCreateSensor(w http.ResponseWriter, r *http.Request, service *SensorService) {

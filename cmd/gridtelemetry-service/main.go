@@ -95,16 +95,17 @@ func dumpEnvironmentVariables() {
 			key := parts[0]
 			value := parts[1]
 			
-			if value == "" {
+			switch {
+			case value == "":
 				fmt.Fprintf(os.Stderr, "  %s: [EMPTY]\n", key)
-			} else if isCredential(key) {
+			case isCredential(key):
 				// Show masked version for credentials
 				if len(value) > 10 {
 					fmt.Fprintf(os.Stderr, "  %s: [CREDENTIAL - LENGTH:%d] %s...***\n", key, len(value), value[:4])
 				} else {
 					fmt.Fprintf(os.Stderr, "  %s: [CREDENTIAL - LENGTH:%d] ***\n", key, len(value))
 				}
-			} else {
+			default:
 				fmt.Fprintf(os.Stderr, "  %s: %s\n", key, value)
 			}
 		}

@@ -13,8 +13,8 @@ import (
 	"go.uber.org/zap"
 )
 
-// TestSensorLifecycle validates the complete sensor lifecycle from registration to data updates
-func TestSensorLifecycle(t *testing.T) {
+// TestSensorLifecycleHTTP validates the complete sensor lifecycle using HTTP REST calls only
+func TestSensorLifecycleHTTP(t *testing.T) {
 	logger, _ := zap.NewProduction()
 	defer func() {
 		if err := logger.Sync(); err != nil {
@@ -25,8 +25,8 @@ func TestSensorLifecycle(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
-	logger.Info("=== STARTING SENSOR LIFECYCLE E2E TEST ===")
-	logger.Info("This test validates the complete sensor lifecycle from registration to data updates")
+	logger.Info("=== STARTING SENSOR LIFECYCLE HTTP E2E TEST ===")
+	logger.Info("This test validates the complete sensor lifecycle using HTTP REST API calls only")
 
 	// Setup test environment using dependency injection (following internal/biz/sensor_test.go patterns)
 	// This avoids relying on environment variables and makes tests self-contained
