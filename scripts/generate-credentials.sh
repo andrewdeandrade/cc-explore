@@ -112,8 +112,9 @@ GRAFANA_ADMIN_PASSWORD=$grafana_admin_password
 # ==============================================================================
 # APPLICATION CONFIGURATION
 # ==============================================================================
-# Database connection URL (uses POSTGRES_* variables above)
-DATABASE_URL=postgres://\${POSTGRES_USER}:\${POSTGRES_PASSWORD}@postgres:5432/\${POSTGRES_DB}?sslmode=disable
+# Database connection URL (uses POSTGRES_* variables above)  
+# SSL mode depends on environment: disable for dev, require for production
+DATABASE_URL=postgres://\${POSTGRES_USER}:\${POSTGRES_PASSWORD}@postgres:5432/\${POSTGRES_DB}?sslmode=\${SSL_MODE:-disable}
 
 # Redis connection URL
 REDIS_URL=redis://redis:6379/0

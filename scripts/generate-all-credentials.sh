@@ -71,9 +71,10 @@ generate_credentials() {
     POSTGRES_SERVICE_PASSWORD=$(generate_password 24)
     GRAFANA_ADMIN_PASSWORD=$(generate_password 20)
     
-    # Construct service URLs
-    DATABASE_SERVICE_URL="postgres://$POSTGRES_SERVICE_USER:$POSTGRES_SERVICE_PASSWORD@postgres:5432/$POSTGRES_DB?sslmode=disable"
-    DATABASE_ADMIN_URL="postgres://$POSTGRES_ADMIN_USER:$POSTGRES_ADMIN_PASSWORD@postgres:5432/$POSTGRES_DB?sslmode=disable"
+    # Construct service URLs (SSL mode depends on environment)
+    SSL_MODE=${SSL_MODE:-disable}  # Default to disable for development
+    DATABASE_SERVICE_URL="postgres://$POSTGRES_SERVICE_USER:$POSTGRES_SERVICE_PASSWORD@postgres:5432/$POSTGRES_DB?sslmode=$SSL_MODE"
+    DATABASE_ADMIN_URL="postgres://$POSTGRES_ADMIN_USER:$POSTGRES_ADMIN_PASSWORD@postgres:5432/$POSTGRES_DB?sslmode=$SSL_MODE"
     
     print_success "All credentials generated successfully!"
 }
@@ -177,7 +178,7 @@ database:
   superuser:
     username: postgres
     password: "$POSTGRES_SUPERUSER_PASSWORD"
-    connection_url: "postgres://postgres:$POSTGRES_SUPERUSER_PASSWORD@localhost:5432/$POSTGRES_DB?sslmode=disable"
+    connection_url: "postgres://postgres:$POSTGRES_SUPERUSER_PASSWORD@localhost:5432/$POSTGRES_DB?sslmode=\${SSL_MODE:-disable}"
   
   # Administrative user (schema management, migrations)
   admin:

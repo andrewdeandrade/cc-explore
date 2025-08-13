@@ -193,6 +193,8 @@ services:
     environment:
       # Set environment mode for development
       ENVIRONMENT: development
+      # SSL mode for PostgreSQL connections (disable for dev, require for production)
+      SSL_MODE: disable
     ports:
       - "8000:8000"
       - "9000:9000"

@@ -137,6 +137,19 @@ bazel clean --expunge               # Clean all artifacts
 - Environment variable-based configuration
 - Cryptographically secure password generation
 - No hardcoded credentials in version control
+- Environment-aware SSL/TLS configuration for PostgreSQL
+
+**SSL Configuration:**
+- **Development**: `SSL_MODE=disable` (default, no encryption)
+- **Production**: `SSL_MODE=require` (enforces encrypted connections)
+- **High Security**: `SSL_MODE=verify-full` (validates certificates)
+
+```bash
+# For production deployment with SSL
+export ENVIRONMENT=production
+export SSL_MODE=require
+./scripts/generate-all-credentials.sh
+```
 - Automatic .env file protection (600 permissions)
 
 ### Docker Compose Services
