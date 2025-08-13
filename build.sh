@@ -461,6 +461,12 @@ build_docker() {
 docker_up() {
     print_status "Starting services with Docker Compose..."
     
+    # Generate SSL certificates if they don't exist
+    if [[ ! -d "docker/postgres/ssl" ]] || [[ ! -f "docker/postgres/ssl/server-cert.pem" ]]; then
+        print_status "Generating SSL certificates for PostgreSQL..."
+        ./scripts/generate-dev-ssl-certs.sh
+    fi
+    
     # Check for required credential files
     local required_creds=(".env.postgres" ".env.grafana" ".env.gridtelemetry")
     local missing_creds=()

@@ -140,15 +140,18 @@ bazel clean --expunge               # Clean all artifacts
 - Environment-aware SSL/TLS configuration for PostgreSQL
 
 **SSL Configuration:**
-- **Development**: `SSL_MODE=disable` (default, no encryption)
-- **Production**: `SSL_MODE=require` (enforces encrypted connections)
-- **High Security**: `SSL_MODE=verify-full` (validates certificates)
+- **Development**: Self-signed certificates (automatically generated)
+- **Production**: Use certificates from trusted Certificate Authority
+- **All environments**: SSL connections required by default for security
 
 ```bash
-# For production deployment with SSL
-export ENVIRONMENT=production
-export SSL_MODE=require
-./scripts/generate-all-credentials.sh
+# SSL certificates are generated automatically for development
+./build.sh docker-up  # Generates SSL certs if needed
+
+# For production, provide your own certificates in docker/postgres/ssl/
+# - ca-cert.pem (Certificate Authority)  
+# - server-cert.pem (PostgreSQL server certificate)
+# - server-key.pem (PostgreSQL server private key)
 ```
 - Automatic .env file protection (600 permissions)
 

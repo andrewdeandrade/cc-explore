@@ -62,6 +62,9 @@ DEVELOPER-CREDENTIALS.yaml
 # Legacy database credentials (development)
 docker/postgres/credentials/
 
+# SSL certificates (development only - production should provide their own)
+docker/postgres/ssl/
+
 # Docker volumes
 data/
 

@@ -99,12 +99,10 @@ POSTGRES_ADMIN_PASSWORD=$ADMIN_PASSWORD
 POSTGRES_SERVICE_USER=$SERVICE_USER
 POSTGRES_SERVICE_PASSWORD=$SERVICE_PASSWORD
 
-# Connection URLs (SSL mode depends on environment)
-# For development: sslmode=disable (simpler setup)  
-# For production: sslmode=require (secure connections)
-SSL_MODE=\${SSL_MODE:-disable}
-DATABASE_ADMIN_URL=postgres://$ADMIN_USER:$ADMIN_PASSWORD@postgres:5432/$DATABASE_NAME?sslmode=\$SSL_MODE
-DATABASE_SERVICE_URL=postgres://$SERVICE_USER:$SERVICE_PASSWORD@postgres:5432/$DATABASE_NAME?sslmode=\$SSL_MODE
+# Connection URLs (always use SSL for security)
+# SSL certificates are generated automatically for development
+DATABASE_ADMIN_URL=postgres://$ADMIN_USER:$ADMIN_PASSWORD@postgres:5432/$DATABASE_NAME?sslmode=require
+DATABASE_SERVICE_URL=postgres://$SERVICE_USER:$SERVICE_PASSWORD@postgres:5432/$DATABASE_NAME?sslmode=require
 EOF
 
     # Set proper permissions

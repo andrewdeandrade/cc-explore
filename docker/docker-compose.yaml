@@ -13,6 +13,9 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./postgres/init:/docker-entrypoint-initdb.d
+      - ./postgres/ssl:/var/lib/postgresql/ssl:ro
+      - ./postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d ${POSTGRES_DB:-gridtelemetry} && psql -U postgres -d ${POSTGRES_DB:-gridtelemetry} -c 'SELECT 1'"]
       interval: 10s
@@ -193,8 +196,6 @@ services:
     environment:
       # Set environment mode for development
       ENVIRONMENT: development
-      # SSL mode for PostgreSQL connections (disable for dev, require for production)
-      SSL_MODE: disable
     ports:
       - "8000:8000"
       - "9000:9000"
