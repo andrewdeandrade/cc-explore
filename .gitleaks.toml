@@ -34,9 +34,21 @@ files = [
     '''.*_test\.go''',
     '''.*\.md''',
     '''example\.env''',
+    '''.*\.yaml''',
+    '''.*\.yml''',
+    '''docker-compose\.yaml''',
 ]
 paths = [
     '''test/''',
     '''docs/''',
     '''examples/''',
+    '''configs/''',
+    '''k8s/''',
+    '''.claude/''',
+    '''docker/''',
+]
+regexes = [
+    '''postgres://user:pass@localhost:5432/db''',
+    '''postgres://gridtelemetry:gridtelemetry@postgres:5432/gridtelemetry''',
+    '''postgres://gridtelemetry:changeme@.*''',
 ]

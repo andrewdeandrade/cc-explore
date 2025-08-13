@@ -298,6 +298,7 @@ run_e2e_tests_clean() {
     
     # Stop any existing services and clean volumes
     print_status "Ensuring clean Docker state..."
+    source ./scripts/source-credentials.sh >/dev/null 2>&1 || true
     docker-compose -f docker/docker-compose.yaml down -v >/dev/null 2>&1 || true
     
     # Start fresh Docker services  
@@ -412,6 +413,11 @@ clean_artifacts() {
     print_status "Cleaning build artifacts..."
     bazel clean --expunge
     rm -rf bin/ coverage.* coverage_html/ go-carpet-coverage-out-*
+    
+    # Clean generated credential files
+    print_status "Cleaning generated credential files..."
+    ./scripts/generate-all-credentials.sh --clean || true
+    
     print_success "Build artifacts cleaned"
 }
 
@@ -455,16 +461,27 @@ build_docker() {
 docker_up() {
     print_status "Starting services with Docker Compose..."
     
-    # Check for environment configuration
-    local env_file="$PWD/.env"
-    if [[ ! -f "$env_file" ]]; then
-        print_warning "No .env file found - using default credentials"
-        print_status "For production use, create secure credentials:"
-        print_status "  ./scripts/generate-credentials.sh --create-env"
-        print_status ""
+    # Check for required credential files
+    local required_creds=(".env.postgres" ".env.grafana" ".env.gridtelemetry")
+    local missing_creds=()
+    
+    for cred_file in "${required_creds[@]}"; do
+        if [[ ! -f "$cred_file" ]]; then
+            missing_creds+=("$cred_file")
+        fi
+    done
+    
+    if [[ ${#missing_creds[@]} -gt 0 ]]; then
+        print_status "Missing credential files: ${missing_creds[*]}"
+        print_status "Generating credentials automatically..."
+        ./scripts/generate-all-credentials.sh --force
     else
-        print_status "Using environment configuration from .env file"
+        print_status "Using existing service credential files"
     fi
+    
+    # Source all credential environment variables for docker-compose interpolation
+    print_status "Sourcing credential environment variables..."
+    source ./scripts/source-credentials.sh
     
     docker-compose -f docker/docker-compose.yaml up -d
     print_success "Services started"
@@ -492,6 +509,8 @@ docker_up() {
 # Stop Docker Compose services
 docker_down() {
     print_status "Stopping Docker Compose services..."
+    # Source credentials for consistency (though not strictly needed for down)
+    source ./scripts/source-credentials.sh >/dev/null 2>&1 || true
     docker-compose -f docker/docker-compose.yaml down -v
     print_success "Services stopped"
 }
@@ -627,6 +646,10 @@ build_all() {
     # Update dependencies and generate code
     update_deps
     generate
+    
+    # Generate credentials for all services
+    print_status "Generating credentials for all services..."
+    ./scripts/generate-all-credentials.sh --force
     
     # Build the service first
     build_service

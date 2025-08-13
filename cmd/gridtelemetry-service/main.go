@@ -34,6 +34,14 @@ func init() {
 	flag.StringVar(&flagconf, "conf", "configs", "config path, eg: -conf configs or -conf config.yaml")
 }
 
+// getPrefix returns the first n characters of a string for debugging
+func getPrefix(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return s[:n] + "..."
+}
+
 func newApp(logger log.Logger, gs *grpc.Server, hs *http.Server) *kratos.App {
 	return kratos.New(
 		kratos.ID(id),
@@ -66,6 +74,13 @@ func main() {
 		panic(err)
 	}
 
+	// Step 2.5: Debug dump configuration (before structured logging to Kafka)
+	// This helps diagnose configuration loading issues during development
+	if debugErr := configLoader.DumpConfigurationDebug(); debugErr != nil {
+		fmt.Fprintf(os.Stderr, "Failed to dump configuration debug: %v\n", debugErr)
+		// Don't panic on debug failure - continue with service startup
+	}
+
 	// Step 3: Create properly configured logger based on loaded configuration
 	logger := log.With(log.NewStdLogger(os.Stdout),
 		"ts", log.DefaultTimestamp,
@@ -80,8 +95,18 @@ func main() {
 	
 	// Log successful configuration parsing with non-sensitive details
 	if bc.Data != nil && bc.Data.Database != nil {
+		// Sanitize the database source for logging
+		sanitizedSource := "[EMPTY]"
+		if bc.Data.Database.Source != "" {
+			// Show just the length and schema for debugging
+			sanitizedSource = fmt.Sprintf("[LENGTH:%d,STARTS_WITH:%s]", 
+				len(bc.Data.Database.Source), 
+				getPrefix(bc.Data.Database.Source, 20))
+		}
+		
 		log.Infow("Database configuration loaded successfully", 
 			"driver", bc.Data.Database.Driver,
+			"source", sanitizedSource,
 			"max_idle_conns", bc.Data.Database.MaxIdleConns,
 			"max_open_conns", bc.Data.Database.MaxOpenConns)
 	}

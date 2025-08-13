@@ -15,7 +15,7 @@ e2e:
   external:
     kafka_brokers:
       - localhost:9092
-    postgres_url: postgres://gridtelemetry:gridtelemetry@postgres:5432/gridtelemetry?sslmode=disable
+    # postgres_url: # Should be provided via environment variables for E2E tests
     redis_url: redis://redis:6379
 
 # Health check configuration for E2E environment
@@ -55,7 +55,7 @@ server:
 data:
   database:
     driver: postgres
-    source: postgres://gridtelemetry:gridtelemetry@postgres:5432/gridtelemetry?sslmode=disable
+    # source: # Should be provided via GRIDTELEMETRY_DATA_DATABASE_SOURCE environment variable
     max_idle_conns: 5
     max_open_conns: 25
     max_lifetime: 1800

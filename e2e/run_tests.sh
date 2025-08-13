@@ -167,6 +167,8 @@ setup_environment() {
     
     # Start services
     print_status "Starting services with Docker Compose..."
+    # Source all credential environment variables for docker-compose interpolation
+    source ./scripts/source-credentials.sh
     docker-compose -f "$DOCKER_COMPOSE_FILE" up -d
     
     # Wait for services to be ready
@@ -186,6 +188,7 @@ cleanup_environment() {
     cd "$PROJECT_ROOT"
     
     # Stop and remove containers
+    source ./scripts/source-credentials.sh >/dev/null 2>&1 || true
     docker-compose -f "$DOCKER_COMPOSE_FILE" down -v --remove-orphans
     
     print_success "E2E test environment cleanup completed"

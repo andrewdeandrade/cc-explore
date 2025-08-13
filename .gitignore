@@ -53,6 +53,15 @@ Thumbs.db
 .env.local
 .env.*.local
 
+# Generated credential files (service-specific)
+.env.postgres
+.env.grafana
+.env.gridtelemetry
+DEVELOPER-CREDENTIALS.yaml
+
+# Legacy database credentials (development)
+docker/postgres/credentials/
+
 # Docker volumes
 data/
 

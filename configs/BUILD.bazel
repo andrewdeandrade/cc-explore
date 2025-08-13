@@ -5,13 +5,13 @@ filegroup(
 )
 
 filegroup(
-    name = "config.yaml", 
+    name = "config.yaml",
     srcs = ["config.yaml"],
     visibility = ["//visibility:public"],
 )
 
 filegroup(
     name = "docker.yaml",
-    srcs = ["docker.yaml"], 
+    srcs = ["docker.yaml"],
     visibility = ["//visibility:public"],
 )

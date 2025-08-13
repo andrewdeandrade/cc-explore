@@ -23,9 +23,10 @@ linters-settings:
   govet:
     # Enable all analyzers
     enable-all: true
-    # Disable shadow checking (can be noisy)
+    # Disable shadow checking (can be noisy) and fieldalignment (optimization suggestions)
     disable:
       - shadow
+      - fieldalignment
   
   misspell:
     locale: US
@@ -38,6 +39,7 @@ linters-settings:
     disabled-checks:
       - whyNoLint
       - unnamedResult
+      - hugeParam
   
   gocyclo:
     # Start with a relatively high threshold

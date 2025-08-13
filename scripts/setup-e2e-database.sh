@@ -30,12 +30,13 @@ print_error() {
     echo -e "${RED}[ERROR]${NC} $1"
 }
 
-# Configuration
+# Configuration - Use admin user for schema operations
 DB_HOST="${DB_HOST:-localhost}"
 DB_PORT="${DB_PORT:-5432}"
 DB_NAME="${DB_NAME:-gridtelemetry}"
-DB_USER="${DB_USER:-gridtelemetry}"
-DB_PASSWORD="${DB_PASSWORD:-gridtelemetry}"
+# Use administrative user for E2E database setup
+DB_USER="${POSTGRES_ADMIN_USER:-gridtelemetry_admin}"
+DB_PASSWORD="${POSTGRES_ADMIN_PASSWORD:-dev_admin_password}"
 
 # Wait for database to be ready
 wait_for_database() {

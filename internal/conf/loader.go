@@ -3,6 +3,7 @@ package conf
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/go-kratos/kratos/v2/config"
 	"github.com/go-kratos/kratos/v2/config/env"
@@ -45,11 +46,12 @@ func (cl *ConfigLoader) SetLogger(logger log.Logger) {
 func (cl *ConfigLoader) LoadConfig(configPath string) (*Bootstrap, error) {
 	cl.helper.Infow("Loading configuration", "config_path", configPath)
 	
-	// Create kratos config with file and environment variable sources
+	// Create kratos config with environment variables taking precedence over file
+	// Note: Sources are loaded in order, with later sources overriding earlier ones
 	c := config.New(
 		config.WithSource(
-			file.NewSource(configPath),
-			env.NewSource(EnvPrefix),
+			file.NewSource(configPath),  // Load file first (base configuration)
+			env.NewSource(EnvPrefix),    // Load environment variables second (should override file)
 		),
 	)
 	
@@ -71,6 +73,11 @@ func (cl *ConfigLoader) LoadConfig(configPath string) (*Bootstrap, error) {
 		cl.cleanup()
 		return nil, fmt.Errorf("failed to scan configuration into Bootstrap struct: %w", err)
 	}
+	
+	// Handle environment variable mapping for nested configuration
+	// Kratos loads GRIDTELEMETRY_DATA_DATABASE_SOURCE as flat key DATA_DATABASE_SOURCE
+	// but we need it in the nested structure data.database.source
+	cl.mapEnvironmentVariables(c, &bc)
 	
 	return &bc, nil
 }
@@ -150,4 +157,140 @@ func (cl *ConfigLoader) Close() error {
 		cl.cleanup = nil
 	}
 	return nil
+}
+
+// DumpConfigurationDebug dumps the entire loaded configuration for debugging purposes
+// This method should only be called during development or when debug logging is enabled
+func (cl *ConfigLoader) DumpConfigurationDebug() error {
+	if cl.config == nil {
+		return fmt.Errorf("no configuration loaded")
+	}
+
+	cl.helper.Info("=== Configuration Debug Dump (START) ===")
+
+	// Get the root configuration value
+	rootValue := cl.config.Value("")
+	if rootValue == nil {
+		cl.helper.Warn("Root configuration value is nil")
+		return nil
+	}
+
+	// Get all configuration as a map
+	configMap, err := rootValue.Map()
+	if err != nil {
+		cl.helper.Warnw("Failed to get config map", "error", err)
+		// Try to get the raw value directly
+		rawValue := rootValue.Load()
+		cl.helper.Infow("Raw configuration value", "value", rawValue, "type", fmt.Sprintf("%T", rawValue))
+		return nil
+	}
+
+	// Recursively iterate through all configuration keys
+	if err := cl.dumpConfigMap(configMap, ""); err != nil {
+		return fmt.Errorf("failed to dump config: %w", err)
+	}
+
+	cl.helper.Info("=== Configuration Debug Dump (END) ===")
+	return nil
+}
+
+// dumpConfigMap recursively dumps configuration map
+func (cl *ConfigLoader) dumpConfigMap(configMap map[string]config.Value, prefix string) error {
+	for key, value := range configMap {
+		fullKey := prefix + key
+
+		// Try to get as nested map first
+		if nestedMap, err := value.Map(); err == nil {
+			cl.helper.Infow("Configuration section", "key", fullKey, "type", "map")
+			if err := cl.dumpConfigMap(nestedMap, fullKey+"."); err != nil {
+				return err
+			}
+		} else {
+			// Get the raw value using Load()
+			rawValue := value.Load()
+
+			// Sanitize credentials
+			sanitizedValue := cl.sanitizeCredentials(fullKey, rawValue)
+
+			cl.helper.Infow("Configuration value", 
+				"key", fullKey, 
+				"value", sanitizedValue, 
+				"type", fmt.Sprintf("%T", rawValue))
+		}
+	}
+	return nil
+}
+
+// mapEnvironmentVariables handles mapping flat environment variables to nested config structure
+func (cl *ConfigLoader) mapEnvironmentVariables(c config.Config, bc *Bootstrap) {
+	// Map database source from flat env var to nested structure
+	if dbSourceValue := c.Value("DATA_DATABASE_SOURCE"); dbSourceValue != nil {
+		if dbSourceStr, err := dbSourceValue.String(); err == nil && dbSourceStr != "" {
+			// Ensure nested structure exists
+			if bc.Data == nil {
+				bc.Data = &Data{}
+			}
+			if bc.Data.Database == nil {
+				bc.Data.Database = &Data_Database{}
+			}
+			
+			// Override the database source with environment variable value
+			bc.Data.Database.Source = dbSourceStr
+			cl.helper.Infow("Mapped environment variable to nested config", 
+				"env_key", "DATA_DATABASE_SOURCE", 
+				"config_path", "data.database.source", 
+				"value_length", len(dbSourceStr))
+		}
+	}
+
+	// Map Redis address from flat env var to nested structure  
+	if redisAddrValue := c.Value("DATA_REDIS_ADDR"); redisAddrValue != nil {
+		if redisAddrStr, err := redisAddrValue.String(); err == nil && redisAddrStr != "" {
+			// Ensure nested structure exists
+			if bc.Data == nil {
+				bc.Data = &Data{}
+			}
+			if bc.Data.Redis == nil {
+				bc.Data.Redis = &Data_Redis{}
+			}
+			
+			// Override the Redis address with environment variable value
+			bc.Data.Redis.Addr = redisAddrStr
+			cl.helper.Infow("Mapped environment variable to nested config", 
+				"env_key", "DATA_REDIS_ADDR", 
+				"config_path", "data.redis.addr", 
+				"value", redisAddrStr)
+		}
+	}
+}
+
+// sanitizeCredentials redacts sensitive configuration values
+func (cl *ConfigLoader) sanitizeCredentials(key string, value any) any {
+	if value == nil {
+		return nil
+	}
+
+	keyLower := strings.ToLower(key)
+
+	// List of credential-like keys to redact
+	credentialKeys := []string{
+		"password", "passwd", "secret", "token", "key",
+		"credential", "auth", "api_key", "private", "cert",
+		"source", // Database connection strings often contain credentials
+	}
+
+	for _, credKey := range credentialKeys {
+		if strings.Contains(keyLower, credKey) {
+			// For strings, show just the type and length for debugging
+			if str, ok := value.(string); ok {
+				if str == "" {
+					return "[EMPTY]"
+				}
+				return fmt.Sprintf("[REDACTED-STRING-LENGTH:%d]", len(str))
+			}
+			return "[REDACTED]"
+		}
+	}
+
+	return value
 }

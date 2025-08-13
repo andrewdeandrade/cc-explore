@@ -14,7 +14,7 @@ data:
   database:
     driver: postgres
     # For security, set DATABASE_URL in your .env file with actual credentials
-    source: postgres://gridtelemetry:changeme@localhost:5432/gridtelemetry?sslmode=disable
+    # source: # Should be provided via GRIDTELEMETRY_DATA_DATABASE_SOURCE environment variable
     max_idle_conns: 10
     max_open_conns: 100
     max_lifetime: 3600
@@ -56,7 +56,7 @@ e2e:
   external:
     kafka_brokers:
       - localhost:9092
-    postgres_url: postgres://gridtelemetry:changeme@localhost:5432/gridtelemetry?sslmode=disable
+    # postgres_url: # Should be provided via environment variables for E2E tests
     redis_url: redis://127.0.0.1:6379
 
 # Health check configuration  
