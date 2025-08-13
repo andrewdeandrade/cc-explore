@@ -17,7 +17,6 @@ func RegisterHTTPRoutes(
 	httpServer *kratoshttp.Server,
 	sensorService *SensorService,
 	healthService *HealthService,
-	metricsService *MetricsService,
 ) {
 	logger := log.GetLogger()
 	helper := log.NewHelper(logger)
@@ -43,16 +42,6 @@ func RegisterHTTPRoutes(
 		return ctx.JSON(http.StatusOK, response)
 	})
 
-	// Metrics endpoint
-	r.GET("/metrics", func(ctx kratoshttp.Context) error {
-		metricsReq := &pb.MetricsRequest{}
-		resp, err := metricsService.GetMetrics(ctx, metricsReq)
-		if err != nil {
-			return err
-		}
-		
-		return ctx.JSON(http.StatusOK, resp)
-	})
 
 	// Register SPECIFIC routes FIRST (before parameterized routes)
 	r.GET("/sensors/nearest", handleNearestSensorKratos(sensorService, helper))

@@ -14,7 +14,6 @@ func RegisterServices(
 	httpServer *http.Server,
 	sensorService *SensorService,
 	healthService *HealthService,
-	metricsService *MetricsService,
 	logger log.Logger,
 ) {
 	helper := log.NewHelper(logger)
@@ -22,10 +21,9 @@ func RegisterServices(
 	// Register gRPC services
 	pb.RegisterSensorServiceServer(grpcServer, sensorService)
 	pb.RegisterHealthServiceServer(grpcServer, healthService)
-	pb.RegisterMetricsServiceServer(grpcServer, metricsService)
 	helper.Info("gRPC services registered successfully")
 	
 	// Register basic HTTP routes
-	RegisterHTTPRoutes(httpServer, sensorService, healthService, metricsService)
+	RegisterHTTPRoutes(httpServer, sensorService, healthService)
 	helper.Info("HTTP routes registered successfully")
 }

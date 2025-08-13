@@ -125,7 +125,6 @@ func main() {
 	// Initialize service layer
 	sensorService := service.NewSensorService(bizUsecase, logger)
 	healthService := service.NewHealthService(bc.Health, logger)
-	metricsService := service.NewMetricsService(logger)
 	log.Info("Service layer initialized successfully")
 
 	// Initialize servers
@@ -148,7 +147,7 @@ func main() {
 	log.Infow("HTTP server initialized", "address", bc.Server.Http.Addr)
 
 	// Register services
-	service.RegisterServices(grpcServer, httpServer, sensorService, healthService, metricsService, logger)
+	service.RegisterServices(grpcServer, httpServer, sensorService, healthService, logger)
 
 	app := newApp(logger, grpcServer, httpServer)
 	log.Infow("Application created successfully", "service_name", Name, "version", Version, "id", id)

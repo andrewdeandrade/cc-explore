@@ -7,7 +7,6 @@ go_library(
         "converter.go",
         "health.go",
         "http_routes.go",
-        "metrics.go",
         "register.go",
         "sensor.go",
     ],
@@ -30,7 +29,6 @@ go_test(
     srcs = [
         "converter_test.go",
         "health_test.go",
-        "metrics_test.go",
     ],
     embed = [":service"],
     deps = [

@@ -55,23 +55,3 @@ service HealthService {
   rpc Watch(HealthRequest) returns (stream HealthResponse);
 }
 
-// MetricsRequest for metrics endpoint
-message MetricsRequest {}
-
-// MetricsResponse provides service metrics
-message MetricsResponse {
-  int64 total_requests = 1;
-  int64 successful_requests = 2;
-  int64 failed_requests = 3;
-  double average_response_time_ms = 4;
-  int64 active_sensors = 5;
-  int64 total_sensors = 6;
-  map<string, int64> sensor_types_count = 7;
-  map<string, int64> sensor_statuses_count = 8;
-}
-
-// MetricsService provides service metrics
-service MetricsService {
-  // GetMetrics returns current service metrics
-  rpc GetMetrics(MetricsRequest) returns (MetricsResponse);
-}

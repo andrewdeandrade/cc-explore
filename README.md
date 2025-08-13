@@ -189,7 +189,6 @@ PostgreSQL with PostGIS spatial extension:
 
 - **SensorService**: Full CRUD operations with spatial queries
 - **HealthService**: Service health monitoring with streaming
-- **MetricsService**: Runtime metrics and statistics
 
 ### Spatial Query Types
 

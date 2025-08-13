@@ -70,11 +70,6 @@ static_resources:
                 route:
                   cluster: gridtelemetry_service
                   timeout: 10s
-              - match:
-                  prefix: "/metrics"
-                route:
-                  cluster: gridtelemetry_service
-                  timeout: 10s
 
   clusters:
   - name: gridtelemetry_service
