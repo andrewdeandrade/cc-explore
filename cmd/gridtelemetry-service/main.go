@@ -138,27 +138,7 @@ func main() {
 	kratosLogger := logger.NewKratosZapLogger(prodLogger)
 	configLoader.SetLogger(kratosLogger)
 
-	// Log successful configuration parsing with non-sensitive details
-	if bc.Data != nil && bc.Data.Database != nil {
-		// Sanitize the database source for logging
-		sanitizedSource := "[EMPTY]"
-		if bc.Data.Database.Source != "" {
-			// Show just the length and schema for debugging
-			prefix := bc.Data.Database.Source
-			if len(prefix) > 20 {
-				prefix = prefix[:20] + "..."
-			}
-			sanitizedSource = fmt.Sprintf("[LENGTH:%d,STARTS_WITH:%s]",
-				len(bc.Data.Database.Source),
-				prefix)
-		}
-
-		prodLogger.Info("Database configuration loaded successfully",
-			zap.String("driver", bc.Data.Database.Driver),
-			zap.String("source", sanitizedSource),
-			zap.Int32("max_idle_conns", bc.Data.Database.MaxIdleConns),
-			zap.Int32("max_open_conns", bc.Data.Database.MaxOpenConns))
-	}
+	// Log successful server configuration parsing with non-sensitive details
 	if bc.Server != nil {
 		prodLogger.Info("Server configuration loaded successfully",
 			zap.String("http_addr", bc.Server.Http.Addr),
