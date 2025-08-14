@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"os"
+	"regexp"
 	"testing"
 
 	"github.com/go-kratos/kratos/v2/log"
@@ -611,10 +612,6 @@ func TestPrometheusMetrics_IncrementKafkaMessages(t *testing.T) {
 }
 
 func TestPrometheusMetrics_IncrementKafkaBytes(t *testing.T) {
-	t.Skip("TODO: Fix test isolation - metrics accumulate between test runs")
-	metrics, err := setupTestMetrics()
-	require.NoError(t, err)
-
 	tests := []struct {
 		name  string
 		topic string
@@ -649,13 +646,17 @@ func TestPrometheusMetrics_IncrementKafkaBytes(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			// Create isolated metrics instance for each test to avoid accumulation
+			metrics, err := setupIsolatedTestMetrics(t.Name())
+			require.NoError(t, err)
+
 			for i := 0; i < tt.calls; i++ {
 				metrics.IncrementKafkaBytes(tt.topic, tt.bytes)
 			}
 
 			pm := metrics.(*PrometheusMetrics)
 			metric := &dto.Metric{}
-			err := pm.kafkaBytesTotal.WithLabelValues(tt.topic).Write(metric)
+			err = pm.kafkaBytesTotal.WithLabelValues(tt.topic).Write(metric)
 			assert.NoError(t, err)
 			expectedTotal := float64(tt.bytes) * float64(tt.calls)
 			assert.Equal(t, expectedTotal, metric.GetCounter().GetValue())
@@ -970,6 +971,35 @@ func setupTestMetrics() (Metrics, error) {
 	config := &Config{
 		Enabled:   true,
 		Namespace: "test",
+		Subsystem: "metrics",
+		Endpoint:  "/metrics",
+		CommonTags: struct {
+			ServiceName    string `json:"service_name" yaml:"service_name"`
+			ServiceVersion string `json:"service_version" yaml:"service_version"`
+			Environment    string `json:"environment" yaml:"environment"`
+		}{
+			ServiceName:    "test-service",
+			ServiceVersion: "v1.0.0-test",
+			Environment:    "test",
+		},
+		LatencyBuckets: []float64{0.001, 0.01, 0.1, 1.0, 10.0},
+	}
+
+	return NewPrometheus(PrometheusParams{
+		Config: config,
+		Logger: log.NewStdLogger(os.Stdout),
+	})
+}
+
+// setupIsolatedTestMetrics creates an isolated metrics instance with a unique namespace
+// to prevent metric accumulation between test runs
+func setupIsolatedTestMetrics(testName string) (Metrics, error) {
+	// Sanitize test name for use in metric names (replace invalid characters)
+	sanitizedName := regexp.MustCompile(`[^a-zA-Z0-9_]`).ReplaceAllString(testName, "_")
+
+	config := &Config{
+		Enabled:   true,
+		Namespace: "test_" + sanitizedName,
 		Subsystem: "metrics",
 		Endpoint:  "/metrics",
 		CommonTags: struct {
