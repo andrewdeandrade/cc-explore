@@ -66,3 +66,26 @@ The project uses **Bazel** with a developer-friendly wrapper script (`build.sh`)
 ### While implementing
 - You should update the plan as you work.
 - After you complete the tasks in the plan, you should update and append detailed descriptions of the changes you made, so follow-up tasks can be easily handed over to other engineers.
+
+## Commit Policy - CRITICAL RULE
+
+**🚫 NEVER USE `git commit --no-verify` WITHOUT EXPLICIT USER PERMISSION**
+
+### The Rule
+- ALWAYS use `git commit -m "message"` (without --no-verify)
+- Let pre-commit hooks run their quality checks (linting, tests, formatting)
+- If hooks fail, FIX THE ISSUES rather than bypass them
+
+### Emergency Exception Process
+If you absolutely must use --no-verify (emergency only):
+1. **ASK THE USER FIRST** - explain why you need to bypass hooks
+2. Wait for explicit permission
+3. If granted permission: `touch .allow-no-verify`
+4. Make the commit with --no-verify
+5. **IMMEDIATELY** remove permission: `rm .allow-no-verify`
+
+### Why This Rule Exists
+- Pre-commit hooks catch real issues (linting errors, test failures, security issues)
+- Bypassing hooks leads to lower code quality
+- --no-verify should be rare exceptions, not normal workflow
+- This maintains professional development standards

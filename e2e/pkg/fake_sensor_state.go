@@ -17,14 +17,15 @@ type StateUpdate struct {
 
 // FakeSensorState maintains internal state for test assertions
 type FakeSensorState struct {
-	mutex         sync.RWMutex
-	name          string
-	location      *pb.Coordinates
-	tags          []string
-	uuid          string
-	registered    bool
-	lastUpdate    time.Time
-	updateHistory []StateUpdate
+	mutex              sync.RWMutex
+	name               string
+	location           *pb.Coordinates
+	tags               []string
+	uuid               string
+	registered         bool
+	registrationMethod string // "http", "grpc", or ""
+	lastUpdate         time.Time
+	updateHistory      []StateUpdate
 }
 
 // NewFakeSensorState creates a new sensor state for testing
@@ -124,6 +125,20 @@ func (s *FakeSensorState) SetUUID(uuid string) {
 	defer s.mutex.Unlock()
 	s.uuid = uuid
 	s.registered = true
+}
+
+// SetRegistrationMethod sets the method used for registration (http/grpc)
+func (s *FakeSensorState) SetRegistrationMethod(method string) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	s.registrationMethod = method
+}
+
+// GetRegistrationMethod returns the method used for registration
+func (s *FakeSensorState) GetRegistrationMethod() string {
+	s.mutex.RLock()
+	defer s.mutex.RUnlock()
+	return s.registrationMethod
 }
 
 // IsRegistered returns whether the sensor has been registered

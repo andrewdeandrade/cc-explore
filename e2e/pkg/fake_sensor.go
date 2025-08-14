@@ -89,6 +89,7 @@ func (s *FakeSensor) SelfRegister(ctx context.Context) error {
 
 	// Update internal state with UUID from server
 	s.state.SetUUID(resp.UUID)
+	s.state.SetRegistrationMethod("http")
 
 	s.logger.Info("Sensor successfully self-registered",
 		zap.String("uuid", resp.UUID),
@@ -121,6 +122,7 @@ func (s *FakeSensor) SelfRegisterGRPC(ctx context.Context) error {
 	case *pb.CreateSensorResponse_Sensor:
 		// Update internal state with ID from server
 		s.state.SetUUID(result.Sensor.Id)
+		s.state.SetRegistrationMethod("grpc")
 		s.logger.Info("Sensor successfully self-registered via gRPC",
 			zap.String("id", result.Sensor.Id),
 			zap.String("server_name", result.Sensor.Name))
@@ -259,22 +261,7 @@ func (s *FakeSensor) VerifyData(ctx context.Context) error {
 	}
 
 	// Compare local state with server state
-	localState := s.state
-	errors := []string{}
-
-	if localState.GetName() != serverResp.Name {
-		errors = append(errors, fmt.Sprintf("name mismatch: local='%s' server='%s'", localState.GetName(), serverResp.Name))
-	}
-
-	localLoc := localState.GetLocation()
-	if localLoc.Latitude != serverResp.Location.Lat || localLoc.Longitude != serverResp.Location.Lng {
-		errors = append(errors, fmt.Sprintf("location mismatch: local=(%f,%f) server=(%f,%f)",
-			localLoc.Latitude, localLoc.Longitude, serverResp.Location.Lat, serverResp.Location.Lng))
-	}
-
-	if !reflect.DeepEqual(localState.GetTags(), serverResp.Tags) {
-		errors = append(errors, fmt.Sprintf("tags mismatch: local=%v server=%v", localState.GetTags(), serverResp.Tags))
-	}
+	errors := s.validateSensorData(serverResp)
 
 	if len(errors) > 0 {
 		s.logger.Error("Data verification failed", zap.Strings("errors", errors))
@@ -282,6 +269,51 @@ func (s *FakeSensor) VerifyData(ctx context.Context) error {
 	}
 
 	s.logger.Info("Sensor data verification successful")
+	return nil
+}
+
+// validateSensorData compares local sensor state with server response
+func (s *FakeSensor) validateSensorData(serverResp *HTTPSensorResponse) []string {
+	localState := s.state
+	var errors []string
+
+	// Validate name
+	if localState.GetName() != serverResp.Name {
+		errors = append(errors, fmt.Sprintf("name mismatch: local='%s' server='%s'", localState.GetName(), serverResp.Name))
+	}
+
+	// Validate location
+	errors = append(errors, s.validateLocation(localState, serverResp)...)
+
+	// Validate tags (protocol-aware)
+	errors = append(errors, s.validateTags(localState, serverResp)...)
+
+	return errors
+}
+
+// validateLocation checks if sensor location matches between local and server state
+func (s *FakeSensor) validateLocation(localState *FakeSensorState, serverResp *HTTPSensorResponse) []string {
+	localLoc := localState.GetLocation()
+	if localLoc.Latitude != serverResp.Location.Lat || localLoc.Longitude != serverResp.Location.Lng {
+		return []string{fmt.Sprintf("location mismatch: local=(%f,%f) server=(%f,%f)",
+			localLoc.Latitude, localLoc.Longitude, serverResp.Location.Lat, serverResp.Location.Lng)}
+	}
+	return nil
+}
+
+// validateTags checks if sensor tags match between local and server state (protocol-aware)
+func (s *FakeSensor) validateTags(localState *FakeSensorState, serverResp *HTTPSensorResponse) []string {
+	// Only verify tags if sensor was registered via HTTP (gRPC ignores tags by design)
+	if localState.GetRegistrationMethod() == "http" {
+		if !reflect.DeepEqual(localState.GetTags(), serverResp.Tags) {
+			return []string{fmt.Sprintf("tags mismatch: local=%v server=%v", localState.GetTags(), serverResp.Tags)}
+		}
+	} else if localState.GetRegistrationMethod() == "grpc" {
+		// For gRPC registrations, we expect server to have no tags (they are ignored)
+		if len(serverResp.Tags) != 0 {
+			return []string{fmt.Sprintf("gRPC registration should ignore tags but server returned: %v", serverResp.Tags)}
+		}
+	}
 	return nil
 }
 

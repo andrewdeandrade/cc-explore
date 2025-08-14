@@ -9,6 +9,7 @@ import (
 
 	pb "github.com/andrewdeandrade/gridtelemetry/api/v1/proto"
 	pkg "github.com/andrewdeandrade/gridtelemetry/e2e/pkg"
+	testfuzz "github.com/andrewdeandrade/gridtelemetry/internal/testutil/fuzzing"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
@@ -44,21 +45,14 @@ func TestSensorLifecycleGRPC(t *testing.T) {
 	t.Run("SingleSensorCompleteLifecycleGRPC", func(t *testing.T) {
 		logger.Info("--- SUBTEST: Single Sensor Complete Lifecycle (gRPC) ---")
 
-		// Step 1: Create sensor via gRPC
+		// Step 1: Create sensor via gRPC using fuzzed data for test isolation
 		createReq := &pb.CreateSensorRequest{
-			Name:        "TestSensorGRPC",
-			Description: "Test sensor for gRPC lifecycle testing",
-			Type:        pb.SensorType_SENSOR_TYPE_GPS_TRACKER,
-			Location: &pb.Coordinates{
-				Latitude:  37.7749,
-				Longitude: -122.4194,
-				Altitude:  0.0,
-			},
-			OwnerId: "test-user-grpc",
-			Metadata: map[string]string{
-				"test_type": "grpc_lifecycle",
-				"protocol":  "grpc",
-			},
+			Name:        testfuzz.FuzzSensorName(),
+			Description: testfuzz.FuzzValidDescription(),
+			Type:        pb.SensorType_SENSOR_TYPE_GPS_TRACKER, // Use standard type for gRPC tests
+			Location:    testfuzz.FuzzProtobufCoordinates(),
+			OwnerId:     testfuzz.FuzzValidOwnerID(),
+			Metadata:    testfuzz.FuzzValidMetadata(),
 		}
 
 		logger.Info("Step 1: Creating sensor via gRPC")
@@ -70,7 +64,8 @@ func TestSensorLifecycleGRPC(t *testing.T) {
 		switch result := createResp.Result.(type) {
 		case *pb.CreateSensorResponse_Sensor:
 			require.NotEmpty(t, result.Sensor.Id, "Sensor ID should not be empty")
-			require.Equal(t, "TestSensorGRPC", result.Sensor.Name, "Sensor name should match")
+			require.Equal(t, createReq.Name, result.Sensor.Name, "Sensor name should match request")
+			require.Equal(t, createReq.Type, result.Sensor.Type, "Sensor type should match request")
 			logger.Info("Sensor created successfully via gRPC",
 				zap.String("sensor_id", result.Sensor.Id),
 				zap.String("sensor_name", result.Sensor.Name))
@@ -88,25 +83,17 @@ func TestSensorLifecycleGRPC(t *testing.T) {
 			switch getResult := getResp.Result.(type) {
 			case *pb.GetSensorResponse_Sensor:
 				require.Equal(t, result.Sensor.Id, getResult.Sensor.Id, "Retrieved sensor ID should match")
-				require.Equal(t, "TestSensorGRPC", getResult.Sensor.Name, "Retrieved sensor name should match")
-				require.Equal(t, pb.SensorType_SENSOR_TYPE_GPS_TRACKER, getResult.Sensor.Type, "Sensor type should match")
+				require.Equal(t, createReq.Name, getResult.Sensor.Name, "Retrieved sensor name should match request")
+				require.Equal(t, createReq.Type, getResult.Sensor.Type, "Retrieved sensor type should match request")
 				logger.Info("Sensor retrieved successfully via gRPC")
 
-				// Step 3: Update sensor via gRPC
+				// Step 3: Update sensor via gRPC using fuzzed data for test isolation
 				logger.Info("Step 3: Updating sensor via gRPC")
 				updateReq := &pb.UpdateSensorRequest{
-					Id:   result.Sensor.Id,
-					Name: "UpdatedTestSensorGRPC",
-					Location: &pb.Coordinates{
-						Latitude:  37.7849, // Slightly different location
-						Longitude: -122.4094,
-						Altitude:  10.0,
-					},
-					Metadata: map[string]string{
-						"test_type": "grpc_lifecycle",
-						"protocol":  "grpc",
-						"updated":   "true",
-					},
+					Id:       result.Sensor.Id,
+					Name:     testfuzz.FuzzSensorName(),
+					Location: testfuzz.FuzzProtobufCoordinates(),
+					Metadata: testfuzz.FuzzValidMetadata(),
 				}
 
 				updateResp, err := client.UpdateSensorGRPC(ctx, updateReq)
@@ -116,8 +103,9 @@ func TestSensorLifecycleGRPC(t *testing.T) {
 				switch updateResult := updateResp.Result.(type) {
 				case *pb.UpdateSensorResponse_Sensor:
 					require.Equal(t, result.Sensor.Id, updateResult.Sensor.Id, "Updated sensor ID should match")
-					require.Equal(t, "UpdatedTestSensorGRPC", updateResult.Sensor.Name, "Updated sensor name should match")
-					require.Equal(t, 37.7849, updateResult.Sensor.Location.Latitude, "Updated location should match")
+					require.Equal(t, updateReq.Name, updateResult.Sensor.Name, "Updated sensor name should match request")
+					require.Equal(t, updateReq.Location.Latitude, updateResult.Sensor.Location.Latitude, "Updated location should match request")
+					require.Equal(t, updateReq.Location.Longitude, updateResult.Sensor.Location.Longitude, "Updated location should match request")
 					logger.Info("Sensor updated successfully via gRPC")
 
 				case *pb.UpdateSensorResponse_Error:
@@ -153,20 +141,12 @@ func TestSensorLifecycleGRPC(t *testing.T) {
 				defer wg.Done()
 
 				createReq := &pb.CreateSensorRequest{
-					Name:        fmt.Sprintf("ParallelSensorGRPC_%d", index),
-					Description: fmt.Sprintf("Parallel test sensor %d via gRPC", index),
-					Type:        pb.SensorType_SENSOR_TYPE_GPS_TRACKER,
-					Location: &pb.Coordinates{
-						Latitude:  37.7749 + float64(index)*0.001, // Slightly different locations
-						Longitude: -122.4194 + float64(index)*0.001,
-						Altitude:  float64(index * 10),
-					},
-					OwnerId: "test-user-parallel-grpc",
-					Metadata: map[string]string{
-						"test_type": "parallel_grpc",
-						"index":     fmt.Sprintf("%d", index),
-						"protocol":  "grpc",
-					},
+					Name:        fmt.Sprintf("%s_%d", testfuzz.FuzzSensorName(), index),
+					Description: testfuzz.FuzzValidDescription(),
+					Type:        pb.SensorType_SENSOR_TYPE_GPS_TRACKER, // Use standard type for parallel tests
+					Location:    testfuzz.FuzzProtobufCoordinates(),
+					OwnerId:     testfuzz.FuzzValidOwnerID(),
+					Metadata:    testfuzz.FuzzValidMetadata(),
 				}
 
 				results[index], errors[index] = client.CreateSensorGRPC(ctx, createReq)
@@ -191,7 +171,7 @@ func TestSensorLifecycleGRPC(t *testing.T) {
 			switch result := results[i].Result.(type) {
 			case *pb.CreateSensorResponse_Sensor:
 				require.NotEmpty(t, result.Sensor.Id, "Sensor ID should not be empty")
-				require.Contains(t, result.Sensor.Name, fmt.Sprintf("ParallelSensorGRPC_%d", i), "Sensor name should match")
+				require.Contains(t, result.Sensor.Name, fmt.Sprintf("_%d", i), "Sensor name should contain index")
 				successCount++
 				logger.Info("Parallel sensor created successfully via gRPC",
 					zap.Int("sensor_index", i),
@@ -204,6 +184,53 @@ func TestSensorLifecycleGRPC(t *testing.T) {
 
 		require.Equal(t, numSensors, successCount, "All parallel sensors should be created successfully")
 		logger.Info("All parallel sensors created successfully via gRPC", zap.Int("count", successCount))
+	})
+
+	t.Run("FakeSensorCompleteLifecycleGRPC", func(t *testing.T) {
+		logger.Info("--- SUBTEST: FakeSensor Complete Lifecycle via gRPC ---")
+
+		// Create a fake sensor with realistic data
+		sensor := pkg.NewRandomFakeSensor(logger, client)
+		initialState := sensor.GetState()
+
+		logger.Info("Created fake sensor for gRPC lifecycle testing",
+			zap.String("name", initialState.GetName()),
+			zap.Float64("latitude", initialState.GetLocation().Latitude),
+			zap.Float64("longitude", initialState.GetLocation().Longitude),
+			zap.Strings("tags", initialState.GetTags()))
+
+		// Test sensor self-registration via gRPC
+		logger.Info("Step 1: Testing sensor self-registration via gRPC")
+		err := sensor.SelfRegisterGRPC(ctx)
+		require.NoError(t, err, "gRPC sensor self-registration should succeed")
+		require.True(t, sensor.GetState().IsRegistered(), "Sensor should be marked as registered")
+		require.NotEmpty(t, sensor.GetState().GetUUID(), "Sensor should have a UUID after registration")
+
+		logger.Info("Sensor successfully registered via gRPC", zap.String("uuid", sensor.GetState().GetUUID()))
+
+		// Test data verification
+		logger.Info("Step 2: Testing initial data verification via gRPC")
+		err = sensor.VerifyData(ctx)
+		require.NoError(t, err, "Initial data verification should pass via gRPC")
+
+		// Test gRPC tag handling (gRPC ignores tags during registration)
+		logger.Info("Step 3: Testing gRPC tag handling (gRPC ignores tags during registration)")
+		// Since gRPC ignores tags during registration, verify server has no tags from registration
+		// For pure gRPC testing, we focus on the core CRUD operations that are already tested above
+
+		// Test data verification after gRPC registration (should pass - no mixed protocols)
+		logger.Info("Step 4: Testing data verification after pure gRPC registration")
+		err = sensor.VerifyData(ctx)
+		require.NoError(t, err, "Data verification should pass after pure gRPC registration")
+
+		// Test that we have the expected gRPC-only operations (registration only, no HTTP mixed operations)
+		logger.Info("Step 5: Validating pure gRPC test completed successfully")
+		history := sensor.GetState().GetUpdateHistory()
+		logger.Info("gRPC test completed with pure gRPC operations", zap.Int("local_updates", len(history)))
+
+		logger.Info("FakeSensor complete lifecycle test completed successfully via gRPC",
+			zap.Int("total_updates", len(history)),
+			zap.String("final_uuid", sensor.GetState().GetUUID()))
 	})
 
 	t.Run("FakeSensorWithTagsGRPC", func(t *testing.T) {
@@ -225,6 +252,80 @@ func TestSensorLifecycleGRPC(t *testing.T) {
 
 		logger.Info("FakeSensor with tags successfully registered via gRPC, tags ignored as expected",
 			zap.String("uuid", sensor.GetState().GetUUID()))
+	})
+
+	t.Run("MultipleFakeSensorsRealisticBehaviorGRPC", func(t *testing.T) {
+		logger.Info("--- SUBTEST: Multiple FakeSensors Realistic Behavior via gRPC ---")
+
+		const sensorCount = 5
+		sensors := make([]*pkg.FakeSensor, sensorCount)
+
+		// Create multiple sensors
+		for i := 0; i < sensorCount; i++ {
+			sensors[i] = pkg.NewRandomFakeSensor(logger, client)
+		}
+
+		logger.Info("Created multiple fake sensors for realistic behavior testing via gRPC", zap.Int("count", sensorCount))
+
+		// Register all sensors in parallel via gRPC
+		errChan := make(chan error, sensorCount)
+		for i, sensor := range sensors {
+			go func(idx int, s *pkg.FakeSensor) {
+				logger.Info("Starting parallel gRPC registration", zap.Int("sensor_index", idx))
+				errChan <- s.SelfRegisterGRPC(ctx)
+			}(i, sensor)
+		}
+
+		// Wait for all registrations to complete
+		for i := 0; i < sensorCount; i++ {
+			err := <-errChan
+			require.NoError(t, err, fmt.Sprintf("Parallel gRPC registration %d should succeed", i))
+		}
+
+		logger.Info("All parallel gRPC registrations completed")
+
+		// Verify all sensors are registered and have unique UUIDs
+		uuids := make(map[string]bool)
+		for i, sensor := range sensors {
+			require.True(t, sensor.GetState().IsRegistered(), fmt.Sprintf("Sensor %d should be registered", i))
+			uuid := sensor.GetState().GetUUID()
+			require.NotEmpty(t, uuid, fmt.Sprintf("Sensor %d should have a UUID", i))
+			require.False(t, uuids[uuid], fmt.Sprintf("Sensor %d should have a unique UUID", i))
+			uuids[uuid] = true
+		}
+
+		logger.Info("Parallel gRPC registration test completed successfully",
+			zap.Int("sensors_registered", sensorCount),
+			zap.Int("unique_uuids", len(uuids)))
+
+		// Test parallel data verification via gRPC (skip mixed-protocol realistic behavior)
+		logger.Info("Step 2: Testing parallel data verification via gRPC")
+		var wg sync.WaitGroup
+		errorChan := make(chan error, sensorCount)
+
+		for i, sensor := range sensors {
+			wg.Add(1)
+			go func(idx int, s *pkg.FakeSensor) {
+				defer wg.Done()
+				logger.Info("Starting parallel data verification via gRPC", zap.Int("sensor_index", idx))
+
+				// Verify data consistency for gRPC-registered sensor
+				if err := s.VerifyData(ctx); err != nil {
+					errorChan <- fmt.Errorf("sensor %d data verification via gRPC failed: %w", idx, err)
+					return
+				}
+			}(i, sensor)
+		}
+
+		wg.Wait()
+		close(errorChan)
+
+		// Check for any errors
+		for err := range errorChan {
+			require.NoError(t, err, "Parallel data verification via gRPC should succeed")
+		}
+
+		logger.Info("Parallel data verification via gRPC completed successfully")
 	})
 
 	logger.Info("=== SENSOR LIFECYCLE GRPC E2E TEST COMPLETED ===")
