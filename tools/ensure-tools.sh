@@ -68,7 +68,7 @@ check_tools() {
     local missing_tools=()
 
     # Go-based tools
-    local go_tools=("golangci-lint" "gosec" "gocovsh" "go-carpet" "buildifier")
+    local go_tools=("golangci-lint" "gosec" "gocovsh" "go-carpet" "buildifier" "kratos")
 
     for tool in "${go_tools[@]}"; do
         if ! tool_exists "$tool"; then
@@ -77,7 +77,7 @@ check_tools() {
     done
 
     # Non-Go tools (optional - warn if missing)
-    local optional_tools=("gitleaks" "shellcheck" "genhtml")
+    local optional_tools=("gitleaks" "shellcheck" "genhtml" "jq" "yq" "pre-commit")
     local missing_optional=()
 
     for tool in "${optional_tools[@]}"; do
@@ -102,7 +102,7 @@ check_tools() {
 
 # Export tool paths for use by build scripts
 export_tool_paths() {
-    local tools=("golangci-lint" "gosec" "gocovsh" "go-carpet" "buildifier" "gitleaks" "shellcheck" "genhtml")
+    local tools=("golangci-lint" "gosec" "gocovsh" "go-carpet" "buildifier" "kratos" "gitleaks" "shellcheck" "genhtml" "jq" "yq" "pre-commit")
 
     for tool in "${tools[@]}"; do
         if tool_path=$(get_tool_path "$tool"); then
@@ -116,7 +116,7 @@ export_tool_paths() {
 main() {
     if [[ "${1:-}" == "--check-only" ]]; then
         # Just check tools, don't install
-        local go_tools=("golangci-lint" "gosec" "gocovsh" "go-carpet" "buildifier")
+        local go_tools=("golangci-lint" "gosec" "gocovsh" "go-carpet" "buildifier" "kratos")
         for tool in "${go_tools[@]}"; do
             if tool_exists "$tool"; then
                 echo "✓ $tool"

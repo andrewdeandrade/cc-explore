@@ -63,6 +63,10 @@ go install github.com/msoap/go-carpet@latest
 print_status "Installing buildifier..."
 go install github.com/bazelbuild/buildtools/buildifier@latest
 
+# Framework CLI tools
+print_status "Installing kratos (go-kratos framework CLI)..."
+go install github.com/go-kratos/kratos/cmd/kratos/v2@latest
+
 # Install non-Go tools (platform-specific)
 print_status "Installing non-Go tools..."
 
@@ -228,12 +232,67 @@ install_yq() {
     fi
 }
 
+# jq (JSON processor - heavily used in scripts)
+install_jq() {
+    if command -v jq &> /dev/null; then
+        print_success "jq already available globally"
+    else
+        case "$(uname)" in
+            "Darwin")
+                if command -v brew &> /dev/null; then
+                    print_status "Installing jq via Homebrew..."
+                    brew install jq
+                else
+                    print_status "Downloading jq binary for macOS..."
+                    case "$(uname -m)" in
+                        "x86_64")
+                            curl -sSfL "https://github.com/jqlang/jq/releases/latest/download/jq-macos-amd64" \
+                                -o "$TOOLS_BIN_DIR/jq"
+                            ;;
+                        "arm64")
+                            curl -sSfL "https://github.com/jqlang/jq/releases/latest/download/jq-macos-arm64" \
+                                -o "$TOOLS_BIN_DIR/jq"
+                            ;;
+                        *)
+                            print_warning "Unsupported macOS architecture for jq: $(uname -m)"
+                            return 1
+                            ;;
+                    esac
+                    chmod +x "$TOOLS_BIN_DIR/jq"
+                fi
+                ;;
+            "Linux")
+                print_status "Downloading jq binary for Linux..."
+                case "$(uname -m)" in
+                    "x86_64")
+                        curl -sSfL "https://github.com/jqlang/jq/releases/latest/download/jq-linux-amd64" \
+                            -o "$TOOLS_BIN_DIR/jq"
+                        ;;
+                    "aarch64")
+                        curl -sSfL "https://github.com/jqlang/jq/releases/latest/download/jq-linux-arm64" \
+                            -o "$TOOLS_BIN_DIR/jq"
+                        ;;
+                    *)
+                        print_warning "Unsupported Linux architecture for jq: $(uname -m)"
+                        return 1
+                        ;;
+                esac
+                chmod +x "$TOOLS_BIN_DIR/jq"
+                ;;
+            *)
+                print_warning "Unsupported platform for jq installation"
+                ;;
+        esac
+    fi
+}
+
 # Install non-Go tools
 install_gitleaks
 install_shellcheck
 install_genhtml
 install_precommit
 install_yq
+install_jq
 
 print_success "Tool installation completed!"
 print_status "Installed Go tools in: $TOOLS_BIN_DIR"

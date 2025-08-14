@@ -9,6 +9,7 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+TOOLS_BIN_DIR="$PROJECT_ROOT/tools/bin"
 cd "$PROJECT_ROOT"
 
 # Colors for output
@@ -34,6 +35,25 @@ print_warning() {
     echo -e "${YELLOW}[WARNING]${NC} $1"
 }
 
+# Get the path to a tool (local first, then global)
+get_tool_path() {
+    local tool_name="$1"
+
+    # First check local tools/bin directory
+    if [[ -x "$TOOLS_BIN_DIR/$tool_name" ]]; then
+        echo "$TOOLS_BIN_DIR/$tool_name"
+        return 0
+    fi
+
+    # Then check if it's available globally
+    if command -v "$tool_name" &> /dev/null; then
+        command -v "$tool_name"
+        return 0
+    fi
+
+    return 1
+}
+
 print_status "Setting up pre-commit validation system for GridTelemetry..."
 
 # Step 1: Install development tools
@@ -47,18 +67,19 @@ fi
 
 # Step 2: Verify pre-commit is available
 print_status "Step 2: Verifying pre-commit installation..."
-if ! command -v pre-commit &> /dev/null; then
-    print_error "pre-commit is not available in PATH"
+precommit_path=""
+if ! precommit_path=$(get_tool_path "pre-commit"); then
+    print_error "pre-commit is not available"
     print_error "Please ensure pre-commit was installed successfully"
     print_error "You may need to restart your terminal or run: source ~/.bashrc"
     exit 1
 fi
 
-print_success "pre-commit is available: $(command -v pre-commit)"
+print_success "pre-commit is available: $precommit_path"
 
 # Step 3: Install pre-commit git hooks
 print_status "Step 3: Installing pre-commit git hooks..."
-pre-commit install
+"$precommit_path" install
 
 # Step 4: Set up secrets baseline (if not exists)
 print_status "Step 4: Setting up secrets detection baseline..."
@@ -79,7 +100,7 @@ fi
 print_status "Step 5: Testing pre-commit setup..."
 print_status "Running a quick validation of the configuration..."
 
-if ! pre-commit run --files README.md 2>/dev/null; then
+if ! "$precommit_path" run --files README.md 2>/dev/null; then
     print_warning "Some pre-commit hooks may have issues, but this is expected for initial setup"
     print_status "The hooks are now installed and will run on your next commit"
 else
@@ -90,11 +111,11 @@ fi
 print_status "Step 6: Creating convenience scripts..."
 
 # Create a script to run all pre-commit hooks manually
-cat > scripts/run-precommit.sh << 'EOF'
+cat > scripts/run-precommit.sh << EOF
 #!/bin/bash
 # Run all pre-commit hooks manually (useful for testing)
 echo "Running all pre-commit hooks..."
-pre-commit run --all-files
+"$precommit_path" run --all-files
 EOF
 
 chmod +x scripts/run-precommit.sh

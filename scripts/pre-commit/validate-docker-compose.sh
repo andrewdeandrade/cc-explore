@@ -15,6 +15,7 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+TOOLS_BIN_DIR="$PROJECT_ROOT/tools/bin"
 cd "$PROJECT_ROOT"
 
 # Colors for output
@@ -39,6 +40,25 @@ print_error() {
 
 print_warning() {
     echo -e "${YELLOW}[WARNING]${NC} $1"
+}
+
+# Get the path to a tool (local first, then global)
+get_tool_path() {
+    local tool_name="$1"
+
+    # First check local tools/bin directory
+    if [[ -x "$TOOLS_BIN_DIR/$tool_name" ]]; then
+        echo "$TOOLS_BIN_DIR/$tool_name"
+        return 0
+    fi
+
+    # Then check if it's available globally
+    if command -v "$tool_name" &> /dev/null; then
+        command -v "$tool_name"
+        return 0
+    fi
+
+    return 1
 }
 
 # Check if docker-compose is available
@@ -145,20 +165,22 @@ validate_service_config() {
 
     # Check for services without build or image
     if echo "$config_output" | grep -q "services:" 2>/dev/null; then
-        local services
-        services=$(echo "$config_output" | yq eval '.services | keys | .[]' - 2>/dev/null || true)
+        local services yq_path
+        if yq_path=$(get_tool_path "yq"); then
+            services=$(echo "$config_output" | "$yq_path" eval '.services | keys | .[]' - 2>/dev/null || true)
 
-        while IFS= read -r service; do
-            if [[ -n "$service" && "$service" != "null" ]]; then
-                local has_image has_build
-                has_image=$(echo "$config_output" | yq eval ".services.\"$service\".image" - 2>/dev/null || echo "null")
-                has_build=$(echo "$config_output" | yq eval ".services.\"$service\".build" - 2>/dev/null || echo "null")
+            while IFS= read -r service; do
+                if [[ -n "$service" && "$service" != "null" ]]; then
+                    local has_image has_build
+                    has_image=$(echo "$config_output" | "$yq_path" eval ".services.\"$service\".image" - 2>/dev/null || echo "null")
+                    has_build=$(echo "$config_output" | "$yq_path" eval ".services.\"$service\".build" - 2>/dev/null || echo "null")
 
-                if [[ "$has_image" == "null" && "$has_build" == "null" ]]; then
-                    warnings+=("Service '$service' has neither 'image' nor 'build' specified")
+                    if [[ "$has_image" == "null" && "$has_build" == "null" ]]; then
+                        warnings+=("Service '$service' has neither 'image' nor 'build' specified")
+                    fi
                 fi
-            fi
-        done <<< "$services"
+            done <<< "$services"
+        fi
     fi
 
     # Report warnings

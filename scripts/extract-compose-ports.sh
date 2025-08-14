@@ -8,6 +8,7 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+TOOLS_BIN_DIR="$PROJECT_ROOT/tools/bin"
 COMPOSE_FILE="${PROJECT_ROOT}/docker/docker-compose.yaml"
 
 # Colors for output
@@ -25,6 +26,25 @@ print_warning() {
     echo -e "${YELLOW}[WARNING]${NC} $1" >&2
 }
 
+# Get the path to a tool (local first, then global)
+get_tool_path() {
+    local tool_name="$1"
+
+    # First check local tools/bin directory
+    if [[ -x "$TOOLS_BIN_DIR/$tool_name" ]]; then
+        echo "$TOOLS_BIN_DIR/$tool_name"
+        return 0
+    fi
+
+    # Then check if it's available globally
+    if command -v "$tool_name" &> /dev/null; then
+        command -v "$tool_name"
+        return 0
+    fi
+
+    return 1
+}
+
 # Check dependencies
 check_dependencies() {
     if ! command -v docker-compose >/dev/null 2>&1; then
@@ -32,10 +52,14 @@ check_dependencies() {
         exit 1
     fi
 
-    if ! command -v jq >/dev/null 2>&1; then
-        print_error "jq not found. Please install jq for JSON processing."
+    local jq_path
+    if ! jq_path=$(get_tool_path "jq"); then
+        print_error "jq not found. Please run: ./tools/install-tools.sh"
         exit 1
     fi
+
+    # Export for use in the script
+    export JQ_PATH="$jq_path"
 }
 
 # Validate docker-compose file exists
@@ -60,7 +84,7 @@ if [ $? -ne 0 ]; then
 fi
 
 # Extract GridTelemetry service ports
-GRIDTELEMETRY_PORTS=$(echo "$COMPOSE_CONFIG" | jq -r '
+GRIDTELEMETRY_PORTS=$(echo "$COMPOSE_CONFIG" | "$JQ_PATH" -r '
 .services."gridtelemetry-service".ports[]? |
 select(.published != null) |
 "\(.published):\(.target)"
@@ -105,17 +129,17 @@ echo "SERVICE_HTTP_URL=\"http://localhost:${HTTP_PORT}\""
 echo "SERVICE_GRPC_URL=\"localhost:${GRPC_PORT}\""
 
 # Extract additional service ports for completeness
-POSTGRES_PORT=$(echo "$COMPOSE_CONFIG" | jq -r '
+POSTGRES_PORT=$(echo "$COMPOSE_CONFIG" | "$JQ_PATH" -r '
 .services.postgres.ports[]? |
 select(.target == 5432) | .published
 ' 2>/dev/null)
 
-REDIS_PORT=$(echo "$COMPOSE_CONFIG" | jq -r '
+REDIS_PORT=$(echo "$COMPOSE_CONFIG" | "$JQ_PATH" -r '
 .services.redis.ports[]? |
 select(.target == 6379) | .published
 ' 2>/dev/null)
 
-KAFKA_PORT=$(echo "$COMPOSE_CONFIG" | jq -r '
+KAFKA_PORT=$(echo "$COMPOSE_CONFIG" | "$JQ_PATH" -r '
 .services.kafka.ports[]? |
 select(.target == 9092) | .published
 ' 2>/dev/null)
