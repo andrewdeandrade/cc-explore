@@ -32,12 +32,12 @@ func ExtractFieldsFromContext(ctx context.Context) []zap.Field {
 
 	// Extract tenancy information
 	if tenancyID, err := tenancy.GetTenancy(ctx); err == nil {
-		fields = append(fields, zap.String("tenancy", tenancyID))
-		fields = append(fields, zap.String("tenancy_type", tenancy.GetTenancyType(tenancyID)))
-
-		// Add boolean flags for easy filtering in logs
-		fields = append(fields, zap.Bool("is_production", tenancy.IsProductionTenancy(tenancyID)))
-		fields = append(fields, zap.Bool("is_test", tenancy.IsTestTenancy(tenancyID)))
+		fields = append(fields,
+			zap.String("tenancy", tenancyID),
+			zap.String("tenancy_type", tenancy.GetTenancyType(tenancyID)),
+			zap.Bool("is_production", tenancy.IsProductionTenancy(tenancyID)),
+			zap.Bool("is_test", tenancy.IsTestTenancy(tenancyID)),
+		)
 	}
 
 	// Extract test name if present

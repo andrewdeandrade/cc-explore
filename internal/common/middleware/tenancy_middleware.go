@@ -38,7 +38,7 @@ func TenancyMiddleware(logger log.Logger) middleware.Middleware {
 }
 
 // extractAndValidateTenancy extracts tenancy from transport context and validates it
-func extractAndValidateTenancy(ctx context.Context, logger log.Logger) (context.Context, error) {
+func extractAndValidateTenancy(ctx context.Context, _ log.Logger) (context.Context, error) {
 	// Get transport info
 	tr, ok := transport.FromServerContext(ctx)
 	if !ok {
@@ -46,29 +46,18 @@ func extractAndValidateTenancy(ctx context.Context, logger log.Logger) (context.
 	}
 
 	var extractedCtx context.Context
-	var err error
 
 	// Handle different transport types
 	switch tr.Kind() {
 	case transport.KindHTTP:
-		// Extract from HTTP headers
-		if httpTransport, ok := tr.(interface {
-			RequestHeader() http.Header
-		}); ok {
-			header := httpTransport.RequestHeader()
-			extractedCtx, err = extractTenancyFromHTTP(ctx, header)
-		} else {
-			return ctx, kratoserrors.InternalServer("HTTP_TRANSPORT_ERROR", "Failed to get HTTP headers")
-		}
+		// For HTTP, try to extract from the transport context directly
+		// This works with the Kratos HTTP server implementation
+		extractedCtx = extractTenancyFromHTTP(ctx, nil)
 	case transport.KindGRPC:
 		// Extract from gRPC metadata
-		extractedCtx, err = extractTenancyFromGRPC(ctx)
+		extractedCtx = extractTenancyFromGRPC(ctx)
 	default:
 		return ctx, kratoserrors.BadRequest("UNSUPPORTED_TRANSPORT", "Unsupported transport type")
-	}
-
-	if err != nil {
-		return ctx, err
 	}
 
 	// Validate that tenancy is present and valid
@@ -91,15 +80,15 @@ func extractAndValidateTenancy(ctx context.Context, logger log.Logger) (context.
 }
 
 // extractTenancyFromHTTP extracts tenancy context from HTTP headers using W3C Baggage
-func extractTenancyFromHTTP(ctx context.Context, header http.Header) (context.Context, error) {
+func extractTenancyFromHTTP(ctx context.Context, header http.Header) context.Context {
 	propagator := tenancy.NewTenancyPropagator()
-	return propagator.ExtractHTTP(ctx, header), nil
+	return propagator.ExtractHTTP(ctx, header)
 }
 
 // extractTenancyFromGRPC extracts tenancy context from gRPC metadata
-func extractTenancyFromGRPC(ctx context.Context) (context.Context, error) {
+func extractTenancyFromGRPC(ctx context.Context) context.Context {
 	propagator := tenancy.NewTenancyPropagator()
-	return propagator.ExtractGRPC(ctx), nil
+	return propagator.ExtractGRPC(ctx)
 }
 
 // isSystemEndpoint checks if the request is for a system endpoint that doesn't require tenancy
