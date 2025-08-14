@@ -16,7 +16,7 @@ Analyze the commit range from [START_COMMIT] to [END_COMMIT] and create a detail
    - Count commits and analyze development velocity
    - Compare productivity level and characterize the development period
 
-2. **Technical Accomplishments** 
+2. **Technical Accomplishments**
    - Categorize changes by: Infrastructure, Build System, Service Architecture, Testing, Documentation
    - Explain the significance of major changes, not just what changed
    - Identify architectural decisions and their strategic impact
@@ -74,7 +74,7 @@ Analyze the commit range from [YESTERDAY_COMMIT] to HEAD and create a detailed r
 [rest of template]
 ```
 
-### Sprint Report  
+### Sprint Report
 ```
 Generate a comprehensive development progress report for GridTelemetry covering the current sprint (commits 531fe1a to HEAD).
 

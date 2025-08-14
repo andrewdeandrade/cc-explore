@@ -102,11 +102,11 @@ func TestTenancyPropagator_ExtractHTTP(t *testing.T) {
 		expectTestName   bool
 	}{
 		{
-			name:             "extract production tenancy",
-			baggageHeader:    "tenancy=production",
-			expectedTenancy:  ProductionTenancy,
-			expectTenancy:    true,
-			expectTestName:   false,
+			name:            "extract production tenancy",
+			baggageHeader:   "tenancy=production",
+			expectedTenancy: ProductionTenancy,
+			expectTenancy:   true,
+			expectTestName:  false,
 		},
 		{
 			name:             "extract test tenancy with test name",
@@ -375,7 +375,7 @@ func TestMetadataCarrier_Set(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			carrier := MetadataCarrier(metadata.MD{})
 			carrier.Set(tt.key, tt.value)
-			
+
 			result := carrier.Get(tt.key)
 			assert.Equal(t, tt.expected, result)
 		})
@@ -409,7 +409,7 @@ func TestMetadataCarrier_Keys(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			carrier := MetadataCarrier(tt.metadata)
 			keys := carrier.Keys()
-			
+
 			assert.ElementsMatch(t, tt.expectedKeys, keys)
 			assert.Len(t, keys, len(tt.expectedKeys))
 		})
@@ -452,7 +452,7 @@ func TestExtractTenancyFromRequest(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Create HTTP request with baggage header
-			req, err := http.NewRequest("GET", "/test", nil)
+			req, err := http.NewRequest("GET", "/test", http.NoBody)
 			require.NoError(t, err)
 
 			if tt.baggageHeader != "" {
@@ -503,7 +503,7 @@ func TestExtractTestNameFromRequest(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Create HTTP request with baggage header
-			req, err := http.NewRequest("GET", "/test", nil)
+			req, err := http.NewRequest("GET", "/test", http.NoBody)
 			require.NoError(t, err)
 
 			if tt.baggageHeader != "" {
@@ -666,10 +666,10 @@ func TestCreateTenancyContext(t *testing.T) {
 			expectedTestName: "test_only_test_name",
 		},
 		{
-			name:          "create context with empty values",
-			inputTenancy:  "",
-			inputTestName: "",
-			expectTenancy: false,
+			name:           "create context with empty values",
+			inputTenancy:   "",
+			inputTestName:  "",
+			expectTenancy:  false,
 			expectTestName: false,
 		},
 	}

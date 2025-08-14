@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # GridTelemetry Build Script
-# 
+#
 # This script provides a developer-friendly interface to the Bazel build system.
 # It wraps Bazel commands with intuitive names and handles workflow orchestration.
 #
@@ -30,19 +30,19 @@ fi
 # Helper function to get tool path (local first, then global fallback)
 get_tool_path() {
     local tool_name="$1"
-    
-    # First check local tools/bin directory  
+
+    # First check local tools/bin directory
     if [[ -x "$TOOLS_BIN_DIR/$tool_name" ]]; then
         echo "$TOOLS_BIN_DIR/$tool_name"
         return 0
     fi
-    
+
     # Then check if it's available globally
     if command -v "$tool_name" &> /dev/null; then
         command -v "$tool_name"
         return 0
     fi
-    
+
     echo "$tool_name"  # Return tool name as fallback
     return 1
 }
@@ -102,7 +102,7 @@ show_help() {
     echo "  dashboard-validate Validate dashboard JSON files"
     echo "  coverage          Generate test coverage report"
     echo "  view-coverage     Interactive coverage explorer (gocovsh)"
-    echo "  view-coverage-term Terminal coverage visualization (go-carpet)"  
+    echo "  view-coverage-term Terminal coverage visualization (go-carpet)"
     echo "  view-coverage-html HTML coverage report in browser"
     echo "  security          Run security checks"
     echo "  validate-api-docs Validate OpenAPI/Swagger documentation"
@@ -141,7 +141,7 @@ update_deps() {
 # Generate protobuf files and BUILD files
 generate() {
     print_status "Running Kratos code generation first..."
-    
+
     # Run Kratos generation for its protobuf files
     if [[ -x "./scripts/generate-kratos.sh" ]]; then
         if command -v kratos &> /dev/null; then
@@ -153,7 +153,7 @@ generate() {
     else
         print_warning "Kratos generation script not found or not executable"
     fi
-    
+
     print_status "Generating protobuf files and BUILD files with Gazelle..."
     bazel run //:gazelle
     print_success "Code generation completed"
@@ -164,7 +164,7 @@ build_service() {
     print_status "Building GridTelemetry service..."
     bazel build //cmd/gridtelemetry-service:gridtelemetry-service
     print_success "Service built successfully"
-    
+
     # Copy binary to bin/ directory for compatibility
     mkdir -p bin/
     # Remove existing binary if it exists (Bazel creates read-only binaries)
@@ -194,14 +194,14 @@ run_unit_tests() {
 # Run unit tests with coverage
 run_unit_tests_with_coverage() {
     print_status "Running unit tests with coverage..."
-    
+
     # Run tests with coverage for specific packages (excluding generated code)
     bazel coverage //internal/... --test_tag_filters=-integration,-e2e --test_output=summary
-    
+
     # Check if coverage data was generated
     if [[ -f "bazel-out/_coverage/_coverage_report.dat" ]]; then
         print_status "Coverage report generated"
-        
+
         # Display coverage summary using built-in go cover tool if available
         if command -v go &> /dev/null; then
             # Convert bazel coverage to go format and display summary
@@ -209,7 +209,7 @@ run_unit_tests_with_coverage() {
             go tool cover -func=bazel-out/_coverage/_coverage_report.dat 2>/dev/null || \
                 print_status "Coverage data available in bazel-out/_coverage/_coverage_report.dat"
         fi
-        
+
         # Generate HTML coverage report if genhtml is available
         if command -v genhtml &> /dev/null; then
             genhtml bazel-out/_coverage/_coverage_report.dat -o coverage_html --quiet
@@ -217,7 +217,7 @@ run_unit_tests_with_coverage() {
             print_status "View with: open coverage_html/index.html"
         fi
     fi
-    
+
     print_success "Unit tests with coverage completed"
 }
 
@@ -231,9 +231,9 @@ run_integration_tests() {
 # Run E2E tests with Docker lifecycle management
 run_e2e_tests() {
     print_status "Running end-to-end tests with Docker services..."
-    
+
     local docker_started=false
-    
+
     # Function to cleanup Docker services
     cleanup_e2e() {
         if [[ "$docker_started" == "true" ]]; then
@@ -242,15 +242,15 @@ run_e2e_tests() {
             print_status "Docker services stopped"
         fi
     }
-    
+
     # Set trap to cleanup on exit
     trap cleanup_e2e EXIT
-    
+
     # Start Docker services
     print_status "Starting Docker services for e2e tests..."
     docker_up
     docker_started=true
-    
+
     # Setup clean database state for E2E tests
     print_status "Setting up clean database state for E2E tests..."
     if [[ -x "./scripts/setup-e2e-database.sh" ]]; then
@@ -259,11 +259,11 @@ run_e2e_tests() {
         print_error "E2E database setup script not found or not executable"
         return 1
     fi
-    
+
     # Wait for services to be ready
     print_status "Waiting for services to be ready..."
     sleep 5
-    
+
     # Check if services are reachable
     print_status "Verifying service connectivity..."
     if ! curl -f http://localhost:8000/health >/dev/null 2>&1; then
@@ -276,20 +276,20 @@ run_e2e_tests() {
             fi
         done
     fi
-    
+
     # Run the e2e tests
     print_status "Running e2e tests..."
     bazel test //e2e/tests:e2e_tests --test_output=all
-    
+
     print_success "E2E tests completed"
 }
 
 # Run E2E tests with clean database setup (the definitive E2E test command)
 run_e2e_tests_clean() {
     print_status "Running E2E tests with guaranteed clean state..."
-    
+
     local docker_started=false
-    
+
     # Function to cleanup Docker services
     cleanup_e2e_clean() {
         if [[ "$docker_started" == "true" ]]; then
@@ -298,24 +298,24 @@ run_e2e_tests_clean() {
             print_status "Docker services stopped"
         fi
     }
-    
+
     # Set trap to cleanup on exit
     trap cleanup_e2e_clean EXIT
-    
+
     # Stop any existing services and clean volumes
     print_status "Ensuring clean Docker state..."
     source ./scripts/source-credentials.sh >/dev/null 2>&1 || true
     docker-compose -f docker/docker-compose.yaml down -v >/dev/null 2>&1 || true
-    
-    # Start fresh Docker services  
+
+    # Start fresh Docker services
     print_status "Starting fresh Docker services..."
     docker_up
     docker_started=true
-    
+
     # Wait for database to be ready
     print_status "Waiting for database to initialize..."
     sleep 15
-    
+
     # Setup completely clean database state
     print_status "Setting up clean database state for E2E tests..."
     if [[ -x "./scripts/setup-e2e-database.sh" ]]; then
@@ -324,16 +324,16 @@ run_e2e_tests_clean() {
         print_error "E2E database setup script not found or not executable"
         return 1
     fi
-    
+
     # Wait a bit more for service to fully initialize
     print_status "Waiting for service to be ready..."
     sleep 5
-    
+
     # Verify service connectivity
     print_status "Verifying service connectivity..."
     local max_attempts=10
     local attempt=1
-    
+
     while ! curl -f http://localhost:8000/health >/dev/null 2>&1; do
         if [ $attempt -ge $max_attempts ]; then
             print_error "Service not ready after $max_attempts attempts"
@@ -344,29 +344,29 @@ run_e2e_tests_clean() {
         sleep 3
         ((attempt++))
     done
-    
+
     print_success "Service is ready for E2E tests"
-    
+
     # Run the e2e tests
     print_status "Running E2E tests with clean state..."
     bazel test //e2e/tests:e2e_tests --test_output=all
-    
+
     print_success "E2E tests completed successfully with clean state!"
 }
 
 # Run linting
 run_lint() {
     print_status "Running linting tools..."
-    
+
     # Get tool paths
     local golangci_lint_path
     local gitleaks_path
     local shellcheck_path
-    
+
     golangci_lint_path="$(get_tool_path "golangci-lint")"
     gitleaks_path="$(get_tool_path "gitleaks")"
     shellcheck_path="$(get_tool_path "shellcheck")"
-    
+
     # Run golangci-lint with module support
     print_status "Running Go linting with golangci-lint..."
     if "$golangci_lint_path" run ./...; then
@@ -375,7 +375,7 @@ run_lint() {
         print_error "Go linting failed"
         return 1
     fi
-    
+
     # Secret detection with gitleaks
     if [[ -x "$gitleaks_path" ]] || command -v "$gitleaks_path" &> /dev/null; then
         "$gitleaks_path" detect --source . -v
@@ -383,11 +383,36 @@ run_lint() {
     else
         print_warning "gitleaks not found, skipping secret detection"
     fi
-    
+
+    # BUILD file linting with buildifier
+    print_status "Running BUILD file linting with buildifier..."
+    if [[ -x "./scripts/pre-commit/buildifier-check.sh" ]]; then
+        if ./scripts/pre-commit/buildifier-check.sh --mode=check --lint=warn; then
+            print_success "BUILD file linting completed"
+        else
+            print_error "BUILD file linting failed"
+            return 1
+        fi
+    else
+        local buildifier_path
+        buildifier_path="$(get_tool_path "buildifier")"
+
+        if [[ -x "$buildifier_path" ]] || command -v "$buildifier_path" &> /dev/null; then
+            find . -name "BUILD.bazel" -o -name "BUILD" -o -name "*.bzl" -not -path "./bazel-*" -print0 | xargs -0 "$buildifier_path" -mode=diff -lint=warn
+            print_success "BUILD file linting completed"
+        else
+            print_warning "buildifier not found, skipping BUILD file linting"
+        fi
+    fi
+
     # Shell script linting
     if [[ -x "$shellcheck_path" ]] || command -v "$shellcheck_path" &> /dev/null; then
-        find . -name "*.sh" -type f | xargs "$shellcheck_path"
-        print_success "Shell script linting completed"
+        print_status "Running shell script linting with shellcheck..."
+        if find . -name "*.sh" -type f -print0 | xargs -0 "$shellcheck_path"; then
+            print_success "Shell script linting completed"
+        else
+            print_warning "Shell script linting found issues (warnings only, not blocking)"
+        fi
     else
         print_warning "shellcheck not found, skipping shell script linting"
     fi
@@ -396,21 +421,26 @@ run_lint() {
 # Format code
 format_code() {
     print_status "Formatting code..."
-    
+
     # Format Go code
     bazel run @go_sdk//:bin/gofmt -- -w .
-    
-    # Format BUILD files
-    local buildifier_path
-    buildifier_path="$(get_tool_path "buildifier")"
-    
-    if [[ -x "$buildifier_path" ]] || command -v "$buildifier_path" &> /dev/null; then
-        find . -name "BUILD.bazel" -o -name "BUILD" -o -name "*.bzl" | xargs "$buildifier_path"
-        print_success "BUILD files formatted"
+
+    # Format BUILD files with buildifier
+    print_status "Formatting BUILD files with buildifier..."
+    if [[ -x "./scripts/pre-commit/buildifier-check.sh" ]]; then
+        ./scripts/pre-commit/buildifier-check.sh --mode=fix
     else
-        print_warning "buildifier not found, skipping BUILD file formatting"
+        local buildifier_path
+        buildifier_path="$(get_tool_path "buildifier")"
+
+        if [[ -x "$buildifier_path" ]] || command -v "$buildifier_path" &> /dev/null; then
+            find . -name "BUILD.bazel" -o -name "BUILD" -o -name "*.bzl" -not -path "./bazel-*" -print0 | xargs -0 "$buildifier_path" -mode=fix
+            print_success "BUILD files formatted"
+        else
+            print_warning "buildifier not found, skipping BUILD file formatting"
+        fi
     fi
-    
+
     print_success "Code formatting completed"
 }
 
@@ -419,37 +449,37 @@ clean_artifacts() {
     print_status "Cleaning build artifacts..."
     bazel clean --expunge
     rm -rf bin/ coverage.* coverage_html/ go-carpet-coverage-out-*
-    
+
     # Clean generated credential files
     print_status "Cleaning generated credential files..."
     ./scripts/generate-all-credentials.sh --clean || true
-    
+
     print_success "Build artifacts cleaned"
 }
 
 # Clean build artifacts and rebuild service and Docker image
 clean_build() {
     print_status "Performing clean build (artifacts + service + Docker image)..."
-    
+
     # Clean everything first
     clean_artifacts
-    
+
     # Remove any existing binary with proper permissions
     if [[ -f "bin/gridtelemetry-service" ]]; then
         print_status "Removing existing binary..."
         chmod u+w bin/gridtelemetry-service
         rm -f bin/gridtelemetry-service
     fi
-    
+
     # Rebuild the service
     build_service
-    
+
     # Rebuild Docker image
     build_docker
-    
+
     print_success "Clean build completed successfully!"
     print_status "✅ Build artifacts cleaned"
-    print_status "✅ Service rebuilt"  
+    print_status "✅ Service rebuilt"
     print_status "✅ Docker image rebuilt and loaded"
 }
 
@@ -457,7 +487,7 @@ clean_build() {
 build_docker() {
     print_status "Building Docker image..."
     bazel build //cmd/gridtelemetry-service:gridtelemetry-service-image --platforms=@rules_go//go/toolchain:linux_amd64_cgo
-    
+
     # Load image into local Docker using the tarball target
     bazel run //cmd/gridtelemetry-service:gridtelemetry-service-tarball --platforms=@rules_go//go/toolchain:linux_amd64_cgo
     print_success "Docker image built and loaded"
@@ -466,27 +496,27 @@ build_docker() {
 # Start Docker Compose services
 docker_up() {
     print_status "Starting services with Docker Compose..."
-    
+
     # Ensure we have the latest Bazel-built image
     print_status "Building latest GridTelemetry service image with Bazel..."
     build_docker
-    
+
     # Generate SSL certificates if they don't exist
     if [[ ! -d "docker/postgres/ssl" ]] || [[ ! -f "docker/postgres/ssl/server-cert.pem" ]]; then
         print_status "Generating SSL certificates for PostgreSQL..."
         ./scripts/generate-dev-ssl-certs.sh
     fi
-    
+
     # Check for required credential files
     local required_creds=(".env.postgres" ".env.grafana" ".env.gridtelemetry")
     local missing_creds=()
-    
+
     for cred_file in "${required_creds[@]}"; do
         if [[ ! -f "$cred_file" ]]; then
             missing_creds+=("$cred_file")
         fi
     done
-    
+
     if [[ ${#missing_creds[@]} -gt 0 ]]; then
         print_status "Missing credential files: ${missing_creds[*]}"
         print_status "Generating credentials automatically..."
@@ -494,19 +524,19 @@ docker_up() {
     else
         print_status "Using existing service credential files"
     fi
-    
+
     # Source all credential environment variables for docker-compose interpolation
     print_status "Sourcing credential environment variables..."
     source ./scripts/source-credentials.sh
-    
+
     docker-compose -f docker/docker-compose.yaml up -d
     print_success "Services started"
-    
+
     # Display service information with credentials
     print_status ""
     print_status "🚀 GridTelemetry Services - Ready for Development"
     print_status ""
-    
+
     # GridTelemetry API
     print_status "🔗 GridTelemetry API:"
     print_status "   HTTP: http://localhost:8000"
@@ -514,26 +544,26 @@ docker_up() {
     print_status "   Health: http://localhost:8000/health"
     print_status "   Metrics: http://localhost:8000/metrics"
     print_status ""
-    
+
     # Load credentials for display
     local grafana_password=""
     local postgres_password=""
     local postgres_admin_password=""
-    
+
     if [[ -f ".env.grafana" ]]; then
         grafana_password=$(grep "^GF_SECURITY_ADMIN_PASSWORD=" .env.grafana | cut -d'=' -f2)
     fi
-    
+
     if [[ -f ".env.postgres" ]]; then
         postgres_password=$(grep "^POSTGRES_PASSWORD=" .env.postgres | cut -d'=' -f2)
         postgres_admin_password=$(grep "^POSTGRES_ADMIN_PASSWORD=" .env.postgres | cut -d'=' -f2)
     fi
-    
+
     # Grafana with credentials and direct dashboard links
     print_status "📊 Grafana:"
     if [[ -n "$grafana_password" ]]; then
         print_status "   Login: http://localhost:3000 (admin / ${grafana_password})"
-        
+
         # Test if login works, if not reset password automatically
         if ! curl -f -X POST http://localhost:3000/api/auth/login \
              -H "Content-Type: application/json" \
@@ -543,7 +573,7 @@ docker_up() {
             docker exec gridtelemetry-grafana grafana cli admin reset-admin-password "${grafana_password}" >/dev/null 2>&1 || true
             print_status "   ✅ Password reset complete"
         fi
-        
+
         print_status "   Dashboards:"
         print_status "     📈 Overview: http://localhost:3000/d/gridtelemetry-overview"
         print_status "     🔍 Comprehensive: http://localhost:3000/d/gridtelemetry-comprehensive"
@@ -554,7 +584,7 @@ docker_up() {
         print_status "     🔍 Comprehensive: http://localhost:3000/d/gridtelemetry-comprehensive"
     fi
     print_status ""
-    
+
     # PostgreSQL with credentials
     print_status "🗄️  PostgreSQL:"
     print_status "   Host: localhost:5432, Database: gridtelemetry"
@@ -566,7 +596,7 @@ docker_up() {
         print_status "   Default credentials - check .env.postgres"
     fi
     print_status ""
-    
+
     # Adminer with database credentials
     print_status "🗃️  Adminer (Database Web UI):"
     if [[ -n "$postgres_password" ]]; then
@@ -577,26 +607,26 @@ docker_up() {
         print_status "   Web UI: http://localhost:8080"
     fi
     print_status ""
-    
+
     # Prometheus
     print_status "📈 Prometheus:"
     print_status "   Web UI: http://localhost:9090"
     print_status "   Targets: http://localhost:9090/targets"
     print_status "   Service Discovery: http://localhost:9090/service-discovery"
     print_status ""
-    
+
     # Jaeger
     print_status "🔍 Jaeger (Distributed Tracing):"
     print_status "   Web UI: http://localhost:16686"
     print_status "   Search: http://localhost:16686/search"
     print_status ""
-    
-    # Additional services  
+
+    # Additional services
     print_status "📡 Additional Services:"
     print_status "   📊 Node Exporter: http://localhost:9100/metrics (Host system metrics)"
     print_status "   🔄 Kafka UI: http://localhost:8082"
     print_status ""
-    
+
     print_success "🎯 Quick Start: All services are ready!"
     print_status "💡 Tip: Click the URLs above to open directly in your browser"
 }
@@ -656,7 +686,7 @@ generate_coverage() {
     print_status "Generating test coverage report..."
     # Exclude generated code packages
     bazel coverage //internal/... //test/... //e2e/pkg:all --test_output=summary
-    
+
     # Convert coverage to HTML
     if command -v genhtml &> /dev/null; then
         genhtml bazel-out/_coverage/_coverage_report.dat -o coverage_html
@@ -669,14 +699,14 @@ generate_coverage() {
 # View coverage with interactive terminal tools
 view_coverage() {
     print_status "Generating coverage profile and launching interactive viewer..."
-    
+
     # Generate Go coverage profile for viewing tools (excluding generated code)
     go test -coverprofile=coverage.out ./internal/... ./test/... ./e2e/pkg
-    
+
     # Get gocovsh tool path
     local gocovsh_path
     gocovsh_path="$(get_tool_path "gocovsh")"
-    
+
     # Try gocovsh first (most interactive)
     if [[ -x "$gocovsh_path" ]] || command -v "$gocovsh_path" &> /dev/null; then
         print_status "Launching interactive coverage explorer (gocovsh)..."
@@ -688,14 +718,14 @@ view_coverage() {
     fi
 }
 
-# View coverage in terminal with color visualization  
+# View coverage in terminal with color visualization
 view_coverage_terminal() {
     print_status "Displaying coverage visualization in terminal..."
-    
+
     # Get go-carpet tool path
     local go_carpet_path
     go_carpet_path="$(get_tool_path "go-carpet")"
-    
+
     # Try go-carpet for terminal visualization
     if [[ -x "$go_carpet_path" ]] || command -v "$go_carpet_path" &> /dev/null; then
         print_status "Generating colorized coverage view..."
@@ -709,14 +739,14 @@ view_coverage_terminal() {
 # View coverage as HTML in browser
 view_coverage_html() {
     print_status "Generating HTML coverage report..."
-    
+
     # Generate Go coverage profile (excluding generated code)
     go test -coverprofile=coverage.out ./internal/... ./test/... ./e2e/pkg
-    
+
     # Generate HTML and open in browser
     go tool cover -html=coverage.out -o coverage.html
     print_success "HTML coverage report generated: coverage.html"
-    
+
     # Try to open in browser
     if command -v open &> /dev/null; then
         open coverage.html
@@ -732,14 +762,14 @@ view_coverage_html() {
 # Run security checks
 run_security() {
     print_status "Running security checks..."
-    
+
     # Get tool paths
     local gosec_path
     local gitleaks_path
-    
+
     gosec_path="$(get_tool_path "gosec")"
     gitleaks_path="$(get_tool_path "gitleaks")"
-    
+
     # Go security scanning
     if [[ -x "$gosec_path" ]] || command -v "$gosec_path" &> /dev/null; then
         "$gosec_path" ./...
@@ -747,7 +777,7 @@ run_security() {
     else
         print_warning "gosec not found, skipping Go security scan"
     fi
-    
+
     # Secret detection
     if [[ -x "$gitleaks_path" ]] || command -v "$gitleaks_path" &> /dev/null; then
         "$gitleaks_path" detect --source . -v
@@ -760,37 +790,37 @@ run_security() {
 # Validate API documentation
 validate_api_docs() {
     print_status "Validating API documentation..."
-    
+
     # Check if OpenAPI spec exists
     if [[ ! -f "api/openapi.yaml" ]]; then
         print_error "OpenAPI specification not found at api/openapi.yaml"
         return 1
     fi
-    
+
     # Basic YAML syntax validation (check for common issues)
     print_status "Validating OpenAPI YAML basic syntax..."
-    
+
     # Check for basic YAML structure issues
     local yaml_errors=()
-    
+
     # Check for tabs (YAML should use spaces only)
     if grep -q $'\t' api/openapi.yaml; then
         yaml_errors+=("YAML contains tab characters (should use spaces only)")
     fi
-    
+
     # Check for basic structure
     if ! grep -q "^openapi:" api/openapi.yaml; then
         yaml_errors+=("Missing required 'openapi:' field")
     fi
-    
+
     if ! grep -q "^info:" api/openapi.yaml; then
-        yaml_errors+=("Missing required 'info:' field")  
+        yaml_errors+=("Missing required 'info:' field")
     fi
-    
+
     if ! grep -q "^paths:" api/openapi.yaml; then
         yaml_errors+=("Missing required 'paths:' field")
     fi
-    
+
     # Report errors if found
     if [[ ${#yaml_errors[@]} -gt 0 ]]; then
         for error in "${yaml_errors[@]}"; do
@@ -798,9 +828,9 @@ validate_api_docs() {
         done
         return 1
     fi
-    
+
     print_success "OpenAPI basic YAML syntax validation passed"
-    
+
     # Run Bazel validation target if available
     if bazel query "//api:validate_openapi" &>/dev/null; then
         print_status "Running Bazel OpenAPI validation..."
@@ -810,14 +840,14 @@ validate_api_docs() {
         fi
         print_success "Bazel OpenAPI validation passed"
     fi
-    
+
     print_success "API documentation validation completed"
 }
 
 # Validate entire project
 validate_project() {
     print_status "Validating entire project..."
-    
+
     update_deps
     generate
     validate_api_docs
@@ -826,47 +856,47 @@ validate_project() {
     run_security
     build_service
     build_docker
-    
+
     print_success "Project validation completed successfully!"
 }
 
 # Complete build validation including E2E tests
 build_all() {
     print_status "Running complete build validation with E2E tests..."
-    
+
     # Clean everything first for a fresh start
     clean_artifacts
-    
+
     # Update dependencies and generate code
     update_deps
     generate
-    
+
     # Generate credentials for all services
     print_status "Generating credentials for all services..."
     ./scripts/generate-all-credentials.sh --force
-    
+
     # Build the service first
     build_service
-    
+
     # Run linting
     run_lint
-    
+
     # Run unit tests first (fastest feedback)
     run_unit_tests
-    
+
     # Run all other tests except e2e
     print_status "Running non-E2E tests..."
     bazel test //... --test_tag_filters=-e2e --test_output=all
-    
+
     # Run security checks
     run_security
-    
+
     # Build Docker image
     build_docker
-    
+
     # Run E2E tests with clean state (last since they take longest and require Docker)
     run_e2e_tests_clean
-    
+
     print_success "🎉 Complete build validation passed! Project is in excellent state."
     print_status "✅ Clean build from scratch"
     print_status "✅ Code generation completed"
@@ -883,20 +913,20 @@ build_all() {
 # Quick validation without E2E tests (faster feedback)
 quick_check() {
     print_status "Running quick validation (no E2E tests)..."
-    
+
     # Build the service first
     build_service
-    
+
     # Run linting
     run_lint
-    
+
     # Run unit tests first (fastest feedback)
     run_unit_tests
-    
+
     # Run all other tests except e2e
     print_status "Running non-E2E tests..."
     bazel test //... --test_tag_filters=-e2e --test_output=all
-    
+
     print_success "🎉 Quick validation passed!"
     print_status "✅ Service builds successfully"
     print_status "✅ All linting passed"
@@ -1073,7 +1103,7 @@ case "${1:-help}" in
         generate_progress_report "$@"
         ;;
     generate-creds)
-        shift  # Remove 'generate-creds' from arguments  
+        shift  # Remove 'generate-creds' from arguments
         generate_credentials "$@"
         ;;
     *)

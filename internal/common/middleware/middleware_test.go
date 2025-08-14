@@ -19,9 +19,9 @@ import (
 
 // MockMetrics implements the metrics.Metrics interface for testing
 type MockMetrics struct {
-	requestCalls   []RequestCall
-	errorCalls     []ErrorCall
-	durationCalls  []DurationCall
+	requestCalls  []RequestCall
+	errorCalls    []ErrorCall
+	durationCalls []DurationCall
 }
 
 type RequestCall struct {
@@ -56,19 +56,19 @@ func (m *MockMetrics) ObserveRequestDuration(method, endpoint string, duration f
 }
 
 // Other required methods for metrics.Metrics interface (not used in middleware tests)
-func (m *MockMetrics) IncrementDBQueries(operation, table, status string)          {}
+func (m *MockMetrics) IncrementDBQueries(operation, table, status string)               {}
 func (m *MockMetrics) ObserveDBQueryDuration(operation, table string, duration float64) {}
-func (m *MockMetrics) IncrementSensorOperations(operation, status string)        {}
-func (m *MockMetrics) SetActiveSensors(count float64)                           {}
-func (m *MockMetrics) SetServiceHealth(healthy bool)                            {}
-func (m *MockMetrics) SetGoroutines(count float64)                              {}
-func (m *MockMetrics) SetMemoryUsage(bytes float64)                             {}
+func (m *MockMetrics) IncrementSensorOperations(operation, status string)               {}
+func (m *MockMetrics) SetActiveSensors(count float64)                                   {}
+func (m *MockMetrics) SetServiceHealth(healthy bool)                                    {}
+func (m *MockMetrics) SetGoroutines(count float64)                                      {}
+func (m *MockMetrics) SetMemoryUsage(bytes float64)                                     {}
 func (m *MockMetrics) IncrementKafkaMessages(topic string, partition int, success bool) {}
-func (m *MockMetrics) IncrementKafkaBytes(topic string, bytes int64)            {}
-func (m *MockMetrics) ObserveKafkaLatency(topic string, duration float64)       {}
-func (m *MockMetrics) IncrementKafkaErrors(topic, errorType string)             {}
-func (m *MockMetrics) HTTPHandler() http.Handler                                { return nil }
-func (m *MockMetrics) Close() error                                             { return nil }
+func (m *MockMetrics) IncrementKafkaBytes(topic string, bytes int64)                    {}
+func (m *MockMetrics) ObserveKafkaLatency(topic string, duration float64)               {}
+func (m *MockMetrics) IncrementKafkaErrors(topic, errorType string)                     {}
+func (m *MockMetrics) HTTPHandler() http.Handler                                        { return nil }
+func (m *MockMetrics) Close() error                                                     { return nil }
 
 // MockTransport implements transport.Transporter for testing
 type MockTransport struct {
@@ -77,9 +77,9 @@ type MockTransport struct {
 	request   *http.Request
 }
 
-func (m *MockTransport) Kind() transport.Kind     { return m.kind }
-func (m *MockTransport) Endpoint() string         { return "" }
-func (m *MockTransport) Operation() string        { return m.operation }
+func (m *MockTransport) Kind() transport.Kind            { return m.kind }
+func (m *MockTransport) Endpoint() string                { return "" }
+func (m *MockTransport) Operation() string               { return m.operation }
 func (m *MockTransport) RequestHeader() transport.Header { return nil }
 func (m *MockTransport) ReplyHeader() transport.Header   { return nil }
 
@@ -322,63 +322,63 @@ func TestMetricsMiddleware_extractGRPCInfo(t *testing.T) {
 
 func TestMetricsMiddleware_recordServerMetrics(t *testing.T) {
 	tests := []struct {
-		name              string
-		method            string
-		endpoint          string
-		duration          float64
-		err               error
+		name               string
+		method             string
+		endpoint           string
+		duration           float64
+		err                error
 		expectedStatusCode string
-		expectErrorCall   bool
-		expectedErrorType string
+		expectErrorCall    bool
+		expectedErrorType  string
 	}{
 		{
-			name:              "successful request",
-			method:            "GET",
-			endpoint:          "/api/sensors",
-			duration:          0.1,
-			err:               nil,
+			name:               "successful request",
+			method:             "GET",
+			endpoint:           "/api/sensors",
+			duration:           0.1,
+			err:                nil,
 			expectedStatusCode: "200",
-			expectErrorCall:   false,
+			expectErrorCall:    false,
 		},
 		{
-			name:              "validation error",
-			method:            "POST",
-			endpoint:          "/api/sensors",
-			duration:          0.05,
-			err:               businesserrors.NewValidationError("INVALID_INPUT"),
+			name:               "validation error",
+			method:             "POST",
+			endpoint:           "/api/sensors",
+			duration:           0.05,
+			err:                businesserrors.NewValidationError("INVALID_INPUT"),
 			expectedStatusCode: "500",
-			expectErrorCall:   true,
-			expectedErrorType: "server_error",
+			expectErrorCall:    true,
+			expectedErrorType:  "server_error",
 		},
 		{
-			name:              "business error",
-			method:            "PUT",
-			endpoint:          "/api/sensors/123",
-			duration:          0.2,
-			err:               businesserrors.NewBusinessError("SENSOR_NOT_FOUND", "sensor not found"),
+			name:               "business error",
+			method:             "PUT",
+			endpoint:           "/api/sensors/123",
+			duration:           0.2,
+			err:                businesserrors.NewBusinessError("SENSOR_NOT_FOUND", "sensor not found"),
 			expectedStatusCode: "500",
-			expectErrorCall:   true,
-			expectedErrorType: "server_error",
+			expectErrorCall:    true,
+			expectedErrorType:  "server_error",
 		},
 		{
-			name:              "kratos error with status code",
-			method:            "DELETE",
-			endpoint:          "/api/sensors/123",
-			duration:          0.3,
-			err:               kratoserrors.NotFound("RESOURCE_NOT_FOUND", "resource not found"),
+			name:               "kratos error with status code",
+			method:             "DELETE",
+			endpoint:           "/api/sensors/123",
+			duration:           0.3,
+			err:                kratoserrors.NotFound("RESOURCE_NOT_FOUND", "resource not found"),
 			expectedStatusCode: "404",
-			expectErrorCall:   true,
-			expectedErrorType: "client_error",
+			expectErrorCall:    true,
+			expectedErrorType:  "client_error",
 		},
 		{
-			name:              "generic error",
-			method:            "GET",
-			endpoint:          "/api/sensors",
-			duration:          0.4,
-			err:               errors.New("database connection failed"),
+			name:               "generic error",
+			method:             "GET",
+			endpoint:           "/api/sensors",
+			duration:           0.4,
+			err:                errors.New("database connection failed"),
 			expectedStatusCode: "500",
-			expectErrorCall:   true,
-			expectedErrorType: "server_error",
+			expectErrorCall:    true,
+			expectedErrorType:  "server_error",
 		},
 	}
 
@@ -616,7 +616,7 @@ func TestMetricsMiddlewareIntegration(t *testing.T) {
 	t.Run("server middleware complete workflow", func(t *testing.T) {
 		mockMetrics := &MockMetrics{}
 		mm := NewMetricsMiddleware(mockMetrics, log.NewStdLogger(os.Stdout))
-		
+
 		// Create a mock handler that returns successfully
 		handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 			return "success", nil
@@ -650,14 +650,14 @@ func TestMetricsMiddlewareIntegration(t *testing.T) {
 		assert.Equal(t, "/api/test", mockMetrics.requestCalls[0].Endpoint)
 		assert.Equal(t, "200", mockMetrics.requestCalls[0].Code)
 
-		assert.Len(t, mockMetrics.errorCalls, 0) // No error
+		assert.Len(t, mockMetrics.errorCalls, 0)    // No error
 		assert.Len(t, mockMetrics.durationCalls, 1) // Duration recorded
 	})
 
 	t.Run("client middleware complete workflow", func(t *testing.T) {
 		mockMetrics := &MockMetrics{}
 		mm := NewMetricsMiddleware(mockMetrics, log.NewStdLogger(os.Stdout))
-		
+
 		// Create a mock handler that returns an error
 		handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 			return nil, kratoserrors.BadRequest("CLIENT_ERROR", "client error")
@@ -694,10 +694,10 @@ func TestMetricsMiddlewareIntegration(t *testing.T) {
 
 func TestTenancyMiddleware(t *testing.T) {
 	tests := []struct {
-		name           string
-		ctx            context.Context
-		expectError    bool
-		expectedErrMsg string
+		name             string
+		ctx              context.Context
+		expectError      bool
+		expectedErrMsg   string
 		isSystemEndpoint bool
 	}{
 		{
@@ -714,7 +714,7 @@ func TestTenancyMiddleware(t *testing.T) {
 					},
 				},
 			),
-			expectError: true, // Will fail because tenancy validation fails in mock setup
+			expectError:    true, // Will fail because tenancy validation fails in mock setup
 			expectedErrMsg: "Tenancy context is required for this endpoint",
 		},
 		{
@@ -731,7 +731,7 @@ func TestTenancyMiddleware(t *testing.T) {
 					},
 				},
 			),
-			expectError: true, // Mock doesn't detect as system endpoint
+			expectError:    true, // Mock doesn't detect as system endpoint
 			expectedErrMsg: "Tenancy context is required for this endpoint",
 		},
 		{
@@ -748,13 +748,13 @@ func TestTenancyMiddleware(t *testing.T) {
 					},
 				},
 			),
-			expectError: true,
+			expectError:    true,
 			expectedErrMsg: "Tenancy context is required for this endpoint",
 		},
 		{
-			name: "context without transport",
-			ctx: context.Background(),
-			expectError: true,
+			name:           "context without transport",
+			ctx:            context.Background(),
+			expectError:    true,
 			expectedErrMsg: "Transport context not found",
 		},
 	}
@@ -890,9 +890,9 @@ func TestExtractTenancyFromHTTP(t *testing.T) {
 		expectTenancy  bool
 	}{
 		{
-			name:   "context with existing tenancy",
-			ctx:    tenancy.WithTenancy(context.Background(), "existing-tenant"),
-			header: nil,
+			name:           "context with existing tenancy",
+			ctx:            tenancy.WithTenancy(context.Background(), "existing-tenant"),
+			header:         nil,
 			expectedTenant: "existing-tenant",
 			expectTenancy:  true,
 		},
@@ -952,9 +952,9 @@ func TestExtractTenancyFromGRPC(t *testing.T) {
 
 func TestIsSystemEndpoint(t *testing.T) {
 	tests := []struct {
-		name       string
-		ctx        context.Context
-		isSystem   bool
+		name     string
+		ctx      context.Context
+		isSystem bool
 	}{
 		{
 			name: "health endpoint - detected by getEndpointInfo returning 'HTTP unknown'",
@@ -973,8 +973,8 @@ func TestIsSystemEndpoint(t *testing.T) {
 			isSystem: false, // Mock doesn't return proper HTTP info, so getEndpointInfo returns "HTTP unknown", which doesn't match "/health"
 		},
 		{
-			name: "context without transport",
-			ctx:  context.Background(),
+			name:     "context without transport",
+			ctx:      context.Background(),
 			isSystem: false,
 		},
 	}

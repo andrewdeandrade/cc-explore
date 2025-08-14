@@ -31,7 +31,7 @@ check_dependencies() {
         print_error "docker-compose not found. Please install Docker Compose."
         exit 1
     fi
-    
+
     if ! command -v jq >/dev/null 2>&1; then
         print_error "jq not found. Please install jq for JSON processing."
         exit 1
@@ -61,7 +61,7 @@ fi
 
 # Extract GridTelemetry service ports
 GRIDTELEMETRY_PORTS=$(echo "$COMPOSE_CONFIG" | jq -r '
-.services."gridtelemetry-service".ports[]? | 
+.services."gridtelemetry-service".ports[]? |
 select(.published != null) |
 "\(.published):\(.target)"
 ' 2>/dev/null)
@@ -78,7 +78,7 @@ GRPC_PORT=""
 while IFS= read -r port_mapping; do
     published_port=$(echo "$port_mapping" | cut -d':' -f1)
     target_port=$(echo "$port_mapping" | cut -d':' -f2)
-    
+
     case "$target_port" in
         "8000")
             HTTP_PORT="$published_port"
@@ -106,17 +106,17 @@ echo "SERVICE_GRPC_URL=\"localhost:${GRPC_PORT}\""
 
 # Extract additional service ports for completeness
 POSTGRES_PORT=$(echo "$COMPOSE_CONFIG" | jq -r '
-.services.postgres.ports[]? | 
+.services.postgres.ports[]? |
 select(.target == 5432) | .published
 ' 2>/dev/null)
 
 REDIS_PORT=$(echo "$COMPOSE_CONFIG" | jq -r '
-.services.redis.ports[]? | 
-select(.target == 6379) | .published  
+.services.redis.ports[]? |
+select(.target == 6379) | .published
 ' 2>/dev/null)
 
 KAFKA_PORT=$(echo "$COMPOSE_CONFIG" | jq -r '
-.services.kafka.ports[]? | 
+.services.kafka.ports[]? |
 select(.target == 9092) | .published
 ' 2>/dev/null)
 

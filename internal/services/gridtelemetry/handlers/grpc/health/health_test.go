@@ -89,7 +89,7 @@ func TestNewHealthService(t *testing.T) {
 			assert.Equal(t, tt.params.Config, service.config)
 			assert.Equal(t, "v1.0.0", service.version)
 			assert.NotNil(t, service.log)
-			
+
 			// For deterministic tests, verify start time matches clock time
 			assert.Equal(t, tt.params.Clock.Now(), service.startTime)
 		})
@@ -198,8 +198,8 @@ func TestHealthService_Check(t *testing.T) {
 				})
 				return service
 			},
-			request:        &pb.HealthRequest{},
-			expectedStatus: pb.HealthStatus_HEALTH_STATUS_HEALTHY,
+			request:             &pb.HealthRequest{},
+			expectedStatus:      pb.HealthStatus_HEALTH_STATUS_HEALTHY,
 			expectedUptimeRange: []int64{0, 1},
 			expectedChecks: map[string]string{
 				"database": "not_configured",
@@ -218,8 +218,8 @@ func TestHealthService_Check(t *testing.T) {
 				mockClock.Advance(30 * time.Second)
 				return service
 			},
-			request:        &pb.HealthRequest{},
-			expectedStatus: pb.HealthStatus_HEALTH_STATUS_HEALTHY,
+			request:             &pb.HealthRequest{},
+			expectedStatus:      pb.HealthStatus_HEALTH_STATUS_HEALTHY,
 			expectedUptimeRange: []int64{30, 31},
 			expectedChecks: map[string]string{
 				"database": "not_configured",
@@ -238,11 +238,11 @@ func TestHealthService_Check(t *testing.T) {
 			assert.NotNil(t, response)
 			assert.Equal(t, tt.expectedStatus, response.Status)
 			assert.Equal(t, "v1.0.0", response.Version)
-			
+
 			// Check uptime is within expected range
 			assert.GreaterOrEqual(t, response.UptimeSeconds, tt.expectedUptimeRange[0])
 			assert.LessOrEqual(t, response.UptimeSeconds, tt.expectedUptimeRange[1])
-			
+
 			// Check individual health checks
 			for checkName, expectedStatus := range tt.expectedChecks {
 				actualStatus, exists := response.Checks[checkName]

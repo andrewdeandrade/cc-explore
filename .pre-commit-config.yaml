@@ -1,0 +1,121 @@
+# Pre-commit hooks configuration for GridTelemetry
+# This file defines quality gates that run before each commit to ensure code quality
+# and prevent regressions. The hooks integrate with the existing build.sh workflow.
+
+# See https://pre-commit.com for more information
+# See https://pre-commit.com/hooks.html for more hooks
+
+repos:
+  # Local hooks that integrate with our existing build system
+  - repo: local
+    hooks:
+      # Fast quality checks (always run)
+      - id: go-lint-and-security
+        name: Go linting and security (golangci-lint + gosec + gitleaks)
+        entry: ./build.sh lint
+        language: system
+        pass_filenames: false
+        types: [go]
+        description: "Run comprehensive Go linting using existing golangci-lint config and security checks"
+
+      - id: go-unit-tests
+        name: Go unit tests
+        entry: ./build.sh test-unit
+        language: system
+        pass_filenames: false
+        types: [go]
+        description: "Run unit tests (excludes integration and e2e tests for speed)"
+
+      - id: coverage-delta
+        name: Test coverage for changed code
+        entry: ./scripts/pre-commit/check-coverage-delta.sh
+        language: system
+        pass_filenames: false
+        types: [go]
+        description: "Ensure new/changed Go code has adequate test coverage (80% threshold)"
+
+      - id: buildifier-format
+        name: Format BUILD files
+        entry: ./scripts/pre-commit/buildifier-check.sh
+        args: [--mode=fix]
+        language: system
+        files: '^(.*/)?(BUILD|BUILD\.bazel|WORKSPACE|\.bzl)$'
+        description: "Auto-format Bazel BUILD files using buildifier"
+
+      - id: buildifier-lint
+        name: Lint BUILD files
+        entry: ./scripts/pre-commit/buildifier-check.sh
+        args: [--mode=check, --lint=warn]
+        language: system
+        files: '^(.*/)?(BUILD|BUILD\.bazel|WORKSPACE|\.bzl)$'
+        description: "Lint Bazel BUILD files for style and best practices"
+
+      # Conditional checks (only run when relevant files change)
+      - id: docker-compose-validate
+        name: Validate Docker Compose files
+        entry: ./scripts/pre-commit/validate-docker-compose.sh
+        language: system
+        files: 'docker/docker-compose\.yaml|\.env\..*'
+        pass_filenames: false
+        description: "Validate Docker Compose configuration and basic functionality"
+
+      - id: api-docs-validate
+        name: Validate API documentation
+        entry: ./build.sh validate-api-docs
+        language: system
+        files: 'api/.*\.yaml$|api/.*\.yml$'
+        pass_filenames: false
+        description: "Validate OpenAPI/Swagger documentation syntax and structure"
+
+  # Built-in hooks for common issues
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: trailing-whitespace
+        description: "Remove trailing whitespace"
+
+      - id: end-of-file-fixer
+        description: "Ensure files end with newline"
+
+      - id: check-merge-conflict
+        description: "Check for merge conflict markers"
+
+      - id: check-added-large-files
+        args: ['--maxkb=5000']
+        description: "Prevent committing large files (>5MB)"
+
+      - id: check-yaml
+        exclude: '^(k8s/.*\.yaml|docker/.*\.yaml)$'
+        description: "Check YAML syntax (excluding k8s manifests which may have templating)"
+
+      - id: check-json
+        description: "Check JSON syntax"
+
+      - id: check-toml
+        description: "Check TOML syntax"
+
+      - id: mixed-line-ending
+        description: "Enforce consistent line endings"
+
+  # Note: Secret detection is handled by gitleaks in our build.sh lint command
+
+# Configuration for specific hooks
+default_language_version:
+  python: python3
+
+# Global settings
+default_stages: [pre-commit]
+minimum_pre_commit_version: '3.0.0'
+
+# CI configuration
+ci:
+  autofix_commit_msg: |
+    [pre-commit.ci] auto fixes from pre-commit hooks
+
+    for more information, see https://pre-commit.ci
+  autofix_prs: true
+  autoupdate_branch: ''
+  autoupdate_commit_msg: '[pre-commit.ci] pre-commit autoupdate'
+  autoupdate_schedule: weekly
+  skip: []
+  submodules: false

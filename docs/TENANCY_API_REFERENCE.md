@@ -64,7 +64,7 @@ tenancyCtx := tenancy.WithTenancy(ctx, "testing/abc123")
 Adds test name information to a context using OpenTelemetry baggage.
 
 **Parameters**:
-- `ctx context.Context`: Parent context  
+- `ctx context.Context`: Parent context
 - `testName string`: Test name slug (snake_case)
 
 **Returns**:
@@ -162,7 +162,7 @@ Converts Go test name to valid slug format for tenancy system.
 
 **Conversion Rules**:
 - Removes `Test` prefix
-- Converts `/` to `_`  
+- Converts `/` to `_`
 - Converts camelCase to snake_case
 - Lowercases entire string
 
@@ -310,7 +310,7 @@ Executes a query within the tenancy-aware transaction.
 
 **Example**:
 ```go
-result, err := tx.Exec("INSERT INTO sensors (name, location, tenancy) VALUES ($1, $2, $3)", 
+result, err := tx.Exec("INSERT INTO sensors (name, location, tenancy) VALUES ($1, $2, $3)",
     name, location, tenancyID)
 ```
 
@@ -582,17 +582,17 @@ type TestClientConfig struct {
 func TestMyFeature(t *testing.T) {
     logger, _ := zap.NewProduction()
     endpoints := pkg.NewDefaultE2ETestEndpoints()
-    
+
     // Create tenancy-aware client
     client, err := endpoints.NewTenancyAwareFakeSensorClientForTest(t, logger)
     require.NoError(t, err)
     defer client.Close()
-    
+
     // Log tenancy information
     logger.Info("Test started",
         zap.String("tenancy", client.GetTenancy()),
         zap.String("test_name", client.GetTestName()))
-    
+
     // Use client normally - tenancy automatically handled
     sensor := pkg.NewFakeSensor(logger, "test-sensor", location, tags, client)
     err = sensor.SelfRegister(ctx)
@@ -605,17 +605,17 @@ func TestMyFeature(t *testing.T) {
 ```go
 func TestWithManualTenancy(t *testing.T) {
     ctx := context.Background()
-    
+
     // Add tenancy to context
     tenancyID := tenancy.GenerateTestTenancy()
     ctx = tenancy.WithTenancy(ctx, tenancyID)
     ctx = tenancy.WithTestName(ctx, "manual_test")
-    
+
     // Context now ready for database operations
     db := data.NewTenancyDatabase(sqlDB)
     tx, err := db.BeginTx(ctx)
     require.NoError(t, err)
-    
+
     // All queries in this transaction use the tenancy
     result, err := tx.Exec("INSERT INTO sensors ...")
 }
@@ -627,14 +627,14 @@ func TestWithManualTenancy(t *testing.T) {
 func TestWithErrorHandling(t *testing.T) {
     ctx := context.Background()
     // Note: no tenancy in context
-    
+
     tenancyID, err := tenancy.RequiredTenancyFromContext(ctx)
     if errors.Is(err, tenancy.ErrTenancyNotFound) {
         t.Log("No tenancy found, creating one...")
         tenancyID = tenancy.GenerateTestTenancy()
         ctx = tenancy.WithTenancy(ctx, tenancyID)
     }
-    
+
     // Validate tenancy format
     if err := tenancy.ValidateTenancyRequired(tenancyID); err != nil {
         t.Fatalf("Invalid tenancy: %v", err)

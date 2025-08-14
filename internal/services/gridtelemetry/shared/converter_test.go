@@ -22,8 +22,8 @@ func TestConvertErrorToResponse(t *testing.T) {
 		expected *pb.ErrorResponse
 	}{
 		{
-			name: "nil error",
-			err:  nil,
+			name:     "nil error",
+			err:      nil,
 			expected: nil,
 		},
 		{

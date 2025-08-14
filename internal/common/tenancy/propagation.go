@@ -107,8 +107,10 @@ func ExtractTestNameFromMetadata(ctx context.Context) string {
 
 // CreateTenancyContext creates a context with both tenancy and test name
 func CreateTenancyContext(ctx context.Context, tenancy, testName string) context.Context {
-	// Add tenancy to context
-	ctx = WithTenancy(ctx, tenancy)
+	// Add tenancy to context if provided
+	if tenancy != "" {
+		ctx = WithTenancy(ctx, tenancy)
+	}
 
 	// Add test name if provided
 	if testName != "" {

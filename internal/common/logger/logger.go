@@ -138,7 +138,6 @@ func SetGlobalLogger(newLogger *zap.Logger) error {
 	return nil
 }
 
-
 // setNewLogger atomically sets the new logger and configures kratos
 func setNewLogger(newLogger *zap.Logger) {
 	atomic.StorePointer(&loggerPtr, unsafe.Pointer(newLogger))

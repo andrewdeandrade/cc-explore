@@ -18,7 +18,7 @@ You can view the API documentation in several ways:
    ```bash
    # Using Docker
    docker run -p 8080:8080 -e SWAGGER_JSON=/api/openapi.yaml -v $(pwd):/api swaggerapi/swagger-ui
-   
+
    # Open http://localhost:8080 in your browser
    ```
 
@@ -26,7 +26,7 @@ You can view the API documentation in several ways:
    ```bash
    # Using Docker
    docker run -p 8080:80 -e SPEC_URL=/api/openapi.yaml -v $(pwd):/usr/share/nginx/html/api redocly/redoc
-   
+
    # Open http://localhost:8080 in your browser
    ```
 
@@ -149,7 +149,7 @@ SENSOR_ID=$(curl -X POST http://localhost:8000/sensors \
   -H "Content-Type: application/json" \
   -d '{
     "name": "Test_Penguin_123",
-    "type": "SENSOR_TYPE_WEATHER_STATION", 
+    "type": "SENSOR_TYPE_WEATHER_STATION",
     "location": {"latitude": 64.0685, "longitude": -21.982},
     "owner_id": "weather-team"
   }' | jq -r '.sensor.id')
@@ -260,7 +260,7 @@ All operations are scoped by `owner_id` to provide tenant isolation:
 ## Version Compatibility
 
 - API Version: `v1.0.0`
-- OpenAPI Version: `3.0.3` 
+- OpenAPI Version: `3.0.3`
 - Protobuf Version: `proto3`
 - Minimum Client Support: HTTP/1.1
 

@@ -360,7 +360,6 @@ func TestCombineCores(t *testing.T) {
 	}
 }
 
-
 func TestCreateCoreForOutput(t *testing.T) {
 	tests := []struct {
 		name        string
@@ -497,7 +496,6 @@ func TestValidateKafkaConfig(t *testing.T) {
 		})
 	}
 }
-
 
 func TestSetNewLogger(t *testing.T) {
 	tests := []struct {
@@ -715,15 +713,6 @@ func TestConfigureKafkaWriter(t *testing.T) {
 			})
 		})
 	}
-}
-
-// Mock error for testing
-type mockError struct {
-	msg string
-}
-
-func (e *mockError) Error() string {
-	return e.msg
 }
 
 // Mock KafkaMetrics for testing

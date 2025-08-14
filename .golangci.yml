@@ -16,7 +16,7 @@ linters:
     - staticcheck   # Go static analysis
     - unused        # Check for unused code
     - typecheck     # Type checking
-    
+
     # Code style and formatting
     - gofmt         # Checks whether code was gofmt-ed
     - goimports     # Check import sorting and unused imports
@@ -24,28 +24,28 @@ linters:
     - unconvert     # Remove unnecessary type conversions
     - unparam       # Report unused function parameters
     - whitespace    # Detect leading/trailing whitespace
-    
+
     # Code quality and complexity
     - gocritic      # Comprehensive Go source code linter
     - gocyclo       # Cyclomatic complexity
     - nestif        # Reports deeply nested if statements
     - gocognit      # Cognitive complexity (weights nesting more heavily)
-    
+
     # Security and best practices
     - gosec         # Security audit
     - gosimple      # Simplify code
     - revive        # Fast, configurable, extensible, flexible linter
-    
+
     # Performance
     - prealloc      # Find slice declarations with non-zero initial length
-    
+
     # Error handling
     - errorlint     # Find code that will cause problems with the error wrapping scheme
-    
+
     # Variable and naming
     - varnamelen    # Check variable name length
     - predeclared   # Find code that shadows one of Go's predeclared identifiers
-    
+
     # Maintainability
     - dupl          # Code clone detection
     - goconst       # Find repeated strings that could be constants
@@ -58,10 +58,10 @@ linters-settings:
     disable:
       - shadow
       - fieldalignment
-  
+
   misspell:
     locale: US
-  
+
   gocritic:
     enabled-tags:
       - performance
@@ -71,21 +71,21 @@ linters-settings:
       - whyNoLint
       - unnamedResult
       - hugeParam
-  
+
   gocyclo:
     # Make stricter for production code (was 15)
     min-complexity: 10
-  
+
   # Control nesting depth - strict for production code
   nestif:
     # Report if statements with 4+ levels of nesting (production limit)
     min-complexity: 4
-  
+
   # Cognitive complexity weights nested constructs more heavily
   gocognit:
     # Lower threshold as cognitive complexity grows faster with nesting
     min-complexity: 8
-  
+
   mnd:
     # Allow common magic numbers that are typically acceptable
     ignored-numbers:
@@ -109,64 +109,64 @@ linters-settings:
       - operation
       - return
       - assign
-  
+
   # Function length settings
   funlen:
     lines: 80      # Maximum function length in lines
     statements: 40 # Maximum function length in statements
-  
+
   # Line length settings
   lll:
     line-length: 120 # Maximum line length
     tab-width: 4     # Tab width
-  
+
   # Security settings
   gosec:
     excludes:
       - G101 # Look for hard coded credentials (too many false positives in tests)
       - G404 # Use of weak random number generator (crypto/rand not needed in tests)
-  
+
   # Variable name length settings
   varnamelen:
     min-name-length: 2
     ignore-names:
       - "i"    # loop counter
-      - "j"    # loop counter  
+      - "j"    # loop counter
       - "k"    # loop counter
       - "t"    # test *testing.T
       - "db"   # database
       - "id"   # identifier
       - "ok"   # boolean result
       - "err"  # error
-  
-  # Error wrapping settings  
+
+  # Error wrapping settings
   wrapcheck:
     ignoreSigs:
       # Don't require wrapping for these common patterns
       - "fmt.Errorf(*)"
       - "errors.New(*)"
-  
+
   # Revive settings (replaces golint)
   revive:
     rules:
       - name: exported
         disabled: false
         arguments: ["checkPrivateReceivers", "disableStutteringCheck"]
-  
+
   # Documentation settings (handled by revive exported rule)
   godot:
     # Check for period at the end of comments
     period: true
     capital: true
-  
+
   # Import alias enforcement
   importas:
     alias:
       - pkg: "github.com/stretchr/testify/assert"
         alias: "assert"
-      - pkg: "github.com/stretchr/testify/require"  
+      - pkg: "github.com/stretchr/testify/require"
         alias: "require"
-  
+
   # Dependency guard settings
   depguard:
     rules:
@@ -196,7 +196,7 @@ issues:
         - testpackage # Tests don't need to be in separate package
         - maintidx    # Maintainability less critical in tests
         - godoc       # Documentation less critical for test helpers
-    
+
     # Test utility directories - allow deep nesting
     - path: test/
       linters:
@@ -214,7 +214,7 @@ issues:
         - gosec       # Security checks less relevant
         - maintidx    # Maintainability less critical
         - godoc       # Documentation less critical for utilities
-    
+
     # E2E tests - moderate restrictions (keep nestif enabled for some control)
     - path: e2e/
       linters:
@@ -228,14 +228,14 @@ issues:
         - maintidx    # Maintainability less critical
         # Note: gocyclo, nestif, and gocognit are NOT excluded
         # This means e2e tests get moderate complexity restrictions
-    
+
     # Exclude generated code from all linting
     - path: ".*\\.pb\\.go$"
       linters:
         - all
     - path: ".*\\.pb\\..+\\.go$"
       linters:
-        - all  
+        - all
     - path: ".*_gen\\.go$"
       linters:
         - all
@@ -245,7 +245,7 @@ issues:
     - path: api/v1/proto/
       linters:
         - all
-        
+
     # Exclude files that depend on protobuf types until proper generation is set up
     - path: internal/conf/
       linters:
@@ -277,24 +277,24 @@ issues:
     - path: internal/data/
       linters:
         - all
-        
+
   # Exclude generated code directories and files (industry standard patterns)
   exclude-dirs:
     - api/v1/proto
-    - bazel-bin        # Bazel build outputs  
+    - bazel-bin        # Bazel build outputs
     - bazel-out        # Bazel build outputs
     - bazel-testlogs   # Bazel test outputs
     - bazel-cc-explore # Bazel workspace symlink
   exclude-files:
     - ".*\\.pb\\.go$"        # Protocol buffer generated code
-    - ".*\\.pb\\..+\\.go$"   # Protocol buffer gateway code  
+    - ".*\\.pb\\..+\\.go$"   # Protocol buffer gateway code
     - "_grpc\\.pb\\.go$"     # gRPC generated code
     - ".*_gen\\.go$"         # General generated code
     - "generated_.*\\.go$"   # Generated code prefix pattern
-  
+
   # Don't hide multiple issues on the same line
   max-same-issues: 0
-  
+
   # Don't hide issues in vendor
   skip-dirs-use-default: true
 

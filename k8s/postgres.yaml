@@ -165,8 +165,8 @@ data:
     END;
     $$ language 'plpgsql';
 
-    CREATE TRIGGER update_sensors_updated_at 
-        BEFORE UPDATE ON sensors 
+    CREATE TRIGGER update_sensors_updated_at
+        BEFORE UPDATE ON sensors
         FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
     -- Insert sample test data for development
@@ -180,7 +180,7 @@ data:
 
     -- Create view for active sensors
     CREATE OR REPLACE VIEW active_sensors AS
-    SELECT 
+    SELECT
         id,
         name,
         description,
@@ -196,7 +196,7 @@ data:
         created_at,
         updated_at,
         last_seen
-    FROM sensors 
+    FROM sensors
     WHERE status = 1
     ORDER BY last_seen DESC;
 

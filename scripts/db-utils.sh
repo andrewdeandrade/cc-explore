@@ -55,12 +55,12 @@ check_db_container() {
 exec_sql_file() {
     local sql_file="$1"
     local description="$2"
-    
+
     if [ ! -f "$sql_file" ]; then
         log_error "SQL file not found: $sql_file"
         exit 1
     fi
-    
+
     log_info "$description"
     if docker exec -i -e PGPASSWORD="$DB_PASSWORD" "$DB_CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" < "$sql_file"; then
         log_success "Completed: $description"
@@ -74,7 +74,7 @@ exec_sql_file() {
 exec_sql_command() {
     local sql_command="$1"
     local description="$2"
-    
+
     log_info "$description"
     if docker exec -i -e PGPASSWORD="$DB_PASSWORD" "$DB_CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" -c "$sql_command"; then
         log_success "Completed: $description"
@@ -96,18 +96,18 @@ case "${1:-help}" in
         check_db_container
         exec_sql_file "$PROJECT_ROOT/docker/postgres/scripts/cleanup-e2e.sql" "Cleaning database for E2E tests"
         ;;
-    
+
     "create-sample-data")
         check_db_container
         exec_sql_file "$PROJECT_ROOT/docker/postgres/scripts/sample-data.sql" "Creating sample development data"
         ;;
-    
+
     "count-sensors")
         check_db_container
         count=$(get_sensor_count)
         log_info "Current sensor count: $count"
         ;;
-    
+
     "status")
         check_db_container
         count=$(get_sensor_count)
@@ -115,7 +115,7 @@ case "${1:-help}" in
         echo "  - Container: $DB_CONTAINER (running)"
         echo "  - Sensors: $count"
         ;;
-    
+
     "reset-dev")
         check_db_container
         log_warning "This will clean the database and add sample data"
@@ -128,13 +128,13 @@ case "${1:-help}" in
             log_info "Operation cancelled"
         fi
         ;;
-    
+
     "psql")
         check_db_container
         log_info "Connecting to database (exit with \\q)"
         docker exec -it -e PGPASSWORD="$DB_PASSWORD" "$DB_CONTAINER" psql -U "$DB_USER" -d "$DB_NAME"
         ;;
-    
+
     "help"|*)
         echo "Database utilities for GridTelemetry development"
         echo ""

@@ -9,7 +9,7 @@ import (
 
 func TestSensorFilters_Structure(t *testing.T) {
 	now := time.Now()
-	
+
 	tests := []struct {
 		name    string
 		filters *SensorFilters
@@ -17,9 +17,9 @@ func TestSensorFilters_Structure(t *testing.T) {
 		{
 			name: "complete filters",
 			filters: &SensorFilters{
-				OwnerID:      "owner-123",
-				Statuses:     []SensorStatus{SensorStatusActive, SensorStatusInactive},
-				Types:        []SensorType{SensorTypeGPSTracker, SensorTypeWeatherStation},
+				OwnerID:  "owner-123",
+				Statuses: []SensorStatus{SensorStatusActive, SensorStatusInactive},
+				Types:    []SensorType{SensorTypeGPSTracker, SensorTypeWeatherStation},
 				BoundingBox: &BoundingBox{
 					Southwest: &Coordinates{Latitude: 37.0, Longitude: -123.0, Altitude: 0},
 					Northeast: &Coordinates{Latitude: 38.0, Longitude: -122.0, Altitude: 0},
@@ -41,7 +41,7 @@ func TestSensorFilters_Structure(t *testing.T) {
 			},
 		},
 		{
-			name: "empty filters",
+			name:    "empty filters",
 			filters: &SensorFilters{},
 		},
 		{
@@ -66,7 +66,7 @@ func TestSensorFilters_Structure(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			assert.NotNil(t, tt.filters)
-			
+
 			// Type-check all fields
 			assert.IsType(t, "", tt.filters.OwnerID)
 			assert.IsType(t, []SensorStatus{}, tt.filters.Statuses)
@@ -153,7 +153,7 @@ func TestSensorFilters_StatusesSlice(t *testing.T) {
 			filters := &SensorFilters{
 				Statuses: tt.statuses,
 			}
-			
+
 			assert.Equal(t, tt.expectedLength, len(filters.Statuses))
 			assert.Equal(t, tt.expectedContent, filters.Statuses)
 		})
@@ -218,7 +218,7 @@ func TestSensorFilters_TypesSlice(t *testing.T) {
 			filters := &SensorFilters{
 				Types: tt.types,
 			}
-			
+
 			assert.Equal(t, tt.expectedLength, len(filters.Types))
 			assert.Equal(t, tt.expectedContent, filters.Types)
 		})
@@ -227,10 +227,10 @@ func TestSensorFilters_TypesSlice(t *testing.T) {
 
 func TestSensorFilters_BoundingBoxField(t *testing.T) {
 	tests := []struct {
-		name               string
-		boundingBox        *BoundingBox
-		expectValid        bool
-		expectNotNil       bool
+		name         string
+		boundingBox  *BoundingBox
+		expectValid  bool
+		expectNotNil bool
 	}{
 		{
 			name: "valid bounding box",
@@ -242,10 +242,10 @@ func TestSensorFilters_BoundingBoxField(t *testing.T) {
 			expectNotNil: true,
 		},
 		{
-			name:               "nil bounding box",
-			boundingBox:        nil,
-			expectValid:        true,
-			expectNotNil:       false,
+			name:         "nil bounding box",
+			boundingBox:  nil,
+			expectValid:  true,
+			expectNotNil: false,
 		},
 		{
 			name: "bounding box with nil coordinates",
@@ -263,7 +263,7 @@ func TestSensorFilters_BoundingBoxField(t *testing.T) {
 			filters := &SensorFilters{
 				BoundingBox: tt.boundingBox,
 			}
-			
+
 			if tt.expectNotNil {
 				assert.NotNil(t, filters.BoundingBox)
 				if tt.expectValid {
@@ -279,39 +279,39 @@ func TestSensorFilters_BoundingBoxField(t *testing.T) {
 
 func TestSensorFilters_PaginationFields(t *testing.T) {
 	tests := []struct {
-		name              string
-		pageSize          int32
-		pageToken         string
-		expectValidSize   bool
-		expectValidToken  bool
+		name             string
+		pageSize         int32
+		pageToken        string
+		expectValidSize  bool
+		expectValidToken bool
 	}{
 		{
-			name:              "valid pagination",
-			pageSize:          50,
-			pageToken:         "eyJpZCI6IjEyMyJ9",
-			expectValidSize:   true,
-			expectValidToken:  true,
+			name:             "valid pagination",
+			pageSize:         50,
+			pageToken:        "eyJpZCI6IjEyMyJ9",
+			expectValidSize:  true,
+			expectValidToken: true,
 		},
 		{
-			name:              "zero page size",
-			pageSize:          0,
-			pageToken:         "",
-			expectValidSize:   true, // Zero is valid (means no limit or default)
-			expectValidToken:  true, // Empty token is valid (first page)
+			name:             "zero page size",
+			pageSize:         0,
+			pageToken:        "",
+			expectValidSize:  true, // Zero is valid (means no limit or default)
+			expectValidToken: true, // Empty token is valid (first page)
 		},
 		{
-			name:              "negative page size",
-			pageSize:          -10,
-			pageToken:         "token",
-			expectValidSize:   false, // Negative page size should be invalid
-			expectValidToken:  true,
+			name:             "negative page size",
+			pageSize:         -10,
+			pageToken:        "token",
+			expectValidSize:  false, // Negative page size should be invalid
+			expectValidToken: true,
 		},
 		{
-			name:              "large page size",
-			pageSize:          1000,
-			pageToken:         "large-page-token",
-			expectValidSize:   true,
-			expectValidToken:  true,
+			name:             "large page size",
+			pageSize:         1000,
+			pageToken:        "large-page-token",
+			expectValidSize:  true,
+			expectValidToken: true,
 		},
 	}
 
@@ -321,10 +321,10 @@ func TestSensorFilters_PaginationFields(t *testing.T) {
 				PageSize:  tt.pageSize,
 				PageToken: tt.pageToken,
 			}
-			
+
 			assert.Equal(t, tt.pageSize, filters.PageSize)
 			assert.Equal(t, tt.pageToken, filters.PageToken)
-			
+
 			if tt.expectValidSize {
 				assert.GreaterOrEqual(t, filters.PageSize, int32(0))
 			}
@@ -334,10 +334,10 @@ func TestSensorFilters_PaginationFields(t *testing.T) {
 
 func TestSensorFilters_SortingFields(t *testing.T) {
 	tests := []struct {
-		name           string
-		sortBy         string
-		sortOrder      SortOrder
-		expectValidBy  bool
+		name             string
+		sortBy           string
+		sortOrder        SortOrder
+		expectValidBy    bool
 		expectValidOrder bool
 	}{
 		{
@@ -383,10 +383,10 @@ func TestSensorFilters_SortingFields(t *testing.T) {
 				SortBy:    tt.sortBy,
 				SortOrder: tt.sortOrder,
 			}
-			
+
 			assert.Equal(t, tt.sortBy, filters.SortBy)
 			assert.Equal(t, tt.sortOrder, filters.SortOrder)
-			
+
 			// Verify sort order is within valid range
 			assert.GreaterOrEqual(t, int32(filters.SortOrder), int32(0))
 			assert.LessOrEqual(t, int32(filters.SortOrder), int32(2))
@@ -401,7 +401,7 @@ func TestSensorListResult_Structure(t *testing.T) {
 		Type: SensorTypeGPSTracker,
 	}
 	sensor2 := &Sensor{
-		ID:   "sensor-2", 
+		ID:   "sensor-2",
 		Name: "Sensor Two",
 		Type: SensorTypeWeatherStation,
 	}
@@ -451,16 +451,16 @@ func TestSensorListResult_Structure(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			assert.NotNil(t, tt.result)
-			
+
 			// Type-check all fields
 			assert.IsType(t, []*Sensor{}, tt.result.Sensors)
 			assert.IsType(t, "", tt.result.NextPageToken)
 			assert.IsType(t, int64(0), tt.result.TotalCount)
 			assert.IsType(t, false, tt.result.HasMore)
-			
+
 			// Validate constraints
 			assert.GreaterOrEqual(t, tt.result.TotalCount, int64(0))
-			
+
 			// If sensors are present, validate they're not nil
 			if tt.result.Sensors != nil {
 				for i, sensor := range tt.result.Sensors {
@@ -473,10 +473,10 @@ func TestSensorListResult_Structure(t *testing.T) {
 
 func TestSensorListResult_ConsistencyChecks(t *testing.T) {
 	tests := []struct {
-		name              string
-		result            *SensorListResult
-		expectConsistent  bool
-		description       string
+		name             string
+		result           *SensorListResult
+		expectConsistent bool
+		description      string
 	}{
 		{
 			name: "consistent result with hasMore true",
@@ -527,11 +527,11 @@ func TestSensorListResult_ConsistencyChecks(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result := tt.result
-			
+
 			// Basic structure validation
 			assert.NotNil(t, result)
 			assert.GreaterOrEqual(t, result.TotalCount, int64(0))
-			
+
 			// Check consistency patterns
 			if tt.expectConsistent {
 				if len(result.Sensors) == 0 && result.TotalCount == 0 {
@@ -539,7 +539,7 @@ func TestSensorListResult_ConsistencyChecks(t *testing.T) {
 					assert.Empty(t, result.NextPageToken, "empty result should not have next token")
 					assert.False(t, result.HasMore, "empty result should not have more data")
 				}
-				
+
 				if result.HasMore {
 					// If there's more data, total count should be greater than current sensors
 					assert.Greater(t, result.TotalCount, int64(len(result.Sensors)),

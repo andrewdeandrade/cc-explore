@@ -11,7 +11,7 @@ CREATE INDEX IF NOT EXISTS idx_sensors_tenancy ON sensors (tenancy);
 CREATE INDEX IF NOT EXISTS idx_sensors_tenancy_owner ON sensors (tenancy, owner_id);
 
 -- Create composite index for tenancy + active sensors
-CREATE INDEX IF NOT EXISTS idx_sensors_tenancy_active ON sensors (tenancy, created_at DESC) 
+CREATE INDEX IF NOT EXISTS idx_sensors_tenancy_active ON sensors (tenancy, created_at DESC)
 WHERE deleted_at IS NULL AND status = 'active';
 
 -- Enable Row Level Security on sensors table
@@ -26,7 +26,7 @@ CREATE POLICY production_sensors_policy ON sensors
 
 -- Create RLS policy for test tenancy isolation (each test tenant sees only its data)
 CREATE POLICY test_sensors_policy ON sensors
-    FOR ALL 
+    FOR ALL
     TO PUBLIC
     USING (tenancy = current_setting('app.current_tenancy', true))
     WITH CHECK (tenancy = current_setting('app.current_tenancy', true));
@@ -72,16 +72,16 @@ DECLARE
 BEGIN
     -- Get current tenancy from session
     current_tenancy := get_current_tenancy();
-    
+
     IF current_tenancy IS NULL OR current_tenancy = '' THEN
         RAISE EXCEPTION 'Tenancy is required for all operations. Set tenancy using set_tenancy_context()';
     END IF;
-    
+
     -- For INSERT/UPDATE, ensure the row has the correct tenancy
     IF TG_OP = 'INSERT' OR TG_OP = 'UPDATE' THEN
         NEW.tenancy = current_tenancy;
     END IF;
-    
+
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
@@ -96,7 +96,7 @@ CREATE TRIGGER enforce_tenancy_sensors
 -- Update existing views to be tenancy-aware (drop first to avoid column order conflicts)
 DROP VIEW IF EXISTS active_sensors;
 CREATE VIEW active_sensors AS
-SELECT 
+SELECT
     id,
     name,
     description,
@@ -114,13 +114,13 @@ SELECT
     owner_id,
     tenancy,
     ST_AsGeoJSON(location) as location_geojson
-FROM sensors 
+FROM sensors
 WHERE deleted_at IS NULL AND status = 'active';
 
 -- Update sensor statistics view to be tenancy-aware
 DROP VIEW IF EXISTS sensor_statistics;
 CREATE VIEW sensor_statistics AS
-SELECT 
+SELECT
     tenancy,
     COUNT(*) as total_sensors,
     COUNT(*) FILTER (WHERE status = 'active') as active_sensors,
@@ -145,11 +145,11 @@ BEGIN
     IF tenancy_pattern NOT LIKE 'testing/%' THEN
         RAISE EXCEPTION 'Can only cleanup test tenancies matching pattern testing/%%';
     END IF;
-    
+
     -- Delete all sensors for test tenancies matching pattern
     DELETE FROM sensors WHERE tenancy LIKE tenancy_pattern;
     GET DIAGNOSTICS deleted_count = ROW_COUNT;
-    
+
     RAISE NOTICE 'Cleaned up % sensors for tenancy pattern %', deleted_count, tenancy_pattern;
 END;
 $$ LANGUAGE plpgsql;
@@ -159,10 +159,10 @@ CREATE OR REPLACE FUNCTION list_tenancies()
 RETURNS TABLE(tenancy text, sensor_count bigint, tenancy_type text) AS $$
 BEGIN
     RETURN QUERY
-    SELECT 
+    SELECT
         s.tenancy,
         COUNT(*) as sensor_count,
-        CASE 
+        CASE
             WHEN s.tenancy = 'production' THEN 'production'
             WHEN s.tenancy LIKE 'testing/%' THEN 'testing'
             ELSE 'unknown'

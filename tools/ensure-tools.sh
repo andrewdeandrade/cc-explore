@@ -9,8 +9,7 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOOLS_BIN_DIR="$SCRIPT_DIR/bin"
 
-# Colors for output  
-RED='\033[0;31m'
+# Colors for output
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
@@ -31,69 +30,69 @@ print_warning() {
 # Check if a tool exists in our local tools/bin directory or globally
 tool_exists() {
     local tool_name="$1"
-    
+
     # First check local tools/bin directory
     if [[ -x "$TOOLS_BIN_DIR/$tool_name" ]]; then
         return 0
     fi
-    
+
     # Then check if it's available globally
     if command -v "$tool_name" &> /dev/null; then
         return 0
     fi
-    
+
     return 1
 }
 
 # Get the path to a tool (local first, then global)
 get_tool_path() {
     local tool_name="$1"
-    
-    # First check local tools/bin directory  
+
+    # First check local tools/bin directory
     if [[ -x "$TOOLS_BIN_DIR/$tool_name" ]]; then
         echo "$TOOLS_BIN_DIR/$tool_name"
         return 0
     fi
-    
+
     # Then check if it's available globally
     if command -v "$tool_name" &> /dev/null; then
         command -v "$tool_name"
         return 0
     fi
-    
+
     return 1
 }
 
 # Check all required tools
 check_tools() {
     local missing_tools=()
-    
+
     # Go-based tools
     local go_tools=("golangci-lint" "gosec" "gocovsh" "go-carpet" "buildifier")
-    
+
     for tool in "${go_tools[@]}"; do
         if ! tool_exists "$tool"; then
             missing_tools+=("$tool")
         fi
     done
-    
+
     # Non-Go tools (optional - warn if missing)
     local optional_tools=("gitleaks" "shellcheck" "genhtml")
     local missing_optional=()
-    
+
     for tool in "${optional_tools[@]}"; do
         if ! tool_exists "$tool"; then
             missing_optional+=("$tool")
         fi
     done
-    
+
     # Install missing Go tools automatically
     if [[ ${#missing_tools[@]} -gt 0 ]]; then
         print_status "Missing required tools: ${missing_tools[*]}"
         print_status "Installing missing tools..."
         "$SCRIPT_DIR/install-tools.sh"
     fi
-    
+
     # Warn about missing optional tools
     if [[ ${#missing_optional[@]} -gt 0 ]]; then
         print_warning "Optional tools not found: ${missing_optional[*]}"
@@ -104,7 +103,7 @@ check_tools() {
 # Export tool paths for use by build scripts
 export_tool_paths() {
     local tools=("golangci-lint" "gosec" "gocovsh" "go-carpet" "buildifier" "gitleaks" "shellcheck" "genhtml")
-    
+
     for tool in "${tools[@]}"; do
         if tool_path=$(get_tool_path "$tool"); then
             # Export for use by calling scripts

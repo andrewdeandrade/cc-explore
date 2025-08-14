@@ -42,7 +42,7 @@ print_error() {
 DB_HOST="${DB_HOST:-localhost}"
 DB_PORT="${DB_PORT:-5432}"
 DB_NAME="${POSTGRES_DB:-gridtelemetry}"
-# Use administrative user for E2E database setup  
+# Use administrative user for E2E database setup
 DB_USER="${POSTGRES_ADMIN_USER:-gridtelemetry_admin}"
 DB_PASSWORD="${POSTGRES_ADMIN_PASSWORD:-}"
 
@@ -58,7 +58,7 @@ wait_for_database() {
     print_status "Waiting for PostgreSQL to be ready..."
     local max_attempts=30
     local attempt=1
-    
+
     while ! PGPASSWORD="$DB_PASSWORD" "$PSQL_CMD" -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -c "SELECT 1;" >/dev/null 2>&1; do
         if [ $attempt -ge $max_attempts ]; then
             print_error "Database not ready after $max_attempts attempts"
@@ -68,14 +68,14 @@ wait_for_database() {
         sleep 2
         ((attempt++))
     done
-    
+
     print_success "Database is ready"
 }
 
 # Clean existing test data
 setup_clean_database() {
     print_status "Cleaning existing test data..."
-    
+
     # Clean existing test data, but preserve schema (which is created by init scripts)
     # Use production tenancy for E2E setup to access all test tenancy data
     PGPASSWORD="$DB_PASSWORD" "$PSQL_CMD" -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" << 'EOF'
@@ -87,7 +87,7 @@ DELETE FROM sensors WHERE metadata->>'environment' = 'e2e';
 DELETE FROM sensors WHERE tenancy LIKE 'testing/%';
 
 -- Verify that schema exists and is accessible
-SELECT COUNT(*) as table_count FROM information_schema.tables 
+SELECT COUNT(*) as table_count FROM information_schema.tables
 WHERE table_schema = 'public' AND table_name = 'sensors';
 EOF
 
@@ -102,7 +102,7 @@ EOF
 # Insert test data for E2E tests
 insert_test_data() {
     print_status "Inserting test data for E2E tests..."
-    
+
     # Note: With the new tenancy system, test data will be created automatically by the tenancy-aware
     # test client during test execution. Each test run gets its own isolated tenancy context.
     # We no longer need to pre-populate test data in the database setup phase.
@@ -113,30 +113,30 @@ insert_test_data() {
 # Verify database setup
 verify_setup() {
     print_status "Verifying database setup..."
-    
+
     # Verify database schema and RLS are working
     PGPASSWORD="$DB_PASSWORD" "$PSQL_CMD" -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" << 'EOF'
 -- Set production tenancy to verify RLS is working
 SELECT set_tenancy_context('production');
 
 -- Verify tenancy functions exist and work
-SELECT 'Tenancy functions verified' as status WHERE 
+SELECT 'Tenancy functions verified' as status WHERE
     EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'set_tenancy_context') AND
     EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'get_current_tenancy') AND
     get_current_tenancy() = 'production';
 
 -- Verify sensors table has tenancy column and RLS is enabled
-SELECT 'RLS enabled and tenancy column exists' as status 
-FROM pg_class c 
-JOIN pg_attribute a ON a.attrelid = c.oid 
-WHERE c.relname = 'sensors' 
-AND a.attname = 'tenancy' 
+SELECT 'RLS enabled and tenancy column exists' as status
+FROM pg_class c
+JOIN pg_attribute a ON a.attrelid = c.oid
+WHERE c.relname = 'sensors'
+AND a.attname = 'tenancy'
 AND c.relrowsecurity = true;
 
 -- Test creating and reading a test sensor to verify RLS works
 INSERT INTO sensors (id, name, description, type, location, owner_id, metadata, status, tenancy) VALUES
-(gen_random_uuid(), 'RLS_Test_Sensor', 'Test sensor for RLS verification', 'gps_tracker', 
- ST_SetSRID(ST_MakePoint(-122.4194, 37.7749), 4326), 'rls-test-owner', 
+(gen_random_uuid(), 'RLS_Test_Sensor', 'Test sensor for RLS verification', 'gps_tracker',
+ ST_SetSRID(ST_MakePoint(-122.4194, 37.7749), 4326), 'rls-test-owner',
  '{"test": true, "rls_verification": true}', 'active', 'production');
 
 -- Verify we can read the sensor we just created
@@ -171,7 +171,7 @@ setup_postgresql_client() {
         "/usr/local/bin/psql"
         "psql"
     )
-    
+
     for psql_path in "${psql_paths[@]}"; do
         if command -v "$psql_path" >/dev/null 2>&1; then
             export PSQL_CMD="$psql_path"
@@ -179,7 +179,7 @@ setup_postgresql_client() {
             return 0
         fi
     done
-    
+
     print_error "PostgreSQL client (psql) not found in common locations"
     print_status "Please install PostgreSQL client:"
     print_status "  macOS: brew install postgresql"
@@ -191,14 +191,14 @@ setup_postgresql_client() {
 # Main execution
 main() {
     print_status "Starting E2E database setup..."
-    
+
     setup_postgresql_client
-    
+
     wait_for_database
     setup_clean_database
-    insert_test_data  
+    insert_test_data
     verify_setup
-    
+
     print_success "E2E database setup completed successfully!"
     print_status "Database is ready for E2E testing with clean state"
 }

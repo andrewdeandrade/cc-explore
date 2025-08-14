@@ -109,12 +109,12 @@ func TestNewValidationError(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			err := NewValidationError(tt.message)
-			
+
 			assert.NotNil(t, err)
 			assert.Equal(t, tt.expectedCode, err.Code)
 			assert.Equal(t, tt.expectedMessage, err.Message)
 			assert.Equal(t, tt.expectedType, err.Type)
-			
+
 			// Verify it implements error interface properly
 			errorString := err.Error()
 			assert.Contains(t, errorString, tt.expectedType)
@@ -170,12 +170,12 @@ func TestNewBusinessError(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			err := NewBusinessError(tt.code, tt.message)
-			
+
 			assert.NotNil(t, err)
 			assert.Equal(t, tt.expectedCode, err.Code)
 			assert.Equal(t, tt.expectedMessage, err.Message)
 			assert.Equal(t, tt.expectedType, err.Type)
-			
+
 			// Verify error formatting
 			errorString := err.Error()
 			assert.Contains(t, errorString, tt.expectedType)
@@ -231,12 +231,12 @@ func TestNewGenericError(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			err := NewGenericError(tt.code, tt.message)
-			
+
 			assert.NotNil(t, err)
 			assert.Equal(t, tt.expectedCode, err.Code)
 			assert.Equal(t, tt.expectedMessage, err.Message)
 			assert.Equal(t, tt.expectedType, err.Type)
-			
+
 			// Verify error formatting
 			errorString := err.Error()
 			assert.Contains(t, errorString, tt.expectedType)
@@ -249,10 +249,10 @@ func TestNewGenericError(t *testing.T) {
 // TestPredefinedSensorErrors tests the predefined sensor error variables
 func TestPredefinedSensorErrors(t *testing.T) {
 	tests := []struct {
-		name     string
-		error    *BusinessError
-		code     string
-		message  string
+		name    string
+		error   *BusinessError
+		code    string
+		message string
 	}{
 		{
 			name:    "ErrSensorNotFound",
@@ -310,7 +310,7 @@ func TestPredefinedSensorErrors(t *testing.T) {
 			assert.Equal(t, tt.code, tt.error.Code)
 			assert.Equal(t, tt.message, tt.error.Message)
 			assert.Equal(t, "BUSINESS", tt.error.Type)
-			
+
 			// Verify the error implements the error interface properly
 			errorString := tt.error.Error()
 			assert.Contains(t, errorString, "BUSINESS")
@@ -345,11 +345,11 @@ func TestBusinessErrorImplementsError(t *testing.T) {
 			// Verify it can be used as error interface
 			var err error = tt.error
 			assert.NotNil(t, err)
-			
+
 			// Verify Error() method returns non-empty string
 			errorString := err.Error()
 			assert.NotEmpty(t, errorString)
-			assert.True(t, len(errorString) > 0)
+			assert.True(t, errorString != "")
 		})
 	}
 }
@@ -357,17 +357,17 @@ func TestBusinessErrorImplementsError(t *testing.T) {
 // TestErrorFormatConsistency verifies all error types follow consistent formatting
 func TestErrorFormatConsistency(t *testing.T) {
 	tests := []struct {
-		name     string
-		error    *BusinessError
-		hasType  string
-		hasCode  string
-		hasMsg   string
+		name    string
+		error   *BusinessError
+		hasType string
+		hasCode string
+		hasMsg  string
 	}{
 		{
 			name:    "validation error format",
 			error:   NewValidationError("test message"),
 			hasType: "VALIDATION",
-			hasCode: "VALIDATION_ERROR", 
+			hasCode: "VALIDATION_ERROR",
 			hasMsg:  "test message",
 		},
 		{
@@ -389,12 +389,12 @@ func TestErrorFormatConsistency(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			errorString := tt.error.Error()
-			
+
 			// Verify format: [TYPE] CODE: MESSAGE
 			assert.True(t, strings.HasPrefix(errorString, "["+tt.hasType+"]"))
 			assert.Contains(t, errorString, tt.hasCode)
 			assert.Contains(t, errorString, tt.hasMsg)
-			
+
 			// Verify structure with regex-like checks
 			parts := strings.Split(errorString, ": ")
 			assert.GreaterOrEqual(t, len(parts), 2, "Error should have TYPE] CODE: MESSAGE format")

@@ -4,7 +4,7 @@ This is a Claude Code prompt that new team members can use to set up their local
 
 ## Usage Instructions
 
-1. Open Claude Code (claude.ai/code) 
+1. Open Claude Code (claude.ai/code)
 2. Navigate to this repository
 3. Copy and paste the prompt below into Claude Code
 4. Follow the interactive setup process
@@ -16,7 +16,7 @@ I'm setting up the GridTelemetry development environment. This is a Go microserv
 
 **Core Technologies:**
 - Go 1.21+ with go-kratos framework
-- Bazel build system (replacing Make)  
+- Bazel build system (replacing Make)
 - PostgreSQL 15+ with PostGIS extension
 - Docker and Docker Compose
 - gRPC with Envoy proxy for HTTP translation
@@ -70,13 +70,13 @@ Please start by checking what's already installed on my system and then guide me
 
 The Claude Code prompt will:
 
-✅ **Detect your system** - OS, package manager, architecture  
-✅ **Inventory existing tools** - Check versions and compatibility  
-✅ **Install missing dependencies** - Using appropriate package managers  
-✅ **Configure development environment** - Set up paths, configs, etc.  
-✅ **Verify installation** - Test each tool and the complete project build  
-✅ **Troubleshoot issues** - Solve problems that arise during setup  
-✅ **Provide next steps** - Guide you through first project commands  
+✅ **Detect your system** - OS, package manager, architecture
+✅ **Inventory existing tools** - Check versions and compatibility
+✅ **Install missing dependencies** - Using appropriate package managers
+✅ **Configure development environment** - Set up paths, configs, etc.
+✅ **Verify installation** - Test each tool and the complete project build
+✅ **Troubleshoot issues** - Solve problems that arise during setup
+✅ **Provide next steps** - Guide you through first project commands
 
 ## Benefits Over Shell Scripts
 

@@ -33,58 +33,58 @@ mkdir -p "$SSL_DIR"
 
 main() {
     print_status "Generating PostgreSQL SSL certificates for development..."
-    
+
     # Generate CA private key
     print_status "Generating Certificate Authority (CA) private key..."
     openssl genrsa -out "$SSL_DIR/ca-key.pem" 4096
-    
+
     # Generate CA certificate
     print_status "Generating CA certificate..."
     openssl req -new -x509 -key "$SSL_DIR/ca-key.pem" -days 365 -out "$SSL_DIR/ca-cert.pem" \
         -subj "/C=US/ST=Development/L=Local/O=GridTelemetry/OU=Development/CN=GridTelemetry-CA"
-    
+
     # Generate server private key
     print_status "Generating PostgreSQL server private key..."
     openssl genrsa -out "$SSL_DIR/server-key.pem" 4096
-    
+
     # Generate server certificate signing request
     print_status "Generating server certificate signing request..."
     openssl req -new -key "$SSL_DIR/server-key.pem" -out "$SSL_DIR/server-req.pem" \
         -subj "/C=US/ST=Development/L=Local/O=GridTelemetry/OU=Development/CN=postgres"
-    
+
     # Generate server certificate signed by CA
     print_status "Generating server certificate signed by CA..."
     openssl x509 -req -in "$SSL_DIR/server-req.pem" -CA "$SSL_DIR/ca-cert.pem" \
         -CAkey "$SSL_DIR/ca-key.pem" -CAcreateserial -out "$SSL_DIR/server-cert.pem" \
         -days 365 -extensions v3_req
-    
+
     # Generate client private key
     print_status "Generating client private key..."
     openssl genrsa -out "$SSL_DIR/client-key.pem" 4096
-    
+
     # Generate client certificate signing request
     print_status "Generating client certificate signing request..."
     openssl req -new -key "$SSL_DIR/client-key.pem" -out "$SSL_DIR/client-req.pem" \
         -subj "/C=US/ST=Development/L=Local/O=GridTelemetry/OU=Development/CN=gridtelemetry"
-    
+
     # Generate client certificate signed by CA
     print_status "Generating client certificate signed by CA..."
     openssl x509 -req -in "$SSL_DIR/client-req.pem" -CA "$SSL_DIR/ca-cert.pem" \
         -CAkey "$SSL_DIR/ca-key.pem" -CAcreateserial -out "$SSL_DIR/client-cert.pem" \
         -days 365 -extensions v3_req
-    
+
     # Set appropriate permissions
     print_status "Setting appropriate file permissions..."
     chmod 600 "$SSL_DIR"/*-key.pem
     chmod 644 "$SSL_DIR"/*-cert.pem "$SSL_DIR"/ca-cert.pem
-    
+
     # Clean up temporary files
     rm -f "$SSL_DIR"/*-req.pem "$SSL_DIR"/ca-cert.srl
-    
+
     print_success "SSL certificates generated successfully!"
     print_status "Files created in $SSL_DIR:"
     ls -la "$SSL_DIR"
-    
+
     print_warning "DEVELOPMENT CERTIFICATES - NOT FOR PRODUCTION USE"
     print_status "These self-signed certificates are suitable for development only."
     print_status "For production, use certificates from a trusted Certificate Authority."

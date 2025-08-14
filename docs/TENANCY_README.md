@@ -14,7 +14,7 @@ client, err := endpoints.NewFakeSensorClientForTest(logger)
 ```
 
 **After:**
-```go  
+```go
 client, err := endpoints.NewTenancyAwareFakeSensorClientForTest(t, logger)
 ```
 
@@ -66,7 +66,7 @@ Unique ID    Auto Injection        W3C Baggage Format    Context Validation   Ro
 
 - **🔑 Unique Tenancy IDs**: Each test gets a cryptographically unique ID
 - **📡 W3C Baggage Headers**: Standard context propagation across HTTP/gRPC
-- **🛡️ PostgreSQL RLS**: Database-level row security for complete isolation  
+- **🛡️ PostgreSQL RLS**: Database-level row security for complete isolation
 - **🔍 Transparent Integration**: No changes needed to existing test logic
 - **📊 Enhanced Logging**: Automatic tenancy context in all log messages
 
@@ -88,12 +88,12 @@ Unique ID    Auto Injection        W3C Baggage Format    Context Validation   Ro
 func TestSpatialQueries(t *testing.T) {
     logger, _ := zap.NewProduction()
     endpoints := pkg.NewDefaultE2ETestEndpoints()
-    
+
     // Tenancy-aware client with automatic isolation
     client, err := endpoints.NewTenancyAwareFakeSensorClientForTest(t, logger)
     require.NoError(t, err)
     defer client.Close()
-    
+
     logger.Info("Test initialized with tenancy",
         zap.String("tenancy", client.GetTenancy()),
         zap.String("test_name", client.GetTestName()))
@@ -114,16 +114,16 @@ func TestSpatialQueries(t *testing.T) {
 func TestSensorCRUD(t *testing.T) {
     client, err := endpoints.NewTenancyAwareFakeSensorClientForTest(t, logger)
     require.NoError(t, err)
-    
+
     // Create sensor via HTTP - automatically includes tenancy headers
     createReq := HTTPSensorRequest{
         Name:     "test-sensor",
         Location: HTTPLocation{Latitude: 37.7749, Longitude: -122.4194},
     }
-    
+
     created, err := client.CreateSensorHTTP(ctx, createReq)
     require.NoError(t, err)
-    
+
     // Get sensor - isolated to this test's tenancy
     retrieved, err := client.GetSensorHTTP(ctx, created.UUID)
     require.NoError(t, err)
@@ -189,7 +189,7 @@ Error: connection refused
 - [ ] Replace `NewFakeSensorClientForTest(logger)` with `NewTenancyAwareFakeSensorClientForTest(t, logger)`
 - [ ] Add tenancy logging: `zap.String("tenancy", client.GetTenancy())`
 - [ ] Update test names to use valid formats (no spaces)
-- [ ] Test compilation: `./build.sh build`  
+- [ ] Test compilation: `./build.sh build`
 - [ ] Test execution: `./build.sh test --target //e2e/tests:your_test`
 - [ ] Verify tenancy appears in logs
 - [ ] Confirm test isolation working
@@ -238,7 +238,7 @@ Error: connection refused
 - **Enhanced Debugging**: Automatic tenancy context in all logs
 - **Parallel Execution**: Tests can run safely in parallel
 
-### For System Reliability  
+### For System Reliability
 - **Database Security**: RLS provides mandatory isolation at DB level
 - **Context Propagation**: W3C standard ensures reliable context flow
 - **Error Handling**: Clear error messages for tenancy issues

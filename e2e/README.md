@@ -14,7 +14,7 @@ This guide helps developers set up and work with the complete GridTelemetry deve
 # ✅ Provides clickable dashboard links
 # ✅ Ready-to-copy database connection strings
 
-# 2. Fast iterative testing (10x faster - no Docker operations)  
+# 2. Fast iterative testing (10x faster - no Docker operations)
 ./e2e/run_tests.sh test-only          # Quick test run (~10 seconds)
 ./e2e/run_tests.sh test-only --verbose # Debug with detailed output
 # Edit code, re-run test-only as needed - services stay running
@@ -28,11 +28,11 @@ This guide helps developers set up and work with the complete GridTelemetry deve
 ```
 
 **Services Started with Enhanced Credentials:**
-- **🔗 GridTelemetry API**: 
+- **🔗 GridTelemetry API**:
   - HTTP: http://localhost:8000 (health, metrics endpoints)
   - gRPC: localhost:9000 *[Real service implementation]*
 - **📊 Grafana**: http://localhost:3000 (admin/[password shown] with direct dashboard links)
-- **🗄️ PostgreSQL + PostGIS**: localhost:5432 (connection string provided)  
+- **🗄️ PostgreSQL + PostGIS**: localhost:5432 (connection string provided)
 - **🗃️ Adminer**: Pre-filled database connection URL
 - **📈 Prometheus**: Targets and service discovery links
 - **🔍 Jaeger**: Distributed tracing interface
@@ -54,7 +54,7 @@ This guide helps developers set up and work with the complete GridTelemetry deve
 
 ### Grafana Dashboard (Recommended)
 
-**Access:** http://localhost:3000  
+**Access:** http://localhost:3000
 **Login:** admin / [password shown in docker-up output]
 > ✅ **Auto-Fix**: Login issues are automatically resolved during startup
 
@@ -64,7 +64,7 @@ This guide helps developers set up and work with the complete GridTelemetry deve
 
 **Unified Monitoring:**
 - GridTelemetry service metrics (requests, latency, errors) - http://localhost:8000/metrics
-- Host system metrics (CPU, memory, disk) - http://localhost:9100/metrics  
+- Host system metrics (CPU, memory, disk) - http://localhost:9100/metrics
 - PostgreSQL database metrics
 - Kafka message throughput
 - System resource utilization with percentile filtering
@@ -120,7 +120,7 @@ The real GridTelemetry service (not a mock) produces structured JSON logs to Kaf
 ./e2e/run_tests.sh logs-follow --level=error
 ./e2e/run_tests.sh logs-follow --level=warn
 
-# Filter by service component  
+# Filter by service component
 ./e2e/run_tests.sh logs-follow --service=database
 ./e2e/run_tests.sh logs-follow --service=gridtelemetry
 
@@ -148,7 +148,7 @@ The service uses optimized log levels to reduce production noise while maintaini
 - Error conditions and significant events
 
 **DEBUG Level (Development/Troubleshooting):**
-- `service_running` - Heartbeat/health status messages  
+- `service_running` - Heartbeat/health status messages
 - `database_connected` - Database connection events
 - `metrics_exported` - Prometheus metrics scraping
 - `health_check` - Health check endpoint calls
@@ -170,7 +170,7 @@ docker-compose -f docker/docker-compose.yaml logs -f gridtelemetry-service | gre
 # Business metrics monitoring (data pipeline health - only when sensors exist)
 docker-compose -f docker/docker-compose.yaml logs -f gridtelemetry-service | grep '"msg":"sensors_processed"'
 
-# Filter out routine operational noise  
+# Filter out routine operational noise
 docker-compose -f docker/docker-compose.yaml logs -f gridtelemetry-service | grep -v -E '"msg":"(service_running|health_check)"'
 ```
 
@@ -205,7 +205,7 @@ docker-compose -f docker/docker-compose.yaml logs -f
 # Deep dive into specific service logs
 docker-compose -f docker/docker-compose.yaml logs -f gridtelemetry-service
 
-# Check database queries and spatial operations  
+# Check database queries and spatial operations
 docker-compose -f docker/docker-compose.yaml logs -f postgres
 
 # Monitor message production/consumption
@@ -225,7 +225,7 @@ The database starts completely clean with no sample data to ensure reliable E2E 
 # Clean database for E2E tests (removes all sensors)
 ./scripts/db-utils.sh cleanup-e2e
 
-# Create sample data for development (50 sensors)  
+# Create sample data for development (50 sensors)
 ./scripts/db-utils.sh create-sample-data
 
 # Reset to development state (clean + sample data)
@@ -249,7 +249,7 @@ The database starts completely clean with no sample data to ensure reliable E2E 
    ```
 
 2. **Development with Sample Data** - Services with 50 sample sensors
-   ```bash  
+   ```bash
    ./build.sh docker-up
    ./scripts/db-utils.sh create-sample-data
    # Database has 50 sample sensors for development
@@ -283,7 +283,7 @@ GridTelemetry uses a **robust fake** approach for comprehensive testing:
 ### Testing Levels
 
 1. **Unit Tests** - Test individual components in isolation (may use mocks/stubs)
-2. **Integration Tests** - Test component interactions (real database, real services)  
+2. **Integration Tests** - Test component interactions (real database, real services)
 3. **E2E Tests** - Complete workflows using FakeSensor test doubles against real service
 4. **Simulation Tests** - Long-running "world" simulation with multiple FakeSensors sending data
 
@@ -322,7 +322,7 @@ GridTelemetry uses a **robust fake** approach for comprehensive testing:
 ```bash
 # With automatic environment management
 ./e2e/run_tests.sh lifecycle    # Sensor CRUD operations
-./e2e/run_tests.sh spatial      # PostGIS spatial queries  
+./e2e/run_tests.sh spatial      # PostGIS spatial queries
 ./e2e/run_tests.sh errors       # Error handling scenarios
 
 # Fast versions (services already running)
@@ -334,7 +334,7 @@ GridTelemetry uses a **robust fake** approach for comprehensive testing:
 
 ```bash
 ./e2e/run_tests.sh setup        # Start services only (no tests)
-./e2e/run_tests.sh cleanup      # Stop services only  
+./e2e/run_tests.sh cleanup      # Stop services only
 ./e2e/run_tests.sh status       # Check service health
 ```
 
@@ -344,7 +344,7 @@ GridTelemetry uses a **robust fake** approach for comprehensive testing:
 # Terminal 1: Start environment and run tests
 ./e2e/run_tests.sh run --no-cleanup
 
-# Terminal 2: Watch structured logs during testing  
+# Terminal 2: Watch structured logs during testing
 ./e2e/run_tests.sh logs-follow --service=gridtelemetry
 
 # Browser: Monitor metrics during test execution
@@ -364,11 +364,11 @@ E2E and simulation testing use sophisticated **FakeSensor** implementations as t
 - **Test Utilities** - Data fuzzing and validation helpers
 
 #### Key Features
-✅ **Complete Implementation** - Not mocks, but full sensor implementations  
-✅ **Realistic Simulation** - Animal-based naming, realistic coordinates  
-✅ **Dual Protocol Support** - HTTP REST and gRPC operations  
-✅ **Thread-Safe Operations** - Concurrent sensor management  
-✅ **Complete Audit Trail** - Update history for validation  
+✅ **Complete Implementation** - Not mocks, but full sensor implementations
+✅ **Realistic Simulation** - Animal-based naming, realistic coordinates
+✅ **Dual Protocol Support** - HTTP REST and gRPC operations
+✅ **Thread-Safe Operations** - Concurrent sensor management
+✅ **Complete Audit Trail** - Update history for validation
 ✅ **Comprehensive Logging** - Detailed test execution logs
 ✅ **Real Service Integration** - Tests against actual GridTelemetry service
 
@@ -381,10 +381,10 @@ E2E and simulation testing use sophisticated **FakeSensor** implementations as t
 - **Parallel Operations** - Concurrent multi-sensor behavior
 - **Data Integrity** - End-to-end verification
 
-#### 2. Spatial Query Tests (`spatial_queries_test.go`) 
+#### 2. Spatial Query Tests (`spatial_queries_test.go`)
 - **Nearest Neighbor** - Distance-based sensor discovery
 - **Bounding Box Queries** - Rectangle area searches
-- **Radius Searches** - Circular area queries  
+- **Radius Searches** - Circular area queries
 - **Polygon Queries** - Complex geometric shapes
 - **Edge Cases** - Empty results and boundary conditions
 
@@ -427,7 +427,7 @@ The environment automatically handles:
 # Check service status
 docker-compose -f docker/docker-compose.yaml ps
 
-# View startup logs  
+# View startup logs
 docker-compose -f docker/docker-compose.yaml logs postgres redis kafka
 
 # Manual restart
@@ -488,7 +488,7 @@ docker exec -it gridtelemetry-postgres psql -U gridtelemetry -d gridtelemetry -c
 
 ```
 e2e/
-├── pkg/                          # FakeSensor framework  
+├── pkg/                          # FakeSensor framework
 │   ├── fake_sensor.go           # Main sensor simulation
 │   ├── fake_sensor_state.go     # Thread-safe state management
 │   ├── fake_sensor_client.go    # HTTP/gRPC client wrapper
@@ -496,7 +496,7 @@ e2e/
 ├── tests/                        # Test suites
 │   ├── sensor_lifecycle_test.go  # CRUD and lifecycle tests
 │   ├── spatial_queries_test.go   # PostGIS spatial tests
-│   ├── error_scenarios_test.go   # Error handling tests  
+│   ├── error_scenarios_test.go   # Error handling tests
 │   └── BUILD.bazel
 ├── run_tests.sh                  # Test runner script
 └── README.md                     # This guide

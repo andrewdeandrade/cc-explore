@@ -40,11 +40,11 @@ Please check my system and guide me through the complete setup process step by s
 
 ## Why Use Claude Code for Setup?
 
-✅ **Personalized to your system** - Detects your OS, package manager, and existing tools  
-✅ **Real-time troubleshooting** - Solves issues as they come up  
-✅ **Explains each step** - Educational for understanding the stack  
-✅ **Handles edge cases** - Different versions, conflicting installations, etc.  
-✅ **Always up-to-date** - Adapts to latest tool versions and best practices  
+✅ **Personalized to your system** - Detects your OS, package manager, and existing tools
+✅ **Real-time troubleshooting** - Solves issues as they come up
+✅ **Explains each step** - Educational for understanding the stack
+✅ **Handles edge cases** - Different versions, conflicting installations, etc.
+✅ **Always up-to-date** - Adapts to latest tool versions and best practices
 
 ## Manual Setup (Alternative)
 

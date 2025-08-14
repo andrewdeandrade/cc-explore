@@ -111,7 +111,7 @@ END_COMMIT=$(git log --oneline -1 | cut -d' ' -f1)
 
 # Parse statistics
 ADDED=$(echo $STATS | cut -d' ' -f1)
-DELETED=$(echo $STATS | cut -d' ' -f2)  
+DELETED=$(echo $STATS | cut -d' ' -f2)
 NET=$(echo $STATS | cut -d' ' -f3)
 
 # Handle empty stats
@@ -132,7 +132,7 @@ Generate a comprehensive development progress report for GridTelemetry covering 
 - **Commit Range:** \`$START_COMMIT\` to \`$END_COMMIT\`
 - **Total Commits:** $COMMIT_COUNT commits
 - **Lines Added:** $ADDED
-- **Lines Deleted:** $DELETED  
+- **Lines Deleted:** $DELETED
 - **Net Lines:** $NET
 - **Report Date:** $CURRENT_DATE
 
@@ -150,7 +150,7 @@ Please analyze this commit range and create a detailed report that includes:
 - Characterize the development velocity and productivity level
 - Compare this period to typical development patterns
 
-### 2. **Technical Accomplishments** 
+### 2. **Technical Accomplishments**
 - Categorize changes by: Infrastructure, Build System, Service Architecture, Testing, Documentation
 - Explain the **significance** of major changes, not just what changed
 - Identify architectural decisions and their strategic impact
@@ -190,7 +190,7 @@ The report should capture both the technical depth and strategic significance of
 
 ---
 
-*Prompt prepared by: scripts/prepare-progress-prompt.sh*  
+*Prompt prepared by: scripts/prepare-progress-prompt.sh*
 *Generated on: $(date)*"
 
 # Output the prompt

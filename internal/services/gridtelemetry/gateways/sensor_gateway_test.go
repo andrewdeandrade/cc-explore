@@ -74,7 +74,7 @@ func TestValidateDatabaseConfig(t *testing.T) {
 					MaxOpenConns int32  `json:"max_open_conns" yaml:"max_open_conns"`
 					MaxLifetime  int32  `json:"max_lifetime" yaml:"max_lifetime"`
 				}{
-					Source: "postgres://user:pass@localhost/db",
+					Source: "postgres://user:pass@localhost/db", // pragma: allowlist secret
 				},
 			},
 			expectError: false,
@@ -130,7 +130,7 @@ func TestSanitizeDatabaseSource(t *testing.T) {
 		},
 		{
 			name:     "long source",
-			source:   "postgres://user:password@very-long-hostname.example.com:5432/database_name",
+			source:   "postgres://user:password@very-long-hostname.example.com:5432/database_name", // pragma: allowlist secret
 			expected: "[LENGTH:74,STARTS_WITH:postgres://user:pass...]",
 		},
 	}
@@ -465,9 +465,9 @@ func TestUpdateQueryBuilder_AddLocationFields(t *testing.T) {
 
 func TestBuildUpdateFields(t *testing.T) {
 	tests := []struct {
-		name            string
-		updates         *sensorentity.SensorUpdates
-		expectedFields  int
+		name           string
+		updates        *sensorentity.SensorUpdates
+		expectedFields int
 	}{
 		{
 			name: "update name only",
@@ -505,7 +505,7 @@ func TestBuildUpdateFields(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			builder := newUpdateQueryBuilder()
 			gateway := &SensorGateway{}
-			
+
 			buildUpdateFields(tt.updates, builder, gateway)
 
 			assert.Len(t, builder.setParts, tt.expectedFields)
@@ -584,19 +584,19 @@ func statusPtr(s sensorentity.SensorStatus) *sensorentity.SensorStatus {
 // Mock metrics for testing
 type MockMetrics struct{}
 
-func (m *MockMetrics) IncrementRequests(method, endpoint, code string)          {}
-func (m *MockMetrics) IncrementErrors(method, endpoint, errorType string)      {}
+func (m *MockMetrics) IncrementRequests(method, endpoint, code string)                  {}
+func (m *MockMetrics) IncrementErrors(method, endpoint, errorType string)               {}
 func (m *MockMetrics) ObserveRequestDuration(method, endpoint string, duration float64) {}
-func (m *MockMetrics) IncrementDBQueries(operation, table, status string)      {}
+func (m *MockMetrics) IncrementDBQueries(operation, table, status string)               {}
 func (m *MockMetrics) ObserveDBQueryDuration(operation, table string, duration float64) {}
-func (m *MockMetrics) IncrementSensorOperations(operation, status string)      {}
-func (m *MockMetrics) SetActiveSensors(count float64)                          {}
-func (m *MockMetrics) SetServiceHealth(healthy bool)                           {}
-func (m *MockMetrics) SetGoroutines(count float64)                             {}
-func (m *MockMetrics) SetMemoryUsage(bytes float64)                            {}
+func (m *MockMetrics) IncrementSensorOperations(operation, status string)               {}
+func (m *MockMetrics) SetActiveSensors(count float64)                                   {}
+func (m *MockMetrics) SetServiceHealth(healthy bool)                                    {}
+func (m *MockMetrics) SetGoroutines(count float64)                                      {}
+func (m *MockMetrics) SetMemoryUsage(bytes float64)                                     {}
 func (m *MockMetrics) IncrementKafkaMessages(topic string, partition int, success bool) {}
-func (m *MockMetrics) IncrementKafkaBytes(topic string, bytes int64)           {}
-func (m *MockMetrics) ObserveKafkaLatency(topic string, duration float64)      {}
-func (m *MockMetrics) IncrementKafkaErrors(topic, errorType string)            {}
-func (m *MockMetrics) HTTPHandler() interface{}                                { return nil }
-func (m *MockMetrics) Close() error                                            { return nil }
+func (m *MockMetrics) IncrementKafkaBytes(topic string, bytes int64)                    {}
+func (m *MockMetrics) ObserveKafkaLatency(topic string, duration float64)               {}
+func (m *MockMetrics) IncrementKafkaErrors(topic, errorType string)                     {}
+func (m *MockMetrics) HTTPHandler() interface{}                                         { return nil }
+func (m *MockMetrics) Close() error                                                     { return nil }

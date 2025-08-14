@@ -30,7 +30,7 @@ wait_for_kafka() {
         echo "Attempt $i/$MAX_RETRIES: Kafka not ready, waiting ${RETRY_INTERVAL}s..."
         sleep $RETRY_INTERVAL
     done
-    
+
     echo "ERROR: Kafka failed to become ready after $MAX_RETRIES attempts"
     return 1
 }
@@ -38,10 +38,10 @@ wait_for_kafka() {
 # Parse YAML and create topics
 create_topics() {
     echo "Creating Kafka topics for environment: $ENVIRONMENT"
-    
+
     # Note: In a production setup, you would use a proper YAML parser
     # For now, we'll define the topics directly based on our specification
-    
+
     # Topic: gridtelemetry-logs
     echo "Creating topic: gridtelemetry-logs"
     kafka-topics --bootstrap-server "$KAFKA_BOOTSTRAP_SERVER" \
@@ -54,8 +54,8 @@ create_topics() {
         --config cleanup.policy=delete \
         --config compression.type=snappy \
         --config segment.ms=3600000
-    
-    # Topic: gridtelemetry-sensor-events  
+
+    # Topic: gridtelemetry-sensor-events
     echo "Creating topic: gridtelemetry-sensor-events"
     kafka-topics --bootstrap-server "$KAFKA_BOOTSTRAP_SERVER" \
         --create \
@@ -67,7 +67,7 @@ create_topics() {
         --config cleanup.policy=delete \
         --config compression.type=lz4 \
         --config segment.ms=3600000
-    
+
     # Topic: gridtelemetry-audit
     echo "Creating topic: gridtelemetry-audit"
     kafka-topics --bootstrap-server "$KAFKA_BOOTSTRAP_SERVER" \
@@ -80,7 +80,7 @@ create_topics() {
         --config cleanup.policy=delete \
         --config compression.type=gzip \
         --config segment.ms=86400000
-    
+
     # Topic: gridtelemetry-metrics
     echo "Creating topic: gridtelemetry-metrics"
     kafka-topics --bootstrap-server "$KAFKA_BOOTSTRAP_SERVER" \
@@ -98,9 +98,9 @@ create_topics() {
 # Verify topics were created
 verify_topics() {
     echo "Verifying created topics..."
-    
+
     expected_topics=("gridtelemetry-logs" "gridtelemetry-sensor-events" "gridtelemetry-audit" "gridtelemetry-metrics")
-    
+
     for topic in "${expected_topics[@]}"; do
         if kafka-topics --bootstrap-server "$KAFKA_BOOTSTRAP_SERVER" --describe --topic "$topic" &>/dev/null; then
             echo "✓ Topic '$topic' exists"
@@ -109,7 +109,7 @@ verify_topics() {
             return 1
         fi
     done
-    
+
     echo "All topics verified successfully!"
 }
 
@@ -125,7 +125,7 @@ main() {
     create_topics
     verify_topics
     list_topics
-    
+
     echo "=== Kafka Topic Setup Complete ==="
 }
 

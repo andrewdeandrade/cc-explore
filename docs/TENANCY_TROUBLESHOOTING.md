@@ -19,7 +19,7 @@ client.LogTenancyContext(ctx, "debug_operation")
 {
   "level": "info",
   "msg": "Tenancy context",
-  "operation": "debug_operation", 
+  "operation": "debug_operation",
   "tenancy": "testing/abc123def...",
   "grpc_metadata": {...}
 }
@@ -34,11 +34,11 @@ client.LogTenancyContext(ctx, "debug_operation")
 -- Connect to database and check tenancy
 SELECT current_setting('app.current_tenancy', true);
 
--- Check data distribution by tenancy  
+-- Check data distribution by tenancy
 SELECT tenancy, COUNT(*) FROM sensors GROUP BY tenancy;
 
 -- Verify RLS is active
-SELECT schemaname, tablename, policyname, roles, cmd, qual 
+SELECT schemaname, tablename, policyname, roles, cmd, qual
 FROM pg_policies WHERE tablename = 'sensors';
 ```
 
@@ -67,7 +67,7 @@ Error: tenancy required for database operations: tenancy not found in context
 
 **Root Causes**:
 1. Context not properly propagated
-2. Middleware not configured  
+2. Middleware not configured
 3. Service not started with tenancy support
 
 **Solutions**:
@@ -77,7 +77,7 @@ Error: tenancy required for database operations: tenancy not found in context
 // In cmd/gridtelemetry-service/main.go, verify tenancy middleware is registered:
 func initializeServers(...) (*grpc.Server, *http.Server) {
     tenancyMiddleware := middleware.TenancyMiddleware(kratosLogger)
-    
+
     grpcServer := grpc.NewServer(
         grpc.Middleware(
             recovery.Recovery(),
@@ -150,7 +150,7 @@ func TestMyFeature(t *testing.T) {
     })
 }
 
-// Good  
+// Good
 func TestMyFeature(t *testing.T) {
     t.Run("SubtestWithSpaces", func(t *testing.T) {    // ← Valid
         // ...
@@ -216,10 +216,10 @@ grep -r "8000" docker-compose.yaml
 // Problem: Test expects to see data from previous runs
 func TestMySearch(t *testing.T) {
     // ... no sensor creation in this test
-    
+
     resp, err := client.SearchSensorsGRPC(ctx, searchReq)
     require.NoError(t, err)
-    
+
     sensors := resp.GetSensors().GetSensors()
     require.Equal(t, 10, len(sensors))  // ← Will fail! No sensors created in this tenancy
 }
@@ -232,11 +232,11 @@ func TestMySearch(t *testing.T) {
         err := sensor.SelfRegister(ctx)
         require.NoError(t, err)
     }
-    
+
     // Now search will find the sensors
     resp, err := client.SearchSensorsGRPC(ctx, searchReq)
     require.NoError(t, err)
-    
+
     sensors := resp.GetSensors().GetSensors()
     require.Equal(t, 10, len(sensors))  // ← Will pass!
 }
@@ -261,7 +261,7 @@ func TenancyMiddleware(logger log.Logger) middleware.Middleware {
                     logger.Log(log.LevelDebug, "msg", "HTTP headers", "headers", headers)
                 }
             }
-            
+
             // Continue with normal processing...
             return extractAndValidateTenancy(ctx, logger)
         }
@@ -276,8 +276,8 @@ func TenancyMiddleware(logger log.Logger) middleware.Middleware {
 **Diagnosis**:
 ```sql
 -- Check if RLS is enabled
-SELECT schemaname, tablename, rowsecurity 
-FROM pg_tables 
+SELECT schemaname, tablename, rowsecurity
+FROM pg_tables
 WHERE tablename = 'sensors';
 
 -- Should show: rowsecurity = true
@@ -290,7 +290,7 @@ SELECT * FROM pg_policies WHERE tablename = 'sensors';
 SELECT set_tenancy_context('testing/session1');
 INSERT INTO sensors (id, name, location, tenancy) VALUES (gen_random_uuid(), 'test1', ST_Point(0,0), 'testing/session1');
 
--- Set tenancy for session 2  
+-- Set tenancy for session 2
 SELECT set_tenancy_context('testing/session2');
 SELECT * FROM sensors;  -- Should not see test1
 ```
@@ -373,7 +373,7 @@ EXPLAIN ANALYZE SELECT * FROM sensors WHERE tenancy = 'testing/abc123';
 -- Add index on tenancy column for better performance
 CREATE INDEX CONCURRENTLY idx_sensors_tenancy ON sensors(tenancy);
 
--- Composite index for common queries  
+-- Composite index for common queries
 CREATE INDEX CONCURRENTLY idx_sensors_tenancy_location ON sensors(tenancy, location);
 ```
 
@@ -384,20 +384,20 @@ CREATE INDEX CONCURRENTLY idx_sensors_tenancy_location ON sensors(tenancy, locat
 1. **Tenancy Distribution**:
 ```sql
 -- Monitor tenancy usage
-SELECT tenancy, COUNT(*) as sensor_count, 
+SELECT tenancy, COUNT(*) as sensor_count,
        MIN(created_at) as first_created,
        MAX(created_at) as last_created
-FROM sensors 
+FROM sensors
 GROUP BY tenancy;
 ```
 
 2. **RLS Policy Performance**:
 ```sql
 -- Monitor query performance impact
-SELECT schemaname, tablename, 
+SELECT schemaname, tablename,
        pg_stat_get_tuples_returned(oid) as tuples_returned,
        pg_stat_get_tuples_fetched(oid) as tuples_fetched
-FROM pg_stat_user_tables 
+FROM pg_stat_user_tables
 WHERE tablename = 'sensors';
 ```
 
@@ -410,7 +410,7 @@ docker exec postgres psql -U gridtelemetry -d gridtelemetry \
 
 ## Getting Help
 
-1. **Review Documentation**: 
+1. **Review Documentation**:
    - [TENANCY.md](TENANCY.md) - System overview
    - [TENANCY_MIGRATION_GUIDE.md](TENANCY_MIGRATION_GUIDE.md) - Migration steps
 
@@ -423,7 +423,7 @@ docker exec postgres psql -U gridtelemetry -d gridtelemetry \
    ```bash
    # Check service health
    curl http://localhost:8000/health
-   
+
    # Verify database connection
    docker exec postgres psql -U gridtelemetry -d gridtelemetry -c "SELECT 1;"
    ```

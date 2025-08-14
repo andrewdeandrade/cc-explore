@@ -35,7 +35,7 @@ telemetry:
     outputs:
       - type: stdout
       - type: kafka
-        brokers: 
+        brokers:
           - kafka:9092
         topic: gridtelemetry-logs
         async: true

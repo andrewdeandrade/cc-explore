@@ -16,7 +16,7 @@ Brief description of the changes in this PR.
 ## Testing
 
 - [ ] Unit tests pass: `./build.sh test-unit`
-- [ ] Integration tests pass: `./build.sh test-integration` 
+- [ ] Integration tests pass: `./build.sh test-integration`
 - [ ] All tests pass: `./build.sh test`
 - [ ] Linting passes: `./build.sh lint`
 - [ ] Security checks pass: `./build.sh security`

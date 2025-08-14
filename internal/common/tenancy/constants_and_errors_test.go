@@ -1,6 +1,7 @@
 package tenancy
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -84,21 +85,21 @@ func TestErrorTypes(t *testing.T) {
 			name:  "tenancy required error type",
 			error: ErrTenancyRequired,
 			checkFunc: func(err error) bool {
-				return err == ErrTenancyRequired
+				return errors.Is(err, ErrTenancyRequired)
 			},
 		},
 		{
 			name:  "tenancy invalid error type",
 			error: ErrTenancyInvalid,
 			checkFunc: func(err error) bool {
-				return err == ErrTenancyInvalid
+				return errors.Is(err, ErrTenancyInvalid)
 			},
 		},
 		{
 			name:  "test name invalid error type",
 			error: ErrTestNameInvalid,
 			checkFunc: func(err error) bool {
-				return err == ErrTestNameInvalid
+				return errors.Is(err, ErrTestNameInvalid)
 			},
 		},
 	}

@@ -346,7 +346,7 @@ import (
     "context"
     "errors"
     "fmt"
-    
+
     pb "github.com/gridtelemetry/proto/v1"
 )
 
@@ -399,14 +399,14 @@ func (s *sensorService) CreateSensor(ctx context.Context, req *pb.CreateSensorRe
             Result: &pb.CreateSensorResponse_Error{Error: err},
         }, nil // Return nil gRPC error, error details are in response
     }
-    
+
     // Business logic
     sensor, err := s.repository.Create(ctx, &Sensor{
         Name:     req.Name,
         Location: req.Location,
         Tags:     req.Tags,
     })
-    
+
     // Handle downstream errors
     if err != nil {
         switch {
@@ -420,7 +420,7 @@ func (s *sensorService) CreateSensor(ctx context.Context, req *pb.CreateSensorRe
             return &pb.CreateSensorResponse{
                 Result: &pb.CreateSensorResponse_Error{Error: errorDetail},
             }, nil
-            
+
         case errors.Is(err, ErrDatabaseConnectionFailed):
             errorDetail := NewGenericError(
                 pb.GenericErrorCode_GENERIC_ERROR_CODE_DATABASE_CONNECTION_FAILED,
@@ -431,7 +431,7 @@ func (s *sensorService) CreateSensor(ctx context.Context, req *pb.CreateSensorRe
             return &pb.CreateSensorResponse{
                 Result: &pb.CreateSensorResponse_Error{Error: errorDetail},
             }, nil
-            
+
         case errors.Is(err, ErrSensorAlreadyExists):
             errorDetail := NewBusinessError(
                 pb.BusinessErrorCode_BUSINESS_ERROR_CODE_SENSOR_ALREADY_EXISTS,
@@ -442,7 +442,7 @@ func (s *sensorService) CreateSensor(ctx context.Context, req *pb.CreateSensorRe
             return &pb.CreateSensorResponse{
                 Result: &pb.CreateSensorResponse_Error{Error: errorDetail},
             }, nil
-            
+
         default:
             errorDetail := NewGenericError(
                 pb.GenericErrorCode_GENERIC_ERROR_CODE_INTERNAL_SERVER_ERROR,
@@ -455,7 +455,7 @@ func (s *sensorService) CreateSensor(ctx context.Context, req *pb.CreateSensorRe
             }, nil
         }
     }
-    
+
     // Success response
     return &pb.CreateSensorResponse{
         Result: &pb.CreateSensorResponse_Success{
@@ -478,7 +478,7 @@ func (s *sensorService) validateCreateSensorRequest(req *pb.CreateSensorRequest)
             "Sensor name cannot be empty",
         )
     }
-    
+
     if len(req.Name) > 255 {
         return NewValidationError(
             pb.ValidationErrorCode_VALIDATION_ERROR_CODE_SENSOR_NAME_TOO_LONG,
@@ -488,7 +488,7 @@ func (s *sensorService) validateCreateSensorRequest(req *pb.CreateSensorRequest)
             "Sensor name exceeds maximum length of 255 characters",
         )
     }
-    
+
     // Validate location
     if req.Location == nil {
         return NewValidationError(
@@ -499,7 +499,7 @@ func (s *sensorService) validateCreateSensorRequest(req *pb.CreateSensorRequest)
             "Location is required",
         )
     }
-    
+
     if req.Location.Lat < -90 || req.Location.Lat > 90 {
         return NewValidationError(
             pb.ValidationErrorCode_VALIDATION_ERROR_CODE_LATITUDE_OUT_OF_RANGE,
@@ -509,7 +509,7 @@ func (s *sensorService) validateCreateSensorRequest(req *pb.CreateSensorRequest)
             "Latitude must be between -90 and 90 degrees",
         )
     }
-    
+
     if req.Location.Lng < -180 || req.Location.Lng > 180 {
         return NewValidationError(
             pb.ValidationErrorCode_VALIDATION_ERROR_CODE_LONGITUDE_OUT_OF_RANGE,
@@ -519,7 +519,7 @@ func (s *sensorService) validateCreateSensorRequest(req *pb.CreateSensorRequest)
             "Longitude must be between -180 and 180 degrees",
         )
     }
-    
+
     // Validate tags
     if len(req.Tags) > 50 {
         return NewValidationError(
@@ -530,7 +530,7 @@ func (s *sensorService) validateCreateSensorRequest(req *pb.CreateSensorRequest)
             "Too many tags provided",
         )
     }
-    
+
     for i, tag := range req.Tags {
         if tag == "" {
             return NewValidationError(
@@ -541,7 +541,7 @@ func (s *sensorService) validateCreateSensorRequest(req *pb.CreateSensorRequest)
                 "Tag cannot be empty",
             )
         }
-        
+
         if len(tag) > 100 {
             return NewValidationError(
                 pb.ValidationErrorCode_VALIDATION_ERROR_CODE_TAG_TOO_LONG,
@@ -552,7 +552,7 @@ func (s *sensorService) validateCreateSensorRequest(req *pb.CreateSensorRequest)
             )
         }
     }
-    
+
     return nil // No validation errors
 }
 ```
@@ -576,37 +576,37 @@ switch result := resp.Result.(type) {
 case *pb.CreateSensorResponse_Success:
     log.Printf("Sensor created: %s", result.Success.Message)
     return nil
-    
+
 case *pb.CreateSensorResponse_Error:
     errorDetail := result.Error
-    
+
     switch errorType := errorDetail.ErrorType.(type) {
     case *pb.ErrorDetail_ValidationError:
         ve := errorType.ValidationError
-        log.Printf("Validation error: %s (field: %s, provided: %s, expected: %s)", 
+        log.Printf("Validation error: %s (field: %s, provided: %s, expected: %s)",
             ve.Message, ve.FieldName, ve.ProvidedValue, ve.ExpectedFormat)
         return fmt.Errorf("validation failed: %s", ve.Message)
-        
+
     case *pb.ErrorDetail_BusinessError:
         be := errorType.BusinessError
-        log.Printf("Business error: %s (resource: %s, suggestions: %v)", 
+        log.Printf("Business error: %s (resource: %s, suggestions: %v)",
             be.Message, be.ResourceId, be.Suggestions)
         return fmt.Errorf("business logic error: %s", be.Message)
-        
+
     case *pb.ErrorDetail_GenericError:
         ge := errorType.GenericError
-        log.Printf("Generic error: %s (details: %s, retry after: %d)", 
+        log.Printf("Generic error: %s (details: %s, retry after: %d)",
             ge.Message, ge.Details, ge.RetryAfterSeconds)
-        
+
         if ge.RetryAfterSeconds > 0 {
             // Handle retryable errors
             time.Sleep(time.Duration(ge.RetryAfterSeconds) * time.Second)
             // Retry logic here
         }
-        
+
         return fmt.Errorf("service error: %s", ge.Message)
     }
-    
+
 default:
     log.Printf("Unknown response type")
     return fmt.Errorf("unexpected response format")
@@ -670,7 +670,7 @@ CREATE UNIQUE INDEX sensors_uuid_idx ON sensors (uuid);
 **Spatial Query for Nearest Sensor:**
 ```sql
 -- Optimized nearest neighbor query
-SELECT 
+SELECT
     uuid,
     name,
     ST_X(location::geometry) as longitude,
@@ -966,15 +966,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v4
-    
+
     - name: Run golangci-lint
       uses: golangci/golangci-lint-action@v3
       with:
         version: latest
-    
+
     - name: Lint Kubernetes manifests
       run: kube-linter lint ./k8s/
-    
+
     - name: Lint Dockerfiles
       uses: hadolint/hadolint-action@v3.1.0
       with:
@@ -994,11 +994,11 @@ jobs:
           --health-retries 5
     steps:
     - uses: actions/checkout@v4
-    
+
     - uses: actions/setup-go@v4
       with:
         go-version: '1.21'
-    
+
     - name: Run tests
       run: go test -v -race -coverprofile=coverage.out ./...
       env:
@@ -1008,7 +1008,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v4
-    
+
     - name: Run Trivy vulnerability scanner
       uses: aquasecurity/trivy-action@master
       with:
@@ -1021,13 +1021,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v4
-    
+
     - name: Build and push Docker image
       uses: docker/build-push-action@v5
       with:
         push: true
         tags: gcr.io/${{ secrets.GCP_PROJECT }}/gridtelemetry:${{ github.sha }}
-    
+
     - name: Deploy to GKE
       run: |
         kubectl set image deployment/gridtelemetry \
@@ -1046,7 +1046,7 @@ func NewLogger() *zap.Logger {
         "stdout",
         "kafka://kafka:9092/logs", // Custom output to Kafka
     }
-    
+
     logger, err := config.Build(
         zap.AddCaller(),
         zap.AddStacktrace(zapcore.ErrorLevel),
@@ -1054,7 +1054,7 @@ func NewLogger() *zap.Logger {
     if err != nil {
         panic(err)
     }
-    
+
     return logger
 }
 
@@ -1064,18 +1064,18 @@ func (s *sensorService) CreateSensor(ctx context.Context, req *CreateSensorReque
         zap.String("method", "CreateSensor"),
         zap.String("request_id", getRequestID(ctx)),
     )
-    
-    logger.Info("Creating sensor", 
+
+    logger.Info("Creating sensor",
         zap.String("name", req.Name),
         zap.Int("tags_count", len(req.Tags)),
     )
-    
+
     // Service logic...
-    
+
     logger.Info("Sensor created successfully",
         zap.String("sensor_uuid", resp.SensorUuid),
     )
-    
+
     return resp, nil
 }
 ```
@@ -1089,15 +1089,15 @@ func NewMetrics() tally.Scope {
         HandlerPath: "/metrics",
         DefaultTimerType: prometheus.HistogramTimerType,
     })
-    
+
     scope, closer := tally.NewRootScope(tally.ScopeOptions{
         Prefix:   "gridtelemetry",
         Reporter: reporter,
     }, time.Second)
-    
+
     // Register HTTP handler
     http.Handle("/metrics", reporter.HTTPHandler())
-    
+
     return scope
 }
 
@@ -1127,14 +1127,14 @@ func (s *sensorService) CreateSensor(ctx context.Context, req *CreateSensorReque
     s.metrics.createRequests.Inc(1)
     stopwatch := s.metrics.createDuration.Start()
     defer stopwatch.Stop()
-    
+
     // Service logic...
-    
+
     if err != nil {
         s.metrics.createErrors.Inc(1)
         return nil, err
     }
-    
+
     return resp, nil
 }
 ```
@@ -1157,19 +1157,19 @@ scrape_configs:
       - targets: ['gridtelemetry:8080']
     metrics_path: /metrics
     scrape_interval: 10s
-    
+
   # Envoy proxy metrics
   - job_name: 'envoy'
     static_configs:
       - targets: ['envoy:9901']
     metrics_path: /stats/prometheus
-    
+
   # PostgreSQL metrics
   - job_name: 'postgres'
     static_configs:
       - targets: ['postgres-exporter:9187']
-    
-  # Kafka metrics  
+
+  # Kafka metrics
   - job_name: 'kafka'
     static_configs:
       - targets: ['kafka-exporter:9308']
@@ -1267,14 +1267,14 @@ import (
 var (
     // Seed random number generator once
     rng = rand.New(rand.NewSource(time.Now().UnixNano()))
-    
+
     // Animal names for sensor naming
     animalNames = []string{
         "Eagle", "Wolf", "Bear", "Tiger", "Lion", "Hawk", "Falcon", "Shark",
         "Dolphin", "Whale", "Penguin", "Owl", "Fox", "Deer", "Moose", "Elk",
         "Rabbit", "Squirrel", "Beaver", "Otter", "Seal", "Walrus", "Panda", "Koala",
     }
-    
+
     // Common sensor tags
     sensorTags = []string{
         "temperature", "humidity", "pressure", "motion", "light", "sound",
@@ -1282,11 +1282,11 @@ var (
         "radiation", "chemical", "biological", "security", "environmental",
         "industrial", "residential", "outdoor", "indoor",
     }
-    
+
     // Valid coordinate ranges
     validLatRange  = [-90.0, 90.0]
     validLngRange  = [-180.0, 180.0]
-    
+
     // Invalid coordinate examples for negative testing
     invalidLatValues = []float64{-91.0, 91.0, -100.0, 100.0, 180.0, -180.0}
     invalidLngValues = []float64{-181.0, 181.0, -200.0, 200.0, 360.0, -360.0}
@@ -1322,7 +1322,7 @@ func FuzzTags() []string {
     count := rng.Intn(5) + 1 // 1-5 tags
     tags := make([]string, 0, count)
     used := make(map[string]bool)
-    
+
     for len(tags) < count {
         tag := sensorTags[rng.Intn(len(sensorTags))]
         if !used[tag] {
@@ -1330,7 +1330,7 @@ func FuzzTags() []string {
             used[tag] = true
         }
     }
-    
+
     return tags
 }
 
@@ -1391,13 +1391,13 @@ const (
 // If failureType is nil, returns a random failure case
 func FuzzInvalidLocation(failureType *LocationFailureType) *Location {
     var failure LocationFailureType
-    
+
     if failureType == nil {
         failure = LocationFailureType(rng.Intn(5))
     } else {
         failure = *failureType
     }
-    
+
     switch failure {
     case LocationFailureLatitudeTooHigh:
         return &Location{Lat: 91.0 + rng.Float64()*10, Lng: FuzzLongitude()}
@@ -1431,13 +1431,13 @@ const (
 // If failureType is nil, returns a random failure case
 func FuzzInvalidSensorName(failureType *SensorNameFailureType) string {
     var failure SensorNameFailureType
-    
+
     if failureType == nil {
         failure = SensorNameFailureType(rng.Intn(7))
     } else {
         failure = *failureType
     }
-    
+
     switch failure {
     case SensorNameFailureEmpty:
         return ""
@@ -1474,13 +1474,13 @@ const (
 // If failureType is nil, returns a random failure case
 func FuzzInvalidTags(failureType *TagsFailureType) []string {
     var failure TagsFailureType
-    
+
     if failureType == nil {
         failure = TagsFailureType(rng.Intn(6))
     } else {
         failure = *failureType
     }
-    
+
     switch failure {
     case TagsFailureEmptyTag:
         return []string{""}
@@ -1512,13 +1512,13 @@ const (
 // FuzzInvalidLatitude generates an invalid latitude for negative testing
 func FuzzInvalidLatitude(failureType *LatitudeFailureType) float64 {
     var failure LatitudeFailureType
-    
+
     if failureType == nil {
         failure = LatitudeFailureType(rng.Intn(4))
     } else {
         failure = *failureType
     }
-    
+
     switch failure {
     case LatitudeFailureTooHigh:
         return 91.0 + rng.Float64()*10
@@ -1546,13 +1546,13 @@ const (
 // FuzzInvalidLongitude generates an invalid longitude for negative testing
 func FuzzInvalidLongitude(failureType *LongitudeFailureType) float64 {
     var failure LongitudeFailureType
-    
+
     if failureType == nil {
         failure = LongitudeFailureType(rng.Intn(4))
     } else {
         failure = *failureType
     }
-    
+
     switch failure {
     case LongitudeFailureTooHigh:
         return 181.0 + rng.Float64()*10
@@ -1588,7 +1588,7 @@ func FuzzSpecificLocation(city string) *Location {
         "tokyo":         {Lat: 35.6762, Lng: 139.6503},
         "sydney":        {Lat: -33.8688, Lng: 151.2093},
     }
-    
+
     if loc, exists := locations[city]; exists {
         return loc
     }
@@ -1629,7 +1629,7 @@ var (
     ErrTooManyTags             = errors.New("too many tags provided")
     ErrTagTooLong              = errors.New("tag exceeds maximum length")
     ErrDuplicateTags           = errors.New("duplicate tags not allowed")
-    
+
     // Generic errors
     ErrDatabaseConnection      = errors.New("database connection failed")
     ErrDatabaseTimeout         = errors.New("database operation timed out")
@@ -1638,7 +1638,7 @@ var (
     ErrRequestTimeout          = errors.New("request timeout")
     ErrServiceUnavailable      = errors.New("service temporarily unavailable")
     ErrInvalidRequestFormat    = errors.New("invalid request format")
-    
+
     // Business errors
     ErrNoSensorsFound          = errors.New("no sensors found in database")
     ErrSensorNotFound          = errors.New("sensor not found")
@@ -1799,17 +1799,17 @@ func TestSensorService_CreateSensor(t *testing.T) {
         t.Run(tt.name, func(t *testing.T) {
             // Generate request using fuzzing function
             req := tt.requestGen()
-            
+
             mockRepo := &mockSensorRepository{}
             tt.mockSetup(mockRepo, req)
-            
+
             service := NewSensorService(mockRepo, zap.NewNop(), tally.NoopScope)
-            
+
             resp, err := service.CreateSensor(context.Background(), req)
-            
+
             // Single assertion for error checking - handles both nil and specific errors
             assert.Equal(t, tt.expectedError, err)
-            
+
             // Additional validation for success cases
             if tt.expectedError == nil {
                 assert.NotNil(t, resp)
@@ -1817,7 +1817,7 @@ func TestSensorService_CreateSensor(t *testing.T) {
             } else {
                 assert.Nil(t, resp)
             }
-            
+
             mockRepo.AssertExpectations(t)
         })
     }
@@ -1958,29 +1958,29 @@ func TestSensorRepository_GetNearest(t *testing.T) {
         t.Run(tt.name, func(t *testing.T) {
             db := setupTestDB(t)
             defer cleanupTestDB(db)
-            
+
             repo := NewSensorRepository(db)
-            
+
             // Generate and insert test sensors using fuzzing functions
             sensors := tt.setupSensors()
             for _, sensor := range sensors {
                 _, err := repo.Create(context.Background(), &sensor)
                 require.NoError(t, err)
             }
-            
+
             // Generate query coordinates using fuzzing functions
             queryLat, queryLng := tt.queryLocation()
-            
+
             // Test nearest neighbor query
             nearest, err := repo.GetNearest(context.Background(), queryLat, queryLng)
-            
+
             // Single assertion for error checking - handles both nil and specific errors
             assert.Equal(t, tt.expectedError, err)
-            
+
             // Additional validation for success cases
             if tt.expectedError == nil {
                 assert.NotNil(t, nearest)
-                
+
                 // For deterministic tests, check expected name
                 if tt.expectedName != "" {
                     assert.Equal(t, tt.expectedName, nearest.Name)
@@ -2073,7 +2073,7 @@ func TestValidateLocation(t *testing.T) {
         t.Run(tt.name, func(t *testing.T) {
             location := tt.locationGen()
             err := ValidateLocation(location)
-            
+
             // Single assertion for error checking - handles both nil and specific errors
             assert.Equal(t, tt.expectedErr, err)
         })
@@ -2124,7 +2124,7 @@ func TestSensorNameValidation(t *testing.T) {
         t.Run(tt.name, func(t *testing.T) {
             name := tt.nameGen()
             err := ValidateSensorName(name)
-            
+
             // Single assertion for error checking - handles both nil and specific errors
             assert.Equal(t, tt.expectedErr, err)
         })
@@ -2143,7 +2143,7 @@ func TestSensorNameValidation(t *testing.T) {
 
 **Implementation Guidelines**:
 1. **Single Library**: All fuzzing functions in `internal/testfuzz` package
-2. **Naming Convention**: 
+2. **Naming Convention**:
    - `Fuzz{TypeName}()` for valid data
    - `FuzzInvalid{TypeName}(failureType *{TypeName}FailureType)` for invalid data with enum-based failure specification
    - `FuzzSpecific{TypeName}()` for deterministic test scenarios
@@ -2188,19 +2188,19 @@ func TestExample(t *testing.T) {
         {"success", "valid input", nil},
         {"failure", "invalid input", ErrInvalidInput},
     }
-    
+
     for _, tt := range tests {
         t.Run(tt.name, func(t *testing.T) {
             err := SomeFunction(tt.input)
-            
+
             // Single assertion handles both success (nil) and error cases
             assert.Equal(t, tt.expectedErr, err)
-            
+
             // Additional validations based on success/failure
             if tt.expectedErr == nil {
                 // Success case validations
             } else {
-                // Failure case validations  
+                // Failure case validations
             }
         })
     }
@@ -2254,7 +2254,7 @@ package pkg
 import (
     "sync"
     "time"
-    
+
     pb "github.com/gridtelemetry/proto/v1"
 )
 
@@ -2297,14 +2297,14 @@ func (s *FakeSensorState) GetName() string {
 func (s *FakeSensorState) SetName(newName string) {
     s.mutex.Lock()
     defer s.mutex.Unlock()
-    
+
     s.updateHistory = append(s.updateHistory, StateUpdate{
         Timestamp: time.Now(),
         Field:     "name",
         OldValue:  s.name,
         NewValue:  newName,
     })
-    
+
     s.name = newName
     s.lastUpdate = time.Now()
 }
@@ -2318,14 +2318,14 @@ func (s *FakeSensorState) GetLocation() *pb.Location {
 func (s *FakeSensorState) SetLocation(newLocation *pb.Location) {
     s.mutex.Lock()
     defer s.mutex.Unlock()
-    
+
     s.updateHistory = append(s.updateHistory, StateUpdate{
         Timestamp: time.Now(),
         Field:     "location",
         OldValue:  s.location,
         NewValue:  newLocation,
     })
-    
+
     s.location = newLocation
     s.lastUpdate = time.Now()
 }
@@ -2339,14 +2339,14 @@ func (s *FakeSensorState) GetTags() []string {
 func (s *FakeSensorState) SetTags(newTags []string) {
     s.mutex.Lock()
     defer s.mutex.Unlock()
-    
+
     s.updateHistory = append(s.updateHistory, StateUpdate{
         Timestamp: time.Now(),
         Field:     "tags",
         OldValue:  s.tags,
         NewValue:  newTags,
     })
-    
+
     s.tags = append([]string{}, newTags...)
     s.lastUpdate = time.Now()
 }
@@ -2383,7 +2383,7 @@ import (
     "io"
     "net/http"
     "time"
-    
+
     pb "github.com/gridtelemetry/proto/v1"
     "google.golang.org/grpc"
     "google.golang.org/grpc/credentials/insecure"
@@ -2424,15 +2424,15 @@ func NewFakeSensorClient(logger *zap.Logger, httpBaseURL, grpcAddress string) (*
     httpClient := &http.Client{
         Timeout: 30 * time.Second,
     }
-    
+
     // Create gRPC connection
     conn, err := grpc.Dial(grpcAddress, grpc.WithTransportCredentials(insecure.NewCredentials()))
     if err != nil {
         return nil, fmt.Errorf("failed to connect to gRPC server: %w", err)
     }
-    
+
     grpcClient := pb.NewSensorServiceClient(conn)
-    
+
     return &FakeSensorClient{
         logger:      logger,
         httpClient:  httpClient,
@@ -2454,76 +2454,76 @@ func (c *FakeSensorClient) CreateSensorHTTP(ctx context.Context, req HTTPSensorR
         zap.Float64("lat", req.Location.Lat),
         zap.Float64("lng", req.Location.Lng),
         zap.Strings("tags", req.Tags))
-    
+
     reqBody, err := json.Marshal(req)
     if err != nil {
         return nil, fmt.Errorf("failed to marshal request: %w", err)
     }
-    
+
     httpReq, err := http.NewRequestWithContext(ctx, "POST", c.httpBaseURL+"/sensors", bytes.NewBuffer(reqBody))
     if err != nil {
         return nil, fmt.Errorf("failed to create HTTP request: %w", err)
     }
-    
+
     httpReq.Header.Set("Content-Type", "application/json")
-    
+
     resp, err := c.httpClient.Do(httpReq)
     if err != nil {
         return nil, fmt.Errorf("HTTP request failed: %w", err)
     }
     defer resp.Body.Close()
-    
+
     respBody, err := io.ReadAll(resp.Body)
     if err != nil {
         return nil, fmt.Errorf("failed to read response body: %w", err)
     }
-    
+
     if resp.StatusCode != http.StatusOK {
         c.logger.Error("HTTP request failed",
             zap.Int("status_code", resp.StatusCode),
             zap.String("response_body", string(respBody)))
         return nil, fmt.Errorf("HTTP request failed with status %d: %s", resp.StatusCode, string(respBody))
     }
-    
+
     var sensorResp HTTPSensorResponse
     if err := json.Unmarshal(respBody, &sensorResp); err != nil {
         return nil, fmt.Errorf("failed to unmarshal response: %w", err)
     }
-    
+
     c.logger.Info("Sensor created successfully via HTTP",
         zap.String("sensor_uuid", sensorResp.SensorUUID))
-    
+
     return &sensorResp, nil
 }
 
 func (c *FakeSensorClient) GetSensorHTTP(ctx context.Context, uuid string) (*HTTPSensorResponse, error) {
     c.logger.Info("Retrieving sensor via HTTP REST API", zap.String("uuid", uuid))
-    
+
     httpReq, err := http.NewRequestWithContext(ctx, "GET", c.httpBaseURL+"/sensors/"+uuid, nil)
     if err != nil {
         return nil, fmt.Errorf("failed to create HTTP request: %w", err)
     }
-    
+
     resp, err := c.httpClient.Do(httpReq)
     if err != nil {
         return nil, fmt.Errorf("HTTP request failed: %w", err)
     }
     defer resp.Body.Close()
-    
+
     respBody, err := io.ReadAll(resp.Body)
     if err != nil {
         return nil, fmt.Errorf("failed to read response body: %w", err)
     }
-    
+
     if resp.StatusCode != http.StatusOK {
         return nil, fmt.Errorf("HTTP request failed with status %d: %s", resp.StatusCode, string(respBody))
     }
-    
+
     var sensorResp HTTPSensorResponse
     if err := json.Unmarshal(respBody, &sensorResp); err != nil {
         return nil, fmt.Errorf("failed to unmarshal response: %w", err)
     }
-    
+
     return &sensorResp, nil
 }
 
@@ -2534,13 +2534,13 @@ func (c *FakeSensorClient) CreateSensorGRPC(ctx context.Context, req *pb.CreateS
         zap.Float64("lat", req.Location.Lat),
         zap.Float64("lng", req.Location.Lng),
         zap.Strings("tags", req.Tags))
-    
+
     resp, err := c.grpcClient.CreateSensor(ctx, req)
     if err != nil {
         c.logger.Error("gRPC CreateSensor failed", zap.Error(err))
         return nil, fmt.Errorf("gRPC request failed: %w", err)
     }
-    
+
     switch result := resp.Result.(type) {
     case *pb.CreateSensorResponse_Success:
         c.logger.Info("Sensor created successfully via gRPC",
@@ -2558,38 +2558,38 @@ func (c *FakeSensorClient) GetNearestSensorHTTP(ctx context.Context, lat, lng fl
     c.logger.Info("Finding nearest sensor via HTTP REST API",
         zap.Float64("query_lat", lat),
         zap.Float64("query_lng", lng))
-    
+
     url := fmt.Sprintf("%s/nearest?lat=%.6f&lng=%.6f", c.httpBaseURL, lat, lng)
     httpReq, err := http.NewRequestWithContext(ctx, "GET", url, nil)
     if err != nil {
         return nil, fmt.Errorf("failed to create HTTP request: %w", err)
     }
-    
+
     resp, err := c.httpClient.Do(httpReq)
     if err != nil {
         return nil, fmt.Errorf("HTTP request failed: %w", err)
     }
     defer resp.Body.Close()
-    
+
     respBody, err := io.ReadAll(resp.Body)
     if err != nil {
         return nil, fmt.Errorf("failed to read response body: %w", err)
     }
-    
+
     if resp.StatusCode != http.StatusOK {
         return nil, fmt.Errorf("HTTP request failed with status %d: %s", resp.StatusCode, string(respBody))
     }
-    
+
     var sensorResp HTTPSensorResponse
     if err := json.Unmarshal(respBody, &sensorResp); err != nil {
         return nil, fmt.Errorf("failed to unmarshal response: %w", err)
     }
-    
+
     c.logger.Info("Found nearest sensor via HTTP",
         zap.String("sensor_name", sensorResp.Name),
         zap.Float64("sensor_lat", sensorResp.Location.Lat),
         zap.Float64("sensor_lng", sensorResp.Location.Lng))
-    
+
     return &sensorResp, nil
 }
 ```
@@ -2602,7 +2602,7 @@ import (
     "context"
     "fmt"
     "time"
-    
+
     pb "github.com/gridtelemetry/proto/v1"
     "github.com/gridtelemetry/internal/testfuzz"
     "go.uber.org/zap"
@@ -2628,20 +2628,20 @@ func NewRandomFakeSensor(logger *zap.Logger, client *FakeSensorClient) *FakeSens
     name := testfuzz.FuzzSensorName()
     location := testfuzz.FuzzProtobufLocation()
     tags := testfuzz.FuzzTags()
-    
+
     logger.Info("Creating random fake sensor",
         zap.String("name", name),
         zap.Float64("lat", location.Lat),
         zap.Float64("lng", location.Lng),
         zap.Strings("tags", tags))
-    
+
     return NewFakeSensor(logger, name, location, tags, client)
 }
 
 // SelfRegister simulates sensor self-registration via HTTP
 func (s *FakeSensor) SelfRegister(ctx context.Context) error {
     s.logger.Info("Sensor attempting self-registration")
-    
+
     req := HTTPSensorRequest{
         Name:     s.state.GetName(),
         Location: HTTPLocation{
@@ -2650,16 +2650,16 @@ func (s *FakeSensor) SelfRegister(ctx context.Context) error {
         },
         Tags: s.state.GetTags(),
     }
-    
+
     resp, err := s.client.CreateSensorHTTP(ctx, req)
     if err != nil {
         s.logger.Error("Self-registration failed", zap.Error(err))
         return fmt.Errorf("self-registration failed: %w", err)
     }
-    
+
     s.state.SetUUID(resp.SensorUUID)
     s.logger.Info("Self-registration successful", zap.String("uuid", resp.SensorUUID))
-    
+
     return nil
 }
 
@@ -2668,17 +2668,17 @@ func (s *FakeSensor) UpdateName(ctx context.Context, newName string) error {
     if !s.state.IsRegistered() {
         return fmt.Errorf("sensor must be registered before updating")
     }
-    
-    s.logger.Info("Updating sensor name", 
+
+    s.logger.Info("Updating sensor name",
         zap.String("old_name", s.state.GetName()),
         zap.String("new_name", newName))
-    
+
     // Update local state
     s.state.SetName(newName)
-    
+
     // TODO: Implement actual update API call when UpdateSensor endpoint is ready
     s.logger.Info("Sensor name updated successfully")
-    
+
     return nil
 }
 
@@ -2687,17 +2687,17 @@ func (s *FakeSensor) UpdateLocation(ctx context.Context, newLocation *pb.Locatio
     if !s.state.IsRegistered() {
         return fmt.Errorf("sensor must be registered before updating")
     }
-    
+
     oldLocation := s.state.GetLocation()
     s.logger.Info("Updating sensor location",
         zap.Float64("old_lat", oldLocation.Lat),
         zap.Float64("old_lng", oldLocation.Lng),
         zap.Float64("new_lat", newLocation.Lat),
         zap.Float64("new_lng", newLocation.Lng))
-    
+
     s.state.SetLocation(newLocation)
     s.logger.Info("Sensor location updated successfully")
-    
+
     return nil
 }
 
@@ -2706,33 +2706,33 @@ func (s *FakeSensor) VerifyData(ctx context.Context) error {
     if !s.state.IsRegistered() {
         return fmt.Errorf("sensor must be registered before verification")
     }
-    
+
     s.logger.Info("Verifying sensor data consistency")
-    
+
     // Get current server-side data
     serverData, err := s.client.GetSensorHTTP(ctx, s.state.uuid)
     if err != nil {
         return fmt.Errorf("failed to retrieve server data: %w", err)
     }
-    
+
     // Compare local state with server data
     localState := s.state
-    
+
     if serverData.Name != localState.GetName() {
         return fmt.Errorf("name mismatch: local=%s, server=%s", localState.GetName(), serverData.Name)
     }
-    
+
     localLoc := localState.GetLocation()
     if serverData.Location.Lat != localLoc.Lat || serverData.Location.Lng != localLoc.Lng {
         return fmt.Errorf("location mismatch: local=(%.6f,%.6f), server=(%.6f,%.6f)",
             localLoc.Lat, localLoc.Lng, serverData.Location.Lat, serverData.Location.Lng)
     }
-    
+
     localTags := localState.GetTags()
     if len(serverData.Tags) != len(localTags) {
         return fmt.Errorf("tags count mismatch: local=%d, server=%d", len(localTags), len(serverData.Tags))
     }
-    
+
     // Check tag contents (order doesn't matter)
     tagMap := make(map[string]bool)
     for _, tag := range localTags {
@@ -2743,7 +2743,7 @@ func (s *FakeSensor) VerifyData(ctx context.Context) error {
             return fmt.Errorf("server has unexpected tag: %s", tag)
         }
     }
-    
+
     s.logger.Info("Sensor data verification successful")
     return nil
 }
@@ -2756,40 +2756,40 @@ func (s *FakeSensor) GetState() *FakeSensorState {
 // SimulateRealisticBehavior performs a sequence of realistic sensor operations
 func (s *FakeSensor) SimulateRealisticBehavior(ctx context.Context) error {
     s.logger.Info("Starting realistic sensor behavior simulation")
-    
+
     // Step 1: Self-register
     if err := s.SelfRegister(ctx); err != nil {
         return fmt.Errorf("registration failed: %w", err)
     }
-    
+
     // Step 2: Wait a bit (simulating real-world delay)
     time.Sleep(1 * time.Second)
-    
+
     // Step 3: Verify initial data
     if err := s.VerifyData(ctx); err != nil {
         return fmt.Errorf("initial verification failed: %w", err)
     }
-    
+
     // Step 4: Update location (simulating sensor movement)
     newLocation := testfuzz.FuzzProtobufLocation()
     if err := s.UpdateLocation(ctx, newLocation); err != nil {
         return fmt.Errorf("location update failed: %w", err)
     }
-    
+
     // Step 5: Update name (simulating reconfiguration)
     newName := testfuzz.FuzzSensorName()
     if err := s.UpdateName(ctx, newName); err != nil {
         return fmt.Errorf("name update failed: %w", err)
     }
-    
+
     // Step 6: Final verification
     if err := s.VerifyData(ctx); err != nil {
         return fmt.Errorf("final verification failed: %w", err)
     }
-    
+
     s.logger.Info("Realistic sensor behavior simulation completed successfully",
         zap.Int("updates_performed", len(s.state.GetUpdateHistory())))
-    
+
     return nil
 }
 ```
@@ -2804,7 +2804,7 @@ import (
     "context"
     "testing"
     "time"
-    
+
     "github.com/gridtelemetry/e2e/pkg"
     "github.com/gridtelemetry/internal/testfuzz"
     "go.uber.org/zap"
@@ -2814,58 +2814,58 @@ import (
 
 func TestSensorLifecycle(t *testing.T) {
     logger := pkg.NewTestLogger()
-    
+
     logger.Info("=== STARTING SENSOR LIFECYCLE E2E TEST ===")
     logger.Info("This test validates the complete sensor lifecycle from registration to data updates")
-    
+
     // Setup test environment
     client, err := pkg.NewFakeSensorClient(logger, "http://localhost:8000", "localhost:8080")
     require.NoError(t, err, "Failed to create sensor client")
     defer client.Close()
-    
+
     ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
     defer cancel()
-    
+
     logger.Info("Test environment initialized successfully")
-    
+
     t.Run("single_sensor_complete_lifecycle", func(t *testing.T) {
         logger.Info("--- SUBTEST: Single Sensor Complete Lifecycle ---")
-        
+
         // Create a fake sensor with realistic data
         sensor := pkg.NewRandomFakeSensor(logger, client)
         initialState := sensor.GetState()
-        
+
         logger.Info("Created fake sensor for testing",
             zap.String("name", initialState.GetName()),
             zap.Any("location", initialState.GetLocation()),
             zap.Strings("tags", initialState.GetTags()))
-        
+
         // Execute realistic behavior simulation
         err := sensor.SimulateRealisticBehavior(ctx)
         require.NoError(t, err, "Sensor simulation should complete without errors")
-        
+
         // Validate final state
         finalState := sensor.GetState()
         assert.True(t, finalState.IsRegistered(), "Sensor should be registered")
         assert.NotEmpty(t, finalState.GetUpdateHistory(), "Sensor should have update history")
-        
+
         logger.Info("Single sensor lifecycle test completed successfully",
             zap.Int("total_updates", len(finalState.GetUpdateHistory())))
     })
-    
+
     t.Run("multiple_sensors_parallel_registration", func(t *testing.T) {
         logger.Info("--- SUBTEST: Multiple Sensors Parallel Registration ---")
-        
+
         const sensorCount = 5
         sensors := make([]*pkg.FakeSensor, sensorCount)
-        
+
         // Create multiple sensors
         for i := 0; i < sensorCount; i++ {
             sensors[i] = pkg.NewRandomFakeSensor(logger, client)
         }
-        
+
         logger.Info("Created multiple sensors for parallel testing", zap.Int("count", sensorCount))
-        
+
         // Register all sensors in parallel
         errChan := make(chan error, sensorCount)
         for i, sensor := range sensors {
@@ -2874,24 +2874,24 @@ func TestSensorLifecycle(t *testing.T) {
                 errChan <- s.SelfRegister(ctx)
             }(i, sensor)
         }
-        
+
         // Collect results
         for i := 0; i < sensorCount; i++ {
             err := <-errChan
             assert.NoError(t, err, "Parallel sensor registration should succeed")
         }
-        
+
         logger.Info("All parallel sensor registrations completed")
-        
+
         // Verify all sensors are registered
         for i, sensor := range sensors {
-            assert.True(t, sensor.GetState().IsRegistered(), 
+            assert.True(t, sensor.GetState().IsRegistered(),
                 "Sensor %d should be registered", i)
         }
-        
+
         logger.Info("Multiple sensors parallel registration test completed successfully")
     })
-    
+
     logger.Info("=== SENSOR LIFECYCLE E2E TEST COMPLETED ===")
 }
 ```
@@ -2905,7 +2905,7 @@ import (
     "math"
     "testing"
     "time"
-    
+
     "github.com/gridtelemetry/e2e/pkg"
     "github.com/gridtelemetry/internal/testfuzz"
     pb "github.com/gridtelemetry/proto/v1"
@@ -2916,20 +2916,20 @@ import (
 
 func TestSpatialQueries(t *testing.T) {
     logger := pkg.NewTestLogger()
-    
+
     logger.Info("=== STARTING SPATIAL QUERIES E2E TEST ===")
     logger.Info("This test validates spatial query functionality for nearest neighbor searches")
-    
+
     client, err := pkg.NewFakeSensorClient(logger, "http://localhost:8000", "localhost:8080")
     require.NoError(t, err)
     defer client.Close()
-    
+
     ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
     defer cancel()
-    
+
     t.Run("nearest_neighbor_accuracy", func(t *testing.T) {
         logger.Info("--- SUBTEST: Nearest Neighbor Accuracy ---")
-        
+
         // Create sensors at known locations
         knownLocations := []*pb.Location{
             {Lat: 37.7749, Lng: -122.4194}, // San Francisco
@@ -2937,26 +2937,26 @@ func TestSpatialQueries(t *testing.T) {
             {Lat: 51.5074, Lng: -0.1278},   // London
             {Lat: 35.6762, Lng: 139.6503},  // Tokyo
         }
-        
+
         sensors := make([]*pkg.FakeSensor, len(knownLocations))
-        
+
         // Register sensors at known locations
         for i, location := range knownLocations {
             name := testfuzz.FuzzKnownAnimalName(i) + fmt.Sprintf("%04d", i+1000)
             tags := testfuzz.FuzzTags()
-            
+
             sensor := pkg.NewFakeSensor(logger, name, location, tags, client)
             err := sensor.SelfRegister(ctx)
             require.NoError(t, err, "Sensor registration should succeed")
-            
+
             sensors[i] = sensor
-            
+
             logger.Info("Registered sensor at known location",
                 zap.String("name", name),
                 zap.Float64("lat", location.Lat),
                 zap.Float64("lng", location.Lng))
         }
-        
+
         // Test nearest neighbor queries
         testQueries := []struct {
             name        string
@@ -2969,46 +2969,46 @@ func TestSpatialQueries(t *testing.T) {
             {"near_london", 51.5155, -0.1426, 2},
             {"near_tokyo", 35.6895, 139.6917, 3},
         }
-        
+
         for _, testQuery := range testQueries {
             logger.Info("Testing nearest neighbor query",
                 zap.String("test_name", testQuery.name),
                 zap.Float64("query_lat", testQuery.queryLat),
                 zap.Float64("query_lng", testQuery.queryLng))
-            
+
             nearest, err := client.GetNearestSensorHTTP(ctx, testQuery.queryLat, testQuery.queryLng)
             require.NoError(t, err, "Nearest neighbor query should succeed")
-            
+
             expectedSensor := sensors[testQuery.expectedIdx]
             expectedName := expectedSensor.GetState().GetName()
-            
+
             assert.Equal(t, expectedName, nearest.Name,
                 "Nearest neighbor query should return correct sensor")
-            
+
             logger.Info("Nearest neighbor query validated successfully",
                 zap.String("found_sensor", nearest.Name),
                 zap.String("expected_sensor", expectedName))
         }
-        
+
         logger.Info("Nearest neighbor accuracy test completed successfully")
     })
-    
+
     logger.Info("=== SPATIAL QUERIES E2E TEST COMPLETED ===")
 }
 
 // Helper function to calculate distance between two points (for validation)
 func calculateDistance(lat1, lng1, lat2, lng2 float64) float64 {
     const earthRadius = 6371 // km
-    
+
     dLat := (lat2 - lat1) * math.Pi / 180
     dLng := (lng2 - lng1) * math.Pi / 180
-    
+
     a := math.Sin(dLat/2)*math.Sin(dLat/2) +
         math.Cos(lat1*math.Pi/180)*math.Cos(lat2*math.Pi/180)*
         math.Sin(dLng/2)*math.Sin(dLng/2)
-    
+
     c := 2 * math.Atan2(math.Sqrt(a), math.Sqrt(1-a))
-    
+
     return earthRadius * c
 }
 ```
@@ -3031,20 +3031,20 @@ CLEANUP_ON_EXIT=${3:-true}
 
 echo "=== GridTelemetry E2E Test Runner ==="
 echo "Environment: $ENVIRONMENT"
-echo "Test timeout: $TEST_TIMEOUT" 
+echo "Test timeout: $TEST_TIMEOUT"
 echo "Cleanup on exit: $CLEANUP_ON_EXIT"
 echo "=================================="
 
 # Cleanup function
 cleanup() {
     echo "Cleaning up test environment..."
-    
+
     if [ "$ENVIRONMENT" = "docker-compose" ]; then
         docker-compose -f "${SCRIPT_DIR}/docker-compose.test.yml" down -v
     elif [ "$ENVIRONMENT" = "minikube" ]; then
         kubectl delete -f "${SCRIPT_DIR}/kubernetes/" --ignore-not-found=true
     fi
-    
+
     echo "Cleanup completed"
 }
 
@@ -3060,36 +3060,36 @@ if [ "$ENVIRONMENT" = "docker-compose" ]; then
     # Start services with docker-compose
     docker-compose -f "${SCRIPT_DIR}/docker-compose.test.yml" down -v
     docker-compose -f "${SCRIPT_DIR}/docker-compose.test.yml" up -d
-    
+
     # Wait for services to be ready
     echo "Waiting for services to be ready..."
     sleep 30
-    
+
     # Check service health
     curl -f http://localhost:8000/health || (echo "Envoy health check failed" && exit 1)
-    
+
 elif [ "$ENVIRONMENT" = "minikube" ]; then
     # Start minikube if not running
     if ! minikube status > /dev/null 2>&1; then
         echo "Starting minikube..."
         minikube start
     fi
-    
+
     # Deploy services to minikube
     kubectl apply -f "${SCRIPT_DIR}/kubernetes/"
-    
+
     # Wait for pods to be ready
     kubectl wait --for=condition=ready pod -l app=gridtelemetry --timeout=300s
     kubectl wait --for=condition=ready pod -l app=envoy --timeout=300s
     kubectl wait --for=condition=ready pod -l app=postgres --timeout=300s
-    
+
     # Port forward services for testing
     kubectl port-forward service/envoy 8000:8000 &
     kubectl port-forward service/gridtelemetry 8080:8080 &
-    
+
     # Wait for port forwards to be established
     sleep 10
-    
+
 else
     echo "Unknown environment: $ENVIRONMENT"
     exit 1
@@ -3174,7 +3174,7 @@ services:
       - test-network
 
   gridtelemetry:
-    build: 
+    build:
       context: ..
       dockerfile: Dockerfile
     environment:

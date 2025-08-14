@@ -48,20 +48,20 @@ check_grafana_running() {
 validate_dashboard_json() {
     local file="$1"
     local filename="$(basename "$file")"
-    
+
     print_status "Validating $filename..."
-    
+
     if ! jq empty "$file" 2>/dev/null; then
         print_error "Invalid JSON in $filename"
         return 1
     fi
-    
+
     # Check for required Grafana dashboard fields
     if ! jq -e '.title and .panels' "$file" >/dev/null 2>&1; then
         print_error "Missing required fields (title, panels) in $filename"
         return 1
     fi
-    
+
     print_success "$filename is valid"
     return 0
 }
@@ -69,16 +69,16 @@ validate_dashboard_json() {
 # Function to copy dashboards from service directory to Grafana directory
 sync_dashboards_to_grafana() {
     print_status "Syncing dashboards from service directory to Grafana..."
-    
+
     # Ensure Grafana dashboards directory exists
     mkdir -p "$GRAFANA_DASHBOARDS_DIR"
-    
+
     # Copy all dashboard files from service directory
     for dashboard in "$SERVICE_DASHBOARDS_DIR"/*.json; do
         if [ -f "$dashboard" ]; then
             local filename="$(basename "$dashboard")"
             local target="$GRAFANA_DASHBOARDS_DIR/gridtelemetry-$filename"
-            
+
             # Validate before copying
             if validate_dashboard_json "$dashboard"; then
                 cp "$dashboard" "$target"
@@ -89,23 +89,23 @@ sync_dashboards_to_grafana() {
             fi
         fi
     done
-    
+
     print_success "Dashboard sync completed"
 }
 
 # Function to reload Grafana configuration
 reload_grafana_config() {
     print_status "Reloading Grafana configuration..."
-    
+
     # Grafana automatically picks up new dashboard files, but we can restart the container
     # to ensure everything is loaded properly
     if docker-compose -f "$DOCKER_COMPOSE_FILE" restart grafana; then
         print_success "Grafana configuration reloaded"
-        
+
         # Wait for Grafana to be ready
         print_status "Waiting for Grafana to be ready..."
         sleep 5
-        
+
         # Check if Grafana is accessible
         if curl -s http://localhost:3000/api/health >/dev/null 2>&1; then
             print_success "Grafana is ready at http://localhost:3000"
@@ -122,7 +122,7 @@ reload_grafana_config() {
 list_dashboards() {
     print_status "Available GridTelemetry dashboards:"
     echo ""
-    
+
     local count=0
     for dashboard in "$SERVICE_DASHBOARDS_DIR"/*.json; do
         if [ -f "$dashboard" ]; then
@@ -132,7 +132,7 @@ list_dashboards() {
             ((count++))
         fi
     done
-    
+
     if [ $count -eq 0 ]; then
         print_warning "No dashboard files found in $SERVICE_DASHBOARDS_DIR"
     else
@@ -165,7 +165,7 @@ main() {
                     fi
                 fi
             done
-            
+
             if [ "$valid" = true ]; then
                 print_success "All dashboard files are valid"
             else

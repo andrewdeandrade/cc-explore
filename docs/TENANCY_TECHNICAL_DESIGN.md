@@ -11,27 +11,27 @@ graph TB
     Test[E2E Test] --> TAClient[TenancyAwareFakeSensorClient]
     TAClient --> HTTP[HTTP Request + W3C Baggage]
     TAClient --> GRPC[gRPC Request + Metadata]
-    
+
     HTTP --> Envoy[Envoy Proxy]
     GRPC --> KratosGRPC[Kratos gRPC Server]
     Envoy --> KratosHTTP[Kratos HTTP Server]
-    
+
     KratosHTTP --> TMW[Tenancy Middleware]
     KratosGRPC --> TMW
-    
+
     TMW --> Handler[Service Handler]
     Handler --> Controller[Controller Layer]
     Controller --> Gateway[Gateway Layer]
     Gateway --> TDB[TenancyDatabase]
-    
+
     TDB --> PostgreSQL[(PostgreSQL + RLS)]
-    
+
     subgraph "Tenancy Context"
         TC[OpenTelemetry Baggage]
         TC --> TenancyID["tenancy=testing/abc123"]
         TC --> TestName["test_name=spatial_queries"]
     end
-    
+
     subgraph "Database Isolation"
         RLS[Row Level Security]
         RLS --> Policy[Tenancy Policy]
@@ -45,7 +45,7 @@ graph TB
 
 **Algorithm**: SHA256-based deterministic generation
 **Format**: `testing/<sha256hash>`
-**Entropy Sources**: 
+**Entropy Sources**:
 - Current timestamp (nanosecond precision)
 - 16-byte cryptographic random data
 - Test name (if available)
@@ -58,12 +58,12 @@ func GenerateTestTenancy() string {
     if err != nil {
         randomBytes = []byte(fmt.Sprintf("%d", timestamp))
     }
-    
+
     h := sha256.New()
     h.Write([]byte(fmt.Sprintf("%d", timestamp)))
     h.Write(randomBytes)
     hash := fmt.Sprintf("%x", h.Sum(nil))
-    
+
     return TestTenancyPrefix + hash
 }
 ```
@@ -89,7 +89,7 @@ type TenancyPropagator struct {
 func (tp *TenancyPropagator) InjectHTTP(ctx context.Context, carrier http.Header) context.Context {
     // Extract baggage from context
     bag := baggage.FromContext(ctx)
-    
+
     // Set W3C baggage header
     carrier.Set("baggage", bag.String())
     return ctx
@@ -100,12 +100,12 @@ func (tp *TenancyPropagator) ExtractHTTP(ctx context.Context, carrier http.Heade
     if baggageHeader == "" {
         return ctx
     }
-    
+
     bag, err := baggage.Parse(baggageHeader)
     if err != nil {
         return ctx
     }
-    
+
     return baggage.ContextWithBaggage(ctx, bag)
 }
 ```
@@ -142,7 +142,7 @@ ALTER TABLE sensor_metrics ENABLE ROW LEVEL SECURITY;
 CREATE POLICY sensors_tenancy_policy ON sensors FOR ALL
 USING (tenancy = current_setting('app.current_tenancy', true));
 
-CREATE POLICY sensor_metrics_tenancy_policy ON sensor_metrics FOR ALL  
+CREATE POLICY sensor_metrics_tenancy_policy ON sensor_metrics FOR ALL
 USING (tenancy = current_setting('app.current_tenancy', true));
 ```
 
@@ -189,20 +189,20 @@ func (td *TenancyDatabase) BeginTx(ctx context.Context) (*TenancyTx, error) {
     if err != nil {
         return nil, fmt.Errorf("tenancy required for database operations: %w", err)
     }
-    
+
     // Begin database transaction
     tx, err := td.db.BeginTx(ctx, nil)
     if err != nil {
         return nil, fmt.Errorf("failed to begin transaction: %w", err)
     }
-    
+
     // Set tenancy context for this transaction
     _, err = tx.ExecContext(ctx, "SELECT set_tenancy_context($1)", tenancyID)
     if err != nil {
         tx.Rollback()
         return nil, fmt.Errorf("failed to set tenancy context: %w", err)
     }
-    
+
     return &TenancyTx{tx: tx, tenancy: tenancyID}, nil
 }
 ```
@@ -225,13 +225,13 @@ func TenancyMiddleware(logger log.Logger) middleware.Middleware {
             if isSystemEndpoint(ctx) {
                 return handler(ctx, req)
             }
-            
+
             // Extract and validate tenancy
             newCtx, err := extractAndValidateTenancy(ctx, logger)
             if err != nil {
                 return nil, err
             }
-            
+
             // Continue with tenancy-aware context
             return handler(newCtx, req)
         }
@@ -245,7 +245,7 @@ func extractAndValidateTenancy(ctx context.Context, logger log.Logger) (context.
             return extractTenancyFromHTTP(ctx, httpTransport.RequestHeader())
         }
     }
-    
+
     // Try gRPC extraction
     return extractTenancyFromGRPC(ctx)
 }
@@ -272,7 +272,7 @@ type TenancyAwareFakeSensorClient struct {
 func (tc *TenancyAwareFakeSensorClient) CreateSensorHTTP(ctx context.Context, req HTTPSensorRequest) (*HTTPSensorResponse, error) {
     // Inject tenancy context automatically
     tenancyCtx := tc.createTenancyContext(ctx)
-    
+
     // Delegate to underlying client
     return tc.client.CreateSensorHTTP(tenancyCtx, req)
 }
@@ -357,7 +357,7 @@ type TenancyError struct {
 
 const (
     ErrCodeMissingTenancy   = "MISSING_TENANCY"
-    ErrCodeInvalidTenancy   = "INVALID_TENANCY" 
+    ErrCodeInvalidTenancy   = "INVALID_TENANCY"
     ErrCodeDatabaseTenancy  = "DATABASE_TENANCY"
     ErrCodeTestNameInvalid  = "TEST_NAME_INVALID"
 )
@@ -391,7 +391,7 @@ const (
 - **Mitigation**: Strong tenancy validation, cryptographically secure IDs
 
 **Context Injection**:
-- **Risk**: Attempt to inject malicious context values  
+- **Risk**: Attempt to inject malicious context values
 - **Mitigation**: Input validation, sanitization at middleware level
 
 **RLS Bypass**:
@@ -465,7 +465,7 @@ EXPLAIN (ANALYZE, BUFFERS) SELECT * FROM sensors WHERE tenancy = 'testing/abc123
 func TestTenancyGeneration(t *testing.T) {
     tenancy1 := tenancy.GenerateTestTenancy()
     tenancy2 := tenancy.GenerateTestTenancy()
-    
+
     assert.NotEqual(t, tenancy1, tenancy2, "Should generate unique tenancies")
     assert.Regexp(t, `^testing/[a-f0-9]{64}$`, tenancy1, "Should match format")
 }
@@ -475,12 +475,12 @@ func TestTenancyGeneration(t *testing.T) {
 ```go
 func TestDatabaseIsolation(t *testing.T) {
     // Create two tenancy contexts
-    ctx1 := tenancy.WithTenancy(context.Background(), "testing/tenant1") 
+    ctx1 := tenancy.WithTenancy(context.Background(), "testing/tenant1")
     ctx2 := tenancy.WithTenancy(context.Background(), "testing/tenant2")
-    
+
     // Insert data in tenant1 context
     db.InsertSensor(ctx1, sensor1)
-    
+
     // Query from tenant2 context - should not see sensor1
     sensors := db.GetSensors(ctx2)
     assert.Empty(t, sensors, "Should not see cross-tenant data")

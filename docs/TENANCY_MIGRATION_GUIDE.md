@@ -11,11 +11,11 @@ This guide helps developers migrate existing E2E tests to use the new tenancy-aw
 func TestMyFeature(t *testing.T) {
     logger, _ := zap.NewProduction()
     endpoints := pkg.NewDefaultE2ETestEndpoints()
-    
+
     client, err := endpoints.NewFakeSensorClientForTest(logger)
     require.NoError(t, err)
     defer client.Close()
-    
+
     // ... rest of test
 }
 ```
@@ -25,15 +25,15 @@ func TestMyFeature(t *testing.T) {
 func TestMyFeature(t *testing.T) {
     logger, _ := zap.NewProduction()
     endpoints := pkg.NewDefaultE2ETestEndpoints()
-    
+
     client, err := endpoints.NewTenancyAwareFakeSensorClientForTest(t, logger)
     require.NoError(t, err)
     defer client.Close()
-    
+
     logger.Info("Test initialized with tenancy",
         zap.String("tenancy", client.GetTenancy()),
         zap.String("test_name", client.GetTestName()))
-    
+
     // ... rest of test (no other changes needed!)
 }
 ```
@@ -46,7 +46,7 @@ import (
     "context"
     "testing"
     "time"
-    
+
     pb "github.com/andrewdeandrade/gridtelemetry/api/v1/proto"
     pkg "github.com/andrewdeandrade/gridtelemetry/e2e/pkg"
     "github.com/stretchr/testify/require"
@@ -71,8 +71,8 @@ For each test file found:
    ```go
    // Old
    client, err := endpoints.NewFakeSensorClientForTest(logger)
-   
-   // New  
+
+   // New
    client, err := endpoints.NewTenancyAwareFakeSensorClientForTest(t, logger)
    ```
 
@@ -88,7 +88,7 @@ For each test file found:
    // If you have code that casts to *FakeSensorClient, update to use interface:
    // Old
    realClient := client.(*FakeSensorClient)
-   
+
    // New - use the interface methods directly
    // No casting needed - all methods available on TenancyAwareFakeSensorClient
    ```
@@ -166,7 +166,7 @@ func TestSpatialQueries(t *testing.T) {
 sensor1 := pkg.NewFakeSensor(logger, "sensor1", location, tags, client)
 sensor1.SelfRegister(ctx)
 
-// Test Run 2: tenancy=testing/def456 (different tenancy!)  
+// Test Run 2: tenancy=testing/def456 (different tenancy!)
 // This test will not see sensor1 from the previous run
 searchResp, err := client.SearchSensorsGRPC(ctx, searchReq)
 // Will only find sensors created with tenancy=testing/def456
@@ -245,7 +245,7 @@ client, err := endpoints.NewFakeSensorClientForTest(logger)
 
 ### Pending 🔄
 - [ ] `sensor_lifecycle_http_test.go` - Needs migration
-- [ ] `sensor_lifecycle_grpc_test.go` - Needs migration  
+- [ ] `sensor_lifecycle_grpc_test.go` - Needs migration
 - [ ] `error_scenarios_test.go` - Needs migration
 
 ### Migration Script

@@ -22,7 +22,7 @@ DECLARE
     sensor_count INTEGER;
 BEGIN
     SELECT COUNT(*) INTO sensor_count FROM sensors;
-    
+
     IF sensor_count = 0 THEN
         RAISE NOTICE 'E2E cleanup completed successfully - database is clean';
     ELSE

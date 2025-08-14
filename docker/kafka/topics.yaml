@@ -21,7 +21,7 @@ topics:
       segment.ms: 3600000     # 1 hour segments
     description: "Application logs from GridTelemetry services"
 
-  # Sensor Events Topic  
+  # Sensor Events Topic
   # Used by: gridtelemetry-service for sensor data events and telemetry
   gridtelemetry-sensor-events:
     partitions: 6
@@ -39,7 +39,7 @@ topics:
     partitions: 2
     replication_factor: 1  # Development setting, use 3+ in production
     config:
-      retention.ms: 7776000000  # 90 days in milliseconds  
+      retention.ms: 7776000000  # 90 days in milliseconds
       cleanup.policy: delete
       compression.type: gzip
       segment.ms: 86400000      # 24 hour segments
@@ -62,11 +62,11 @@ environments:
   development:
     # All topics use replication factor 1 in development
     default_replication_factor: 1
-    
+
   staging:
     # Staging environment with higher replication for reliability testing
     default_replication_factor: 2
-    
+
   production:
     # Production environment with full replication and longer retention
     default_replication_factor: 3

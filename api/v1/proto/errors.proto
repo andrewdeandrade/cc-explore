@@ -58,7 +58,7 @@ message ErrorDetail {
   string message = 3;
   string field = 4;
   map<string, string> metadata = 5;
-  
+
   oneof error_specific {
     GenericError generic_error = 10;
     ValidationError validation_error = 11;

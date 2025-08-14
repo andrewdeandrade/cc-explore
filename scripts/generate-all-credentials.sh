@@ -64,24 +64,24 @@ DATABASE_ADMIN_URL=""
 # Generate all credentials
 generate_credentials() {
     print_status "Generating secure credentials for all services..."
-    
+
     # Generate unique passwords for each service/user
     POSTGRES_SUPERUSER_PASSWORD=$(generate_password 32)
     POSTGRES_ADMIN_PASSWORD=$(generate_password 24)
     POSTGRES_SERVICE_PASSWORD=$(generate_password 24)
     GRAFANA_ADMIN_PASSWORD=$(generate_password 20)
-    
+
     # Construct service URLs (always use SSL for security)
     DATABASE_SERVICE_URL="postgres://$POSTGRES_SERVICE_USER:$POSTGRES_SERVICE_PASSWORD@postgres:5432/$POSTGRES_DB?sslmode=require"
     DATABASE_ADMIN_URL="postgres://$POSTGRES_ADMIN_USER:$POSTGRES_ADMIN_PASSWORD@postgres:5432/$POSTGRES_DB?sslmode=require"
-    
+
     print_success "All credentials generated successfully!"
 }
 
 # Create PostgreSQL environment file
 create_postgres_env() {
     print_status "Creating PostgreSQL environment file..."
-    
+
     cat > "$POSTGRES_ENV" << EOF
 # PostgreSQL Container Environment Variables
 # Generated: $(date)
@@ -107,7 +107,7 @@ EOF
 # Create Grafana environment file
 create_grafana_env() {
     print_status "Creating Grafana environment file..."
-    
+
     cat > "$GRAFANA_ENV" << EOF
 # Grafana Container Environment Variables
 # Generated: $(date)
@@ -125,7 +125,7 @@ EOF
 # Create GridTelemetry service environment file
 create_gridtelemetry_env() {
     print_status "Creating GridTelemetry service environment file..."
-    
+
     cat > "$GRIDTELEMETRY_ENV" << EOF
 # GridTelemetry Service Container Environment Variables
 # Generated: $(date)
@@ -156,14 +156,14 @@ EOF
 # Create developer reference file
 create_developer_reference() {
     print_status "Creating developer reference file..."
-    
+
     cat > "$DEVELOPER_CREDS" << EOF
 # GridTelemetry Development Credentials Reference
 # Generated: $(date)
-# 
+#
 # This file contains all development credentials in human-readable format
 # Use these for manual connections when docker-compose is running
-# 
+#
 # ⚠️  NEVER commit this file to version control
 # ⚠️  These credentials are for DEVELOPMENT use only
 
@@ -171,20 +171,20 @@ database:
   host: localhost
   port: 5432
   name: $POSTGRES_DB
-  
+
   # PostgreSQL superuser (full admin access)
   superuser:
     username: postgres
     password: "$POSTGRES_SUPERUSER_PASSWORD"
     connection_url: "postgres://postgres:$POSTGRES_SUPERUSER_PASSWORD@localhost:5432/$POSTGRES_DB?sslmode=require"
-  
+
   # Administrative user (schema management, migrations)
   admin:
     username: $POSTGRES_ADMIN_USER
     password: "$POSTGRES_ADMIN_PASSWORD"
     connection_url: "$DATABASE_ADMIN_URL"
     psql_command: "PGPASSWORD='$POSTGRES_ADMIN_PASSWORD' psql -h localhost -p 5432 -U $POSTGRES_ADMIN_USER -d $POSTGRES_DB"
-  
+
   # Service user (application connections)
   service:
     username: $POSTGRES_SERVICE_USER
@@ -208,8 +208,8 @@ services:
 connection_examples:
   # Connect to database with admin privileges
   database_admin: "PGPASSWORD='$POSTGRES_ADMIN_PASSWORD' psql -h localhost -p 5432 -U $POSTGRES_ADMIN_USER -d $POSTGRES_DB"
-  
-  
+
+
   # Test GridTelemetry health endpoint
   health_check: "curl http://localhost:8000/health"
 EOF
@@ -222,12 +222,12 @@ EOF
 clean_existing_files() {
     local files_to_clean=(
         "$POSTGRES_ENV"
-        "$GRAFANA_ENV" 
+        "$GRAFANA_ENV"
         "$GRIDTELEMETRY_ENV"
         "$DEVELOPER_CREDS"
         "$PROJECT_ROOT/.env.postgres"  # Legacy name (might be same)
     )
-    
+
     for file in "${files_to_clean[@]}"; do
         if [[ -f "$file" ]]; then
             rm -f "$file"
@@ -250,20 +250,20 @@ OPTIONS:
 
 DESCRIPTION:
     Generates service-specific credential files for all GridTelemetry services:
-    
+
     Files Created:
     - .env.postgres         (PostgreSQL container credentials)
-    - .env.grafana          (Grafana admin credentials)  
+    - .env.grafana          (Grafana admin credentials)
     - .env.gridtelemetry    (GridTelemetry service credentials)
     - DEVELOPER-CREDENTIALS.yaml (Human-readable reference)
 
 EXAMPLES:
     # Generate all credential files
     $0
-    
+
     # Force overwrite existing files
     $0 --force
-    
+
     # Clean all generated credential files
     $0 --clean
 
@@ -274,7 +274,7 @@ EOF
 main() {
     local FORCE=false
     local CLEAN=false
-    
+
     # Parse arguments
     while [[ $# -gt 0 ]]; do
         case $1 in
@@ -297,7 +297,7 @@ main() {
                 ;;
         esac
     done
-    
+
     # Handle clean option
     if [[ "$CLEAN" == "true" ]]; then
         print_status "Cleaning all generated credential files..."
@@ -305,14 +305,14 @@ main() {
         print_success "All credential files removed"
         return 0
     fi
-    
+
     # Check for existing files
     local existing_files=()
     if [[ -f "$POSTGRES_ENV" ]]; then existing_files+=("$(basename "$POSTGRES_ENV")"); fi
     if [[ -f "$GRAFANA_ENV" ]]; then existing_files+=("$(basename "$GRAFANA_ENV")"); fi
     if [[ -f "$GRIDTELEMETRY_ENV" ]]; then existing_files+=("$(basename "$GRIDTELEMETRY_ENV")"); fi
     if [[ -f "$DEVELOPER_CREDS" ]]; then existing_files+=("$(basename "$DEVELOPER_CREDS")"); fi
-    
+
     if [[ ${#existing_files[@]} -gt 0 && "$FORCE" != "true" ]]; then
         print_warning "Existing credential files found: ${existing_files[*]}"
         read -p "Overwrite existing credential files? (y/N): " -r
@@ -321,17 +321,17 @@ main() {
             exit 0
         fi
     fi
-    
+
     # Generate and create all credential files
     print_status "Generating credentials for GridTelemetry development environment..."
     print_status ""
-    
+
     generate_credentials
     create_postgres_env
     create_grafana_env
     create_gridtelemetry_env
     create_developer_reference
-    
+
     print_status ""
     print_success "🎉 All credential files generated successfully!"
     print_status ""

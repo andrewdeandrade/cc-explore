@@ -8,7 +8,7 @@ This directory contains Grafana dashboards specific to the GridTelemetry service
 internal/services/gridtelemetry/dashboards/
 ├── README.md                    # This documentation
 ├── overview.json               # Main service overview dashboard
-├── comprehensive.json          # Detailed service metrics dashboard  
+├── comprehensive.json          # Detailed service metrics dashboard
 └── kafka-producer.json         # Kafka producer metrics dashboard
 ```
 

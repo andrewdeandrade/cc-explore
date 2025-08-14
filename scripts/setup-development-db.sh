@@ -34,10 +34,10 @@ print_error() {
 
 main() {
     print_status "Setting up development database environment..."
-    
+
     # Change to project root
     cd "$PROJECT_ROOT"
-    
+
     # Check if credentials already exist
     if [[ -f ".env.postgres" ]]; then
         print_warning "Database credentials already exist."
@@ -53,7 +53,7 @@ main() {
         print_status "Generating new database credentials..."
         ./scripts/generate-all-credentials.sh
     fi
-    
+
     # Source the generated environment variables
     if [[ -f ".env.postgres" ]]; then
         print_status "Loading database environment variables..."
@@ -64,7 +64,7 @@ main() {
         print_error "Failed to find .env.postgres file"
         exit 1
     fi
-    
+
     print_success "Development database setup completed!"
     print_status ""
     print_status "Environment configured with:"

@@ -12,59 +12,59 @@ import (
 
 func TestWithTenancy(t *testing.T) {
 	tests := []struct {
-		name           string
-		ctx            context.Context
-		tenancyID      string
-		expectSuccess  bool
-		expectedValue  string
+		name          string
+		ctx           context.Context
+		tenancyID     string
+		expectSuccess bool
+		expectedValue string
 	}{
 		{
-			name:           "valid production tenancy",
-			ctx:            context.Background(),
-			tenancyID:      ProductionTenancy,
-			expectSuccess:  true,
-			expectedValue:  ProductionTenancy,
+			name:          "valid production tenancy",
+			ctx:           context.Background(),
+			tenancyID:     ProductionTenancy,
+			expectSuccess: true,
+			expectedValue: ProductionTenancy,
 		},
 		{
-			name:           "valid test tenancy",
-			ctx:            context.Background(),
-			tenancyID:      "testing/abcd1234567890abcd1234567890abcd1234567890abcd1234567890abcd1234",
-			expectSuccess:  true,
-			expectedValue:  "testing/abcd1234567890abcd1234567890abcd1234567890abcd1234567890abcd1234",
+			name:          "valid test tenancy",
+			ctx:           context.Background(),
+			tenancyID:     "testing/abcd1234567890abcd1234567890abcd1234567890abcd1234567890abcd1234",
+			expectSuccess: true,
+			expectedValue: "testing/abcd1234567890abcd1234567890abcd1234567890abcd1234567890abcd1234",
 		},
 		{
-			name:           "empty tenancy ID",
-			ctx:            context.Background(),
-			tenancyID:      "",
-			expectSuccess:  true, // baggage allows empty values
-			expectedValue:  "",
+			name:          "empty tenancy ID",
+			ctx:           context.Background(),
+			tenancyID:     "",
+			expectSuccess: true, // baggage allows empty values
+			expectedValue: "",
 		},
 		{
-			name:           "custom tenancy ID",
-			ctx:            context.Background(),
-			tenancyID:      "custom-tenant-123",
-			expectSuccess:  true,
-			expectedValue:  "custom-tenant-123",
+			name:          "custom tenancy ID",
+			ctx:           context.Background(),
+			tenancyID:     "custom-tenant-123",
+			expectSuccess: true,
+			expectedValue: "custom-tenant-123",
 		},
 		{
-			name:           "existing context with baggage",
-			ctx:            func() context.Context {
+			name: "existing context with baggage",
+			ctx: func() context.Context {
 				bag, _ := baggage.Parse("existing=value")
 				return baggage.ContextWithBaggage(context.Background(), bag)
 			}(),
-			tenancyID:      ProductionTenancy,
-			expectSuccess:  true,
-			expectedValue:  ProductionTenancy,
+			tenancyID:     ProductionTenancy,
+			expectSuccess: true,
+			expectedValue: ProductionTenancy,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result := WithTenancy(tt.ctx, tt.tenancyID)
-			
+
 			// Context should never be nil
 			assert.NotNil(t, result)
-			
+
 			if tt.expectSuccess {
 				// Verify tenancy was set correctly
 				bag := baggage.FromContext(result)
@@ -77,11 +77,11 @@ func TestWithTenancy(t *testing.T) {
 
 func TestGetTenancy(t *testing.T) {
 	tests := []struct {
-		name           string
-		ctx            context.Context
+		name            string
+		ctx             context.Context
 		expectedTenancy string
-		expectError    bool
-		expectedError  error
+		expectError     bool
+		expectedError   error
 	}{
 		{
 			name: "context with valid tenancy",
@@ -129,7 +129,7 @@ func TestGetTenancy(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			tenancy, err := GetTenancy(tt.ctx)
-			
+
 			if tt.expectError {
 				assert.Error(t, err)
 				if tt.expectedError != nil {
@@ -138,7 +138,7 @@ func TestGetTenancy(t *testing.T) {
 			} else {
 				assert.NoError(t, err)
 			}
-			
+
 			assert.Equal(t, tt.expectedTenancy, tenancy)
 		})
 	}
@@ -187,9 +187,9 @@ func TestWithTestName(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result := WithTestName(tt.ctx, tt.testName)
-			
+
 			assert.NotNil(t, result)
-			
+
 			if tt.expectSuccess {
 				// Verify test name was set correctly
 				bag := baggage.FromContext(result)
@@ -242,7 +242,7 @@ func TestGetTestName(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			testName, found := GetTestName(tt.ctx)
-			
+
 			assert.Equal(t, tt.expectedTestName, testName)
 			assert.Equal(t, tt.expectedFound, found)
 		})
@@ -251,8 +251,8 @@ func TestGetTestName(t *testing.T) {
 
 func TestGenerateTestTenancy(t *testing.T) {
 	tests := []struct {
-		name        string
-		iterations  int
+		name       string
+		iterations int
 	}{
 		{
 			name:       "single generation",
@@ -267,25 +267,25 @@ func TestGenerateTestTenancy(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			generated := make(map[string]bool)
-			
+
 			for i := 0; i < tt.iterations; i++ {
 				tenancy := GenerateTestTenancy()
-				
+
 				// Verify format
 				assert.True(t, strings.HasPrefix(tenancy, TestTenancyPrefix), "should start with test prefix")
-				
+
 				// Verify length (prefix + 64 hex chars)
 				expectedLength := len(TestTenancyPrefix) + 64
 				assert.Equal(t, expectedLength, len(tenancy), "should have correct length")
-				
+
 				// Verify hex characters after prefix
 				suffix := strings.TrimPrefix(tenancy, TestTenancyPrefix)
 				assert.Len(t, suffix, 64, "suffix should be 64 characters")
-				
+
 				for _, r := range suffix {
 					assert.True(t, isHexChar(r), "suffix should contain only hex characters")
 				}
-				
+
 				// Verify uniqueness (for multiple iterations)
 				if tt.iterations > 1 {
 					assert.False(t, generated[tenancy], "generated tenancy should be unique")
@@ -298,9 +298,9 @@ func TestGenerateTestTenancy(t *testing.T) {
 
 func TestIsProductionTenancy(t *testing.T) {
 	tests := []struct {
-		name       string
-		tenancyID  string
-		expected   bool
+		name      string
+		tenancyID string
+		expected  bool
 	}{
 		{
 			name:      "production tenancy",
@@ -344,9 +344,9 @@ func TestIsProductionTenancy(t *testing.T) {
 
 func TestIsTestTenancy(t *testing.T) {
 	tests := []struct {
-		name       string
-		tenancyID  string
-		expected   bool
+		name      string
+		tenancyID string
+		expected  bool
 	}{
 		{
 			name:      "valid test tenancy",
@@ -492,7 +492,7 @@ func TestValidateTenancyRequired(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			err := ValidateTenancyRequired(tt.tenancy)
-			
+
 			if tt.expectError {
 				assert.Error(t, err)
 				if tt.expectedError != nil {
@@ -546,7 +546,7 @@ func TestValidateTestTenancyFormat(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			err := validateTestTenancyFormat(tt.tenancy)
-			
+
 			if tt.expectError {
 				assert.Error(t, err)
 				if tt.expectedError != nil {
@@ -610,7 +610,7 @@ func TestValidateHexString(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			err := validateHexString(tt.input)
-			
+
 			if tt.expectError {
 				assert.Error(t, err)
 				if tt.expectedError != nil {
@@ -634,7 +634,7 @@ func TestIsHexChar(t *testing.T) {
 		{"digit 9", '9', true},
 		{"lowercase a", 'a', true},
 		{"lowercase f", 'f', true},
-		
+
 		// Invalid hex characters
 		{"uppercase A", 'A', false},
 		{"uppercase F", 'F', false},
@@ -656,11 +656,11 @@ func TestIsHexChar(t *testing.T) {
 
 func TestRequiredTenancyFromContext(t *testing.T) {
 	tests := []struct {
-		name             string
-		ctx              context.Context
-		expectedTenancy  string
-		expectError      bool
-		expectedError    error
+		name            string
+		ctx             context.Context
+		expectedTenancy string
+		expectError     bool
+		expectedError   error
 	}{
 		{
 			name: "context with valid production tenancy",
@@ -708,7 +708,7 @@ func TestRequiredTenancyFromContext(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			tenancy, err := RequiredTenancyFromContext(tt.ctx)
-			
+
 			if tt.expectError {
 				assert.Error(t, err)
 				if tt.expectedError != nil {
@@ -728,50 +728,50 @@ func TestTenancyContextIntegration(t *testing.T) {
 	t.Run("complete workflow with production tenancy", func(t *testing.T) {
 		// Start with empty context
 		ctx := context.Background()
-		
+
 		// Add production tenancy
 		ctx = WithTenancy(ctx, ProductionTenancy)
-		
+
 		// Verify it can be retrieved
 		tenancy, err := GetTenancy(ctx)
 		require.NoError(t, err)
 		assert.Equal(t, ProductionTenancy, tenancy)
-		
+
 		// Verify it passes validation
 		validatedTenancy, err := RequiredTenancyFromContext(ctx)
 		require.NoError(t, err)
 		assert.Equal(t, ProductionTenancy, validatedTenancy)
-		
+
 		// Verify type classification
 		assert.True(t, IsProductionTenancy(tenancy))
 		assert.False(t, IsTestTenancy(tenancy))
 		assert.Equal(t, "production", GetTenancyType(tenancy))
 	})
-	
+
 	t.Run("complete workflow with test tenancy", func(t *testing.T) {
 		// Generate test tenancy
 		testTenancy := GenerateTestTenancy()
-		
+
 		// Verify generated tenancy is valid
 		err := ValidateTenancyRequired(testTenancy)
 		require.NoError(t, err)
-		
+
 		// Add to context
 		ctx := WithTenancy(context.Background(), testTenancy)
-		
+
 		// Add test name
 		ctx = WithTestName(ctx, "TestIntegration")
-		
+
 		// Retrieve and verify tenancy
 		retrievedTenancy, err := RequiredTenancyFromContext(ctx)
 		require.NoError(t, err)
 		assert.Equal(t, testTenancy, retrievedTenancy)
-		
+
 		// Retrieve and verify test name
 		testName, found := GetTestName(ctx)
 		assert.True(t, found)
 		assert.Equal(t, "TestIntegration", testName)
-		
+
 		// Verify type classification
 		assert.False(t, IsProductionTenancy(testTenancy))
 		assert.True(t, IsTestTenancy(testTenancy))

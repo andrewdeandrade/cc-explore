@@ -4,7 +4,7 @@ node_modules
 .vscode
 .idea
 
-# Docker and temporary files  
+# Docker and temporary files
 docker/data
 
 # Coverage and test artifacts

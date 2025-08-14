@@ -24,21 +24,21 @@ BEGIN
             animal_name := animal_names[1 + floor(RANDOM() * array_length(animal_names, 1))::INTEGER];
             sensor_type_val := types[1 + floor(RANDOM() * array_length(types, 1))::INTEGER];
             sensor_status_val := statuses[1 + floor(RANDOM() * array_length(statuses, 1))::INTEGER];
-            
+
             -- Generate random coordinates (roughly covering world)
             random_lat := -90 + (RANDOM() * 180);
             random_lng := -180 + (RANDOM() * 360);
-            
+
             INSERT INTO sensors (
-                name, 
-                description, 
-                type, 
-                status, 
-                latitude, 
-                longitude, 
+                name,
+                description,
+                type,
+                status,
+                latitude,
+                longitude,
                 altitude,
-                battery_level, 
-                firmware_version, 
+                battery_level,
+                firmware_version,
                 owner_id,
                 metadata
             ) VALUES (
@@ -55,7 +55,7 @@ BEGIN
                 ('{"region": "test", "deployment": "development", "sensor_id": "' || i || '"}')::JSONB
             );
         END LOOP;
-        
+
         RAISE NOTICE 'Created 50 sample sensors for development';
     ELSE
         RAISE NOTICE 'Skipping sample data creation - % sensors already exist', (SELECT COUNT(*) FROM sensors);

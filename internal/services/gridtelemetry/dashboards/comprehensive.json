@@ -530,7 +530,7 @@
     {
       "id": 25,
       "title": "Kafka Bytes Rate",
-      "type": "graph", 
+      "type": "graph",
       "targets": [
         {
           "expr": "rate(gridtelemetry_service_kafka_producer_bytes_total{instance=~\"$instance\"}[5m])",
@@ -574,7 +574,7 @@
       "targets": [
         {
           "expr": "rate(gridtelemetry_service_kafka_producer_errors_total{instance=~\"$instance\"}[5m])",
-          "refId": "A", 
+          "refId": "A",
           "datasource": {"type": "prometheus", "uid": "prometheus-uid"},
           "legendFormat": "{{topic}} ({{error_type}})"
         }

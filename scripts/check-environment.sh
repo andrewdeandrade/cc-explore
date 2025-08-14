@@ -21,7 +21,7 @@ check_tool() {
     local tool=$1
     local min_version=$2
     local is_required=$3
-    
+
     if command -v "$tool" >/dev/null 2>&1; then
         local version_output
         case $tool in
@@ -59,7 +59,7 @@ check_tool() {
                 version_output="unknown"
                 ;;
         esac
-        
+
         echo -e "✅ ${GREEN}$tool${NC}: $version_output ($(command -v "$tool"))"
         return 0
     else
@@ -156,7 +156,7 @@ echo -e "${BOLD}Summary:${NC}"
 
 if [ $missing_required -eq 0 ]; then
     echo -e "🎉 ${GREEN}All required tools are installed!${NC}"
-    
+
     if [ $missing_dev -eq 0 ]; then
         echo -e "🚀 ${GREEN}All development tools are installed!${NC}"
         echo -e "\n${BOLD}Next steps:${NC}"
@@ -188,7 +188,7 @@ echo -e "📋 Manual: ${BLUE}INSTALL_BAZEL.md${NC} for Bazel installation"
 if [ $missing_required -gt 0 ] || [ $missing_dev -gt 0 ]; then
     echo ""
     echo -e "${BOLD}Quick Installation Hints:${NC}"
-    
+
     if [[ "$OSTYPE" == "darwin"* ]]; then
         echo -e "${BLUE}macOS:${NC}"
         echo -e "  brew install bazel go docker docker-compose postgresql"
@@ -198,7 +198,7 @@ if [ $missing_required -gt 0 ] || [ $missing_dev -gt 0 ]; then
         echo -e "  # See INSTALL_BAZEL.md for Bazel installation"
         echo -e "  sudo apt update && sudo apt install golang-go docker.io docker-compose postgresql-client"
     fi
-    
+
     echo -e "\n${YELLOW}Note:${NC} For detailed, system-specific instructions, use the Claude Code setup prompt!"
 fi
 

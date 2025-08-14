@@ -29,15 +29,15 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 main() {
     print_status "Generating protobuf files for linting compatibility..."
-    
+
     # Build protobuf targets with Bazel to generate the files
     print_status "Building protobuf targets with Bazel..."
     bazel build //api/v1/proto:proto_go_proto
-    
+
     # Find the generated protobuf files in bazel-bin
     print_status "Locating generated protobuf files..."
-    
-    # Copy api/v1/proto protobuf files  
+
+    # Copy api/v1/proto protobuf files
     if [[ -f "bazel-bin/api/v1/proto/proto_go_proto_/github.com/andrewdeandrade/gridtelemetry/api/v1/proto/sensor.pb.go" ]]; then
         print_status "Copying api/v1/proto protobuf files..."
         mkdir -p "api/v1/proto/"
@@ -62,7 +62,7 @@ main() {
             print_warning "Could not find any generated .pb.go files"
         fi
     fi
-    
+
     # Ensure generated files are marked as generated
     for pb_file in api/v1/proto/*.pb.go; do
         if [[ -f "$pb_file" ]]; then
@@ -73,7 +73,7 @@ main() {
             fi
         fi
     done
-    
+
     print_success "Protobuf generation completed!"
     print_status ""
     print_status "Generated files:"
@@ -82,7 +82,7 @@ main() {
             print_status "  ✓ $pb_file"
         fi
     done
-    
+
     if ! ls api/v1/proto/*.pb.go >/dev/null 2>&1; then
         print_warning "  ✗ No protobuf files found in api/v1/proto/"
     fi
@@ -109,7 +109,7 @@ FILES GENERATED:
 
 WORKFLOW:
     1. Builds protobuf targets with Bazel
-    2. Copies generated .pb.go files to source tree  
+    2. Copies generated .pb.go files to source tree
     3. Marks files as generated code
     4. Files should be committed for linter compatibility
 

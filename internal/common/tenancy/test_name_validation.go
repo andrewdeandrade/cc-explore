@@ -27,9 +27,18 @@ func NewTestNameValidator() *TestNameValidator {
 // validateLowerSnakeCase validates that a string is in lower_snake_case format
 func validateLowerSnakeCase(fl validator.FieldLevel) bool {
 	testName := fl.Field().String()
-	// Regex: ^[a-z][a-z0-9_]*[a-z0-9]$ (starts with letter, only lowercase/numbers/underscore, doesn't end with underscore)
+	// Check basic format: starts with letter, only lowercase/numbers/underscore, doesn't end with underscore
 	matched, _ := regexp.MatchString(`^[a-z][a-z0-9_]*[a-z0-9]$`, testName)
-	return matched
+	if !matched {
+		return false
+	}
+
+	// Additional check: no consecutive underscores
+	if strings.Contains(testName, "__") {
+		return false
+	}
+
+	return true
 }
 
 // ValidateSnakeCase validates that a test name is in proper snake_case format

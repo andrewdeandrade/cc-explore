@@ -365,13 +365,13 @@ func TestTestNameValidationIntegration(t *testing.T) {
 		for _, testFunc := range testFunctionNames {
 			// Convert test function name to slug
 			slug := ConvertTestNameToSlug(testFunc)
-			
+
 			// Validate the generated slug
 			err := ValidateTestNameSlug(slug)
 			assert.NoError(t, err, "Generated slug should be valid: %s -> %s", testFunc, slug)
-			
+
 			// Verify slug format
-			assert.True(t, len(slug) > 0, "Slug should not be empty")
+			assert.True(t, slug != "", "Slug should not be empty")
 			assert.Contains(t, slug, "test_", "Slug should start with test_ prefix")
 		}
 	})

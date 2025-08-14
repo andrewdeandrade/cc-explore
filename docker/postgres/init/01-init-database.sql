@@ -9,7 +9,7 @@ CREATE EXTENSION IF NOT EXISTS postgis_topology;
 CREATE TYPE sensor_type AS ENUM (
     'unspecified',
     'gps_tracker',
-    'weather_station', 
+    'weather_station',
     'vehicle_tracker',
     'iot_device'
 );
@@ -29,27 +29,27 @@ CREATE TABLE IF NOT EXISTS sensors (
     description TEXT,
     type sensor_type NOT NULL DEFAULT 'unspecified',
     status sensor_status NOT NULL DEFAULT 'active',
-    
+
     -- Spatial data using PostGIS geometry type (SRID 4326 = WGS84)
     location GEOMETRY(POINT, 4326) NOT NULL,
-    
+
     -- Separate columns for easy access (automatically updated via triggers)
     latitude DOUBLE PRECISION,
     longitude DOUBLE PRECISION,
     altitude DOUBLE PRECISION DEFAULT 0.0,
-    
+
     -- Timestamps
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     last_seen TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     deleted_at TIMESTAMP WITH TIME ZONE NULL,
-    
+
     -- Additional metadata
     metadata JSONB DEFAULT '{}',
     battery_level DOUBLE PRECISION DEFAULT 100.0 CHECK (battery_level >= 0.0 AND battery_level <= 100.0),
     firmware_version VARCHAR(50),
     owner_id VARCHAR(255) NOT NULL,
-    
+
     -- Constraints
     CONSTRAINT valid_coordinates CHECK (
         latitude >= -90.0 AND latitude <= 90.0 AND
@@ -69,7 +69,7 @@ CREATE INDEX IF NOT EXISTS idx_sensors_updated_at ON sensors (updated_at);
 CREATE INDEX IF NOT EXISTS idx_sensors_deleted_at ON sensors (deleted_at);
 
 -- Create partial index for active sensors (most common query)
-CREATE INDEX IF NOT EXISTS idx_sensors_active ON sensors (created_at DESC) 
+CREATE INDEX IF NOT EXISTS idx_sensors_active ON sensors (created_at DESC)
 WHERE deleted_at IS NULL AND status = 'active';
 
 -- Create spatial index for location queries
@@ -107,7 +107,7 @@ CREATE OR REPLACE FUNCTION create_sensor_location()
 RETURNS TRIGGER AS $$
 BEGIN
     -- Only update geometry if lat/lng changed but not geometry
-    IF (TG_OP = 'UPDATE' AND (OLD.latitude != NEW.latitude OR OLD.longitude != NEW.longitude) AND ST_Equals(OLD.location, NEW.location)) 
+    IF (TG_OP = 'UPDATE' AND (OLD.latitude != NEW.latitude OR OLD.longitude != NEW.longitude) AND ST_Equals(OLD.location, NEW.location))
        OR (TG_OP = 'INSERT' AND NEW.location IS NULL) THEN
         NEW.location = ST_SetSRID(ST_MakePoint(NEW.longitude, NEW.latitude), 4326);
         NEW.updated_at = CURRENT_TIMESTAMP;
@@ -145,7 +145,7 @@ CREATE TRIGGER trigger_update_updated_at
 
 -- Create views for common queries
 CREATE OR REPLACE VIEW active_sensors AS
-SELECT 
+SELECT
     id,
     name,
     description,
@@ -162,12 +162,12 @@ SELECT
     firmware_version,
     owner_id,
     ST_AsGeoJSON(location) as location_geojson
-FROM sensors 
+FROM sensors
 WHERE deleted_at IS NULL AND status = 'active';
 
 -- Create view for sensor statistics
 CREATE OR REPLACE VIEW sensor_statistics AS
-SELECT 
+SELECT
     COUNT(*) as total_sensors,
     COUNT(*) FILTER (WHERE status = 'active') as active_sensors,
     COUNT(*) FILTER (WHERE status = 'inactive') as inactive_sensors,

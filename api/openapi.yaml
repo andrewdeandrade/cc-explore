@@ -3,7 +3,7 @@ info:
   title: GridTelemetry API
   description: |
     GridTelemetry is a comprehensive GPS sensor management system that provides spatial query capabilities
-    with PostGIS-powered geographic indexing. This REST API allows you to manage GPS sensors, perform 
+    with PostGIS-powered geographic indexing. This REST API allows you to manage GPS sensors, perform
     spatial searches, and monitor sensor health across distributed IoT deployments.
 
     ## Features
@@ -777,7 +777,7 @@ components:
           description: Overall service health status
           enum:
             - "healthy"
-            - "degraded" 
+            - "degraded"
             - "unhealthy"
           example: "healthy"
         version:

@@ -128,7 +128,7 @@ If go-kratos/config proves insufficient for advanced use cases, we may consider:
 
 **Metrics**: Prometheus
 - **Service Metrics**: Request rate, latency, error rate (RED method)
-- **Database Metrics**: Query performance, connection pool health  
+- **Database Metrics**: Query performance, connection pool health
 - **Business Metrics**: Sensor count, spatial query performance
 - **Kafka Producer Metrics**: Message rate, bytes sent, latency, errors
 - **System Metrics**: Goroutines, memory usage, service health
@@ -140,7 +140,7 @@ If go-kratos/config proves insufficient for advanced use cases, we may consider:
 
 **Logging**: Structured JSON logging with Kafka integration
 - **Architecture**: Multi-output logging via custom zapcore implementations
-- **Outputs**: 
+- **Outputs**:
   - **stdout**: Development and fallback logging
   - **Kafka**: Production structured log aggregation (topic: `gridtelemetry-logs`)
   - **file**: Optional file-based logging
@@ -255,7 +255,7 @@ gridtelemetry/
 │   │   └── middleware/    # HTTP/gRPC middleware with metrics
 │   ├── services/gridtelemetry/
 │   │   ├── controllers/   # Business logic layer
-│   │   ├── gateways/      # Data access layer  
+│   │   ├── gateways/      # Data access layer
 │   │   ├── handlers/      # Service layer (gRPC/HTTP handlers)
 │   │   └── config/        # Configuration files and definitions
 │   └── testutil/          # Test utilities and fakes
@@ -282,7 +282,7 @@ gridtelemetry/
 1. **Configuration Changes**: Update YAML configurations in `internal/services/gridtelemetry/config/`
 2. **Code Generation**: `./build.sh generate` to update generated code
 3. **Local Testing**: `./build.sh docker-up` for full local environment with Kafka
-4. **Log Monitoring**: 
+4. **Log Monitoring**:
    - View structured logs: `docker-compose -f docker/docker-compose.yaml logs -f gridtelemetry-service`
    - Monitor Kafka metrics: http://localhost:3000 (Grafana dashboard)
    - Check metrics endpoint: http://localhost:8000/metrics (search for `kafka_producer`)

@@ -58,7 +58,7 @@ check_docker() {
         print_error "Please install Docker: https://docs.docker.com/get-docker/"
         exit 1
     fi
-    
+
     if ! docker info &> /dev/null; then
         print_error "Docker is not running"
         print_error "Please start Docker Desktop or the Docker daemon"
@@ -78,16 +78,16 @@ check_api_spec() {
 # Start Swagger UI
 start_swagger() {
     local port=$1
-    
+
     print_status "Starting Swagger UI on port $port..."
     print_status "OpenAPI spec: $(pwd)/api/openapi.yaml"
-    
+
     # Check if port is in use
     if lsof -i :$port &> /dev/null; then
         print_warning "Port $port is already in use"
         print_status "You can specify a different port: $0 swagger <port>"
     fi
-    
+
     docker run --rm -p $port:8080 \
         -e SWAGGER_JSON=/api/openapi.yaml \
         -v "$(pwd)/api:/api" \
@@ -97,16 +97,16 @@ start_swagger() {
 # Start Redoc
 start_redoc() {
     local port=$1
-    
+
     print_status "Starting Redoc on port $port..."
     print_status "OpenAPI spec: $(pwd)/api/openapi.yaml"
-    
+
     # Check if port is in use
     if lsof -i :$port &> /dev/null; then
         print_warning "Port $port is already in use"
         print_status "You can specify a different port: $0 redoc <port>"
     fi
-    
+
     docker run --rm -p $port:80 \
         -e SPEC_URL=/api/openapi.yaml \
         -v "$(pwd)/api:/usr/share/nginx/html/api" \
@@ -130,7 +130,7 @@ main() {
             ;;
         redoc)
             check_docker
-            check_api_spec  
+            check_api_spec
             print_success "API documentation will be available at: http://localhost:$PORT"
             print_status "Press Ctrl+C to stop the server"
             echo ""

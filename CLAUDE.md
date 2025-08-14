@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 This repository implements a comprehensive secure multi-service GridTelemetry architecture for GPS sensor management using:
 
 - **Go service** with go-kratos framework and gRPC interface
-- **PostgreSQL with PostGIS** for spatial queries and R-tree indexing  
+- **PostgreSQL with PostGIS** for spatial queries and R-tree indexing
 - **Envoy proxy** for HTTP REST/gRPC translation
 - **Bazel build system** for build automation and dependency management
 - **Docker containerization** with comprehensive observability stack

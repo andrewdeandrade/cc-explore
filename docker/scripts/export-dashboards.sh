@@ -38,7 +38,7 @@ print_error() {
 # Function to check if Grafana is accessible
 check_grafana_accessible() {
     print_status "Checking Grafana accessibility at $GRAFANA_URL..."
-    
+
     if ! curl -s -f "$GRAFANA_URL/api/health" >/dev/null; then
         print_error "Grafana is not accessible at $GRAFANA_URL"
         print_status "Please ensure:"
@@ -46,27 +46,27 @@ check_grafana_accessible() {
         print_status "  2. Grafana URL is correct: $GRAFANA_URL"
         exit 1
     fi
-    
+
     print_success "Grafana is accessible"
 }
 
 # Function to get dashboard list from Grafana
 get_dashboard_list() {
     local dashboards_json
-    
+
     print_status "Fetching dashboard list from Grafana..."
-    
+
     dashboards_json=$(curl -s -u "$GRAFANA_USER:$GRAFANA_PASS" \
         "$GRAFANA_URL/api/search?type=dash-db&tag=gridtelemetry" || \
         curl -s -u "$GRAFANA_USER:$GRAFANA_PASS" \
         "$GRAFANA_URL/api/search?type=dash-db" | \
         jq '[.[] | select(.title | contains("GridTelemetry") or contains("gridtelemetry"))]')
-    
+
     if [ -z "$dashboards_json" ] || [ "$dashboards_json" = "null" ]; then
         print_warning "No GridTelemetry dashboards found in Grafana"
         return 1
     fi
-    
+
     echo "$dashboards_json"
 }
 
@@ -75,28 +75,28 @@ export_dashboard() {
     local uid="$1"
     local title="$2"
     local suggested_filename="$3"
-    
+
     print_status "Exporting dashboard: $title (UID: $uid)"
-    
+
     # Get dashboard JSON from Grafana
     local dashboard_json
     dashboard_json=$(curl -s -u "$GRAFANA_USER:$GRAFANA_PASS" \
         "$GRAFANA_URL/api/dashboards/uid/$uid")
-    
+
     if [ -z "$dashboard_json" ] || [ "$dashboard_json" = "null" ]; then
         print_error "Failed to export dashboard $title"
         return 1
     fi
-    
+
     # Extract dashboard definition (remove meta fields)
     local dashboard_def
     dashboard_def=$(echo "$dashboard_json" | jq '.dashboard | del(.id, .version)')
-    
+
     if [ -z "$dashboard_def" ] || [ "$dashboard_def" = "null" ]; then
         print_error "Invalid dashboard JSON for $title"
         return 1
     fi
-    
+
     # Determine output filename
     local filename
     if [ -n "$suggested_filename" ]; then
@@ -106,14 +106,14 @@ export_dashboard() {
         filename=$(echo "$title" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/-/g' | sed 's/--*/-/g' | sed 's/^-\|-$//g')
         filename="${filename}.json"
     fi
-    
+
     # Ensure service dashboards directory exists
     mkdir -p "$SERVICE_DASHBOARDS_DIR"
-    
+
     # Write dashboard to file
     local output_file="$SERVICE_DASHBOARDS_DIR/$filename"
     echo "$dashboard_def" | jq '.' > "$output_file"
-    
+
     print_success "Exported $title -> $filename"
 }
 
@@ -121,21 +121,21 @@ export_dashboard() {
 export_all_dashboards() {
     local dashboards_json
     dashboards_json=$(get_dashboard_list)
-    
+
     if [ $? -ne 0 ]; then
         return 1
     fi
-    
+
     local count
     count=$(echo "$dashboards_json" | jq length)
-    
+
     if [ "$count" -eq 0 ]; then
         print_warning "No dashboards to export"
         return 0
     fi
-    
+
     print_status "Found $count dashboard(s) to export"
-    
+
     # Export each dashboard
     local i=0
     while [ $i -lt "$count" ]; do
@@ -143,7 +143,7 @@ export_all_dashboards() {
         uid=$(echo "$dashboards_json" | jq -r ".[$i].uid")
         title=$(echo "$dashboards_json" | jq -r ".[$i].title")
         slug=$(echo "$dashboards_json" | jq -r ".[$i].uri" | sed 's/^db\///')
-        
+
         # Determine appropriate filename based on title
         local filename=""
         case "$title" in
@@ -160,12 +160,12 @@ export_all_dashboards() {
                 filename="${slug}.json"
                 ;;
         esac
-        
+
         export_dashboard "$uid" "$title" "$filename"
-        
+
         ((i++))
     done
-    
+
     print_success "Exported $count dashboard(s) to $SERVICE_DASHBOARDS_DIR"
 }
 
@@ -173,33 +173,33 @@ export_all_dashboards() {
 list_exportable_dashboards() {
     local dashboards_json
     dashboards_json=$(get_dashboard_list)
-    
+
     if [ $? -ne 0 ]; then
         return 1
     fi
-    
+
     local count
     count=$(echo "$dashboards_json" | jq length)
-    
+
     print_status "Dashboards available for export:"
     echo ""
-    
+
     if [ "$count" -eq 0 ]; then
         print_warning "No GridTelemetry dashboards found in Grafana"
         return 0
     fi
-    
+
     local i=0
     while [ $i -lt "$count" ]; do
         local uid title
         uid=$(echo "$dashboards_json" | jq -r ".[$i].uid")
         title=$(echo "$dashboards_json" | jq -r ".[$i].title")
-        
+
         echo "  📊 $title (UID: $uid)"
-        
+
         ((i++))
     done
-    
+
     echo ""
     print_success "Found $count dashboard(s)"
 }

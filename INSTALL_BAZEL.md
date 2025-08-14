@@ -123,7 +123,7 @@ If you need to upgrade:
 # macOS
 brew upgrade bazel
 
-# Ubuntu/Debian  
+# Ubuntu/Debian
 sudo apt update && sudo apt upgrade bazel
 
 # Manual update - download new binary and replace existing
@@ -158,7 +158,7 @@ Ensure you have required build tools:
 # Ubuntu/Debian
 sudo apt install -y build-essential
 
-# CentOS/RHEL/Fedora  
+# CentOS/RHEL/Fedora
 sudo dnf groupinstall -y "Development Tools"
 
 # macOS (install Xcode Command Line Tools)
@@ -221,7 +221,7 @@ bazel build --http_proxy=http://proxy.company.com:8080 //...
 Install the Bazel extension:
 - Extension ID: `BazelBuild.vscode-bazel`
 
-### IntelliJ/GoLand  
+### IntelliJ/GoLand
 Install the Bazel plugin:
 - Go to Preferences → Plugins → Browse repositories
 - Search for "Bazel" and install

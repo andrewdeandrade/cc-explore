@@ -74,7 +74,6 @@ func init() {
 	flag.StringVar(&flagconf, "conf", "configs", "config path, eg: -conf configs or -conf config.yaml")
 }
 
-
 func newApp(logger log.Logger, gs *grpc.Server, hs *http.Server) *kratos.App {
 	return kratos.New(
 		kratos.ID(id),
@@ -108,7 +107,7 @@ func main() {
 		bootstrapLogger.Fatal("Configuration loading failed", zap.Error(err))
 	}
 
-	prodLogger, kratosLogger, err := setupLoggers(bootstrapLogger)
+	prodLogger, kratosLogger, err := setupLoggers()
 	if err != nil {
 		bootstrapLogger.Fatal("Logger setup failed", zap.Error(err))
 	}
@@ -170,7 +169,7 @@ func loadConfiguration(bootstrapLogger *zap.Logger) error {
 }
 
 // setupLoggers initializes production logger and kratos logger
-func setupLoggers(bootstrapLogger *zap.Logger) (*zap.Logger, log.Logger, error) {
+func setupLoggers() (*zap.Logger, log.Logger, error) {
 	prodLogger, err := logger.NewLogger(logger.LoggerParams{
 		Config:  &conf.Telemetry.Logging,
 		Metrics: nil,

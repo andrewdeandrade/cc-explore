@@ -192,7 +192,7 @@ END_COMMIT_DESC=$(git log --oneline -1 "$END_COMMIT" 2>/dev/null | cut -d' ' -f2
 if [[ "$VERBOSE" == "true" ]]; then
     print_status "Statistics calculated:"
     echo "  Added: $ADDED lines"
-    echo "  Deleted: $DELETED lines" 
+    echo "  Deleted: $DELETED lines"
     echo "  Net: $NET lines"
     echo "  Commits: $COMMIT_COUNT"
     echo "  Start: $START_COMMIT ($START_COMMIT_DESC)"
@@ -232,7 +232,7 @@ fi)
 
 **Code Statistics:**
 - **Total Additions:** **$(printf "%'d" "$ADDED") lines**
-- **Total Deletions:** **$(printf "%'d" "$DELETED") lines**  
+- **Total Deletions:** **$(printf "%'d" "$DELETED") lines**
 - **Net Lines Added:** **$(if [[ "$NET" -ge 0 ]]; then echo "+"; fi)$(printf "%'d" "$NET") lines**
 
 $(if [[ "$COMMIT_COUNT" -gt 0 ]]; then
@@ -311,9 +311,9 @@ To continue tracking productivity from where this period ended:
 
 ---
 
-*Generated on: $(date)*  
-*Repository: GridTelemetry*  
-*Commit Range: $START_COMMIT..$END_COMMIT*  
+*Generated on: $(date)*
+*Repository: GridTelemetry*
+*Commit Range: $START_COMMIT..$END_COMMIT*
 *Report Generator: scripts/generate-progress-report.sh*
 EOF
 

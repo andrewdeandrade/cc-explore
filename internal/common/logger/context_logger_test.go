@@ -30,7 +30,7 @@ func TestNewContextLogger(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			contextLogger := NewContextLogger(tt.logger)
-			
+
 			assert.NotNil(t, contextLogger)
 			assert.Equal(t, tt.logger, contextLogger.logger)
 		})
@@ -73,20 +73,20 @@ func TestExtractFieldsFromContext(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			fields := ExtractFieldsFromContext(tt.ctx)
-			
+
 			// Check that we have the expected number of fields
 			assert.Len(t, fields, len(tt.expectedFields))
-			
+
 			// Check that each expected field is present
 			fieldNames := make([]string, len(fields))
 			for i, field := range fields {
 				fieldNames[i] = field.Key
 			}
-			
+
 			for _, expectedField := range tt.expectedFields {
 				assert.Contains(t, fieldNames, expectedField)
 			}
-			
+
 			// Validate specific field values for tenancy contexts
 			if tenancyID, err := tenancy.GetTenancy(tt.ctx); err == nil {
 				for _, field := range fields {
@@ -102,7 +102,7 @@ func TestExtractFieldsFromContext(t *testing.T) {
 					}
 				}
 			}
-			
+
 			// Validate test name field if present
 			if testName, ok := tenancy.GetTestName(tt.ctx); ok {
 				found := false
@@ -142,9 +142,9 @@ func TestNewContextualCore(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Create an observer core for testing
 			observedZapCore, _ := observer.New(zap.InfoLevel)
-			
+
 			contextualCore := NewContextualCore(observedZapCore, tt.ctx)
-			
+
 			assert.NotNil(t, contextualCore)
 			// The contextual core should implement zapcore.Core interface
 			assert.Implements(t, (*zapcore.Core)(nil), contextualCore)
@@ -170,7 +170,7 @@ func TestNewContextLoggerMiddleware(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			middleware := NewContextLoggerMiddleware(tt.baseLogger)
-			
+
 			assert.NotNil(t, middleware)
 			assert.Equal(t, tt.baseLogger, middleware.baseLogger)
 		})
@@ -179,10 +179,10 @@ func TestNewContextLoggerMiddleware(t *testing.T) {
 
 func TestInfoWithContext(t *testing.T) {
 	tests := []struct {
-		name     string
-		ctx      context.Context
-		msg      string
-		fields   []zap.Field
+		name      string
+		ctx       context.Context
+		msg       string
+		fields    []zap.Field
 		expectLog bool
 	}{
 		{
@@ -213,24 +213,24 @@ func TestInfoWithContext(t *testing.T) {
 			// Create an observer to capture log output
 			observedZapCore, logs := observer.New(zap.InfoLevel)
 			logger := zap.New(observedZapCore)
-			
+
 			// Set the global logger temporarily for testing
 			originalLogger := GetGlobalLogger()
 			SetGlobalLogger(logger)
-			defer func() { 
+			defer func() {
 				if originalLogger != nil {
 					SetGlobalLogger(originalLogger)
 				}
 			}()
-			
+
 			InfoWithContext(tt.ctx, tt.msg, tt.fields...)
-			
+
 			if tt.expectLog {
 				assert.Equal(t, 1, logs.Len())
 				logEntry := logs.All()[0]
 				assert.Equal(t, tt.msg, logEntry.Message)
 				assert.Equal(t, zap.InfoLevel, logEntry.Level)
-				
+
 				// Check that context fields are included
 				contextFields := ExtractFieldsFromContext(tt.ctx)
 				for _, contextField := range contextFields {
@@ -252,10 +252,10 @@ func TestInfoWithContext(t *testing.T) {
 
 func TestErrorWithContext(t *testing.T) {
 	tests := []struct {
-		name     string
-		ctx      context.Context
-		msg      string
-		fields   []zap.Field
+		name      string
+		ctx       context.Context
+		msg       string
+		fields    []zap.Field
 		expectLog bool
 	}{
 		{
@@ -278,17 +278,17 @@ func TestErrorWithContext(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			observedZapCore, logs := observer.New(zap.ErrorLevel)
 			logger := zap.New(observedZapCore)
-			
+
 			originalLogger := GetGlobalLogger()
 			SetGlobalLogger(logger)
-			defer func() { 
+			defer func() {
 				if originalLogger != nil {
 					SetGlobalLogger(originalLogger)
 				}
 			}()
-			
+
 			ErrorWithContext(tt.ctx, tt.msg, tt.fields...)
-			
+
 			if tt.expectLog {
 				assert.Equal(t, 1, logs.Len())
 				logEntry := logs.All()[0]
@@ -303,10 +303,10 @@ func TestErrorWithContext(t *testing.T) {
 
 func TestWarnWithContext(t *testing.T) {
 	tests := []struct {
-		name     string
-		ctx      context.Context
-		msg      string
-		fields   []zap.Field
+		name      string
+		ctx       context.Context
+		msg       string
+		fields    []zap.Field
 		expectLog bool
 	}{
 		{
@@ -322,17 +322,17 @@ func TestWarnWithContext(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			observedZapCore, logs := observer.New(zap.WarnLevel)
 			logger := zap.New(observedZapCore)
-			
+
 			originalLogger := GetGlobalLogger()
 			SetGlobalLogger(logger)
-			defer func() { 
+			defer func() {
 				if originalLogger != nil {
 					SetGlobalLogger(originalLogger)
 				}
 			}()
-			
+
 			WarnWithContext(tt.ctx, tt.msg, tt.fields...)
-			
+
 			if tt.expectLog {
 				assert.Equal(t, 1, logs.Len())
 				logEntry := logs.All()[0]
@@ -347,10 +347,10 @@ func TestWarnWithContext(t *testing.T) {
 
 func TestDebugWithContext(t *testing.T) {
 	tests := []struct {
-		name     string
-		ctx      context.Context
-		msg      string
-		fields   []zap.Field
+		name      string
+		ctx       context.Context
+		msg       string
+		fields    []zap.Field
 		expectLog bool
 	}{
 		{
@@ -366,17 +366,17 @@ func TestDebugWithContext(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			observedZapCore, logs := observer.New(zap.DebugLevel)
 			logger := zap.New(observedZapCore)
-			
+
 			originalLogger := GetGlobalLogger()
 			SetGlobalLogger(logger)
-			defer func() { 
+			defer func() {
 				if originalLogger != nil {
 					SetGlobalLogger(originalLogger)
 				}
 			}()
-			
+
 			DebugWithContext(tt.ctx, tt.msg, tt.fields...)
-			
+
 			if tt.expectLog {
 				assert.Equal(t, 1, logs.Len())
 				logEntry := logs.All()[0]

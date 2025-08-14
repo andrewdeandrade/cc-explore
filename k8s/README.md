@@ -140,7 +140,7 @@ export ENVIRONMENT=production
    # Generate secure passwords
    DB_PASSWORD=$(openssl rand -base64 32)
    JWT_SECRET=$(openssl rand -base64 64)
-   
+
    # Update secret.yaml with base64 encoded values
    echo -n "$DB_PASSWORD" | base64
    echo -n "$JWT_SECRET" | base64
@@ -304,7 +304,7 @@ kubectl -n gridtelemetry exec deployment/postgres-deployment -- psql -U gridtele
    ```bash
    # Check PostgreSQL logs
    kubectl -n gridtelemetry logs deployment/postgres-deployment
-   
+
    # Verify network policies
    kubectl -n gridtelemetry get networkpolicy
    ```
@@ -313,14 +313,14 @@ kubectl -n gridtelemetry exec deployment/postgres-deployment -- psql -U gridtele
    ```bash
    # Check ingress status
    kubectl -n gridtelemetry describe ingress gridtelemetry-ingress
-   
+
    # Verify static IP
    gcloud compute addresses describe gridtelemetry-ip --global
    ```
 
 4. **SSL certificate issues**:
    ```bash
-   # Check managed certificate status  
+   # Check managed certificate status
    kubectl -n gridtelemetry describe managedcertificate gridtelemetry-ssl-cert
    ```
 

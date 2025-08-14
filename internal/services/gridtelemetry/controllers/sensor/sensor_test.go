@@ -641,15 +641,15 @@ func TestHasSpatialQueryType(t *testing.T) {
 
 func TestSensorController_ValidateRadiusQuery(t *testing.T) {
 	tests := []struct {
-		name        string
+		name         string
 		radiusSearch *sensorentity.RadiusSearch
-		expectError bool
-		errorMsg    string
+		expectError  bool
+		errorMsg     string
 	}{
 		{
-			name:        "nil radius search",
+			name:         "nil radius search",
 			radiusSearch: nil,
-			expectError: false,
+			expectError:  false,
 		},
 		{
 			name: "valid radius search",

@@ -23,6 +23,9 @@ description = "PostgreSQL Connection String"
 id = "postgres-connection"
 regex = '''postgres://[a-zA-Z0-9]+:[a-zA-Z0-9]+@[a-zA-Z0-9.-]+:[0-9]+/[a-zA-Z0-9]+'''
 
+  [rules.allowlist]
+  paths = ['''.*_test\.go''']
+
 [[rules]]
 description = "Generic API Key"
 id = "generic-api-key"
@@ -30,6 +33,7 @@ regex = '''[aA][pP][iI][_]?[kK][eE][yY].*['\"][0-9a-zA-Z]{32,45}['\"]'''
 
 [allowlist]
 description = "Allowlist for test files and documentation"
+commits = []
 files = [
     '''.*_test\.go''',
     '''.*\.md''',
@@ -37,6 +41,7 @@ files = [
     '''.*\.yaml''',
     '''.*\.yml''',
     '''docker-compose\.yaml''',
+    '''sensor_gateway_test\.go''',
 ]
 paths = [
     '''test/''',
@@ -52,4 +57,5 @@ regexes = [
     '''postgres://gridtelemetry:gridtelemetry@postgres:5432/gridtelemetry''',
     '''postgres://gridtelemetry:changeme@.*''',
     '''postgres://test:test@localhost:5432/test''',
+    '''postgres://user:password@very-long-hostname\.example\.com:5432/database_name''', # pragma: allowlist secret
 ]

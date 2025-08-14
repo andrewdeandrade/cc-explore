@@ -4,7 +4,7 @@ This file tracks outstanding tasks, known issues, and planned improvements for t
 
 ## Legend
 - 🔴 **High Priority** - Critical issues affecting core functionality
-- 🟡 **Medium Priority** - Important improvements or non-critical bugs  
+- 🟡 **Medium Priority** - Important improvements or non-critical bugs
 - 🟢 **Low Priority** - Nice-to-have features or minor optimizations
 - 🔧 **Technical Debt** - Code quality improvements
 - 📋 **Documentation** - Missing or outdated documentation
@@ -14,17 +14,17 @@ This file tracks outstanding tasks, known issues, and planned improvements for t
 ## Active Issues
 
 ### 🟡 Concurrent Update Conflict Handling
-**Issue ID:** `CONCURRENT-001`  
-**Status:** Investigated  
-**Priority:** Medium  
-**Component:** Data Layer / Business Logic  
+**Issue ID:** `CONCURRENT-001`
+**Status:** Investigated
+**Priority:** Medium
+**Component:** Data Layer / Business Logic
 
 **Description:**
 E2E tests for concurrent sensor updates are failing. The test creates a sensor and then performs two simultaneous HTTP PUT requests to update the same sensor. The expectation is that at least one update should succeed (graceful concurrent handling), but currently both updates are failing.
 
 **Current Behavior:**
 - Both concurrent HTTP updates to the same sensor fail
-- No error messages are logged for the failed updates  
+- No error messages are logged for the failed updates
 - Test assertion fails: "At least one concurrent update should succeed"
 
 **Investigation Notes:**
@@ -58,13 +58,13 @@ E2E tests for concurrent sensor updates are failing. The test creates a sensor a
 - **Issue:** HTTP REST API responses were returning empty UUIDs
 - **Solution:** Fixed HTTP response format conversion and container rebuild process
 
-### Fixed Nonexistent Sensor Error Handling  
+### Fixed Nonexistent Sensor Error Handling
 - **Completed:** 2025-08-12
 - **Issue:** gRPC operations on nonexistent sensors weren't returning errors
 - **Solution:** Updated gRPC client to convert business logic errors to Go errors
 
 ### Fixed Invalid Spatial Query Validation
-- **Completed:** 2025-08-12  
+- **Completed:** 2025-08-12
 - **Issue:** Invalid bounding boxes and spatial queries weren't being rejected
 - **Solution:** Added proper validation for bounding boxes, radius, and polygon queries
 
@@ -73,18 +73,18 @@ E2E tests for concurrent sensor updates are failing. The test creates a sensor a
 ## Backlog
 
 ### 🔧 Remove Debug Output
-**Priority:** Low  
-**Component:** Logging  
+**Priority:** Low
+**Component:** Logging
 **Description:** Clean up any remaining debug print statements from recent development work.
 
 ### 📋 Update API Documentation
-**Priority:** Medium  
-**Component:** Documentation  
+**Priority:** Medium
+**Component:** Documentation
 **Description:** Update OpenAPI/Swagger documentation to reflect recent HTTP endpoint changes and error response formats.
 
 ### 🟢 Implement Metrics Collection
-**Priority:** Low  
-**Component:** Observability  
+**Priority:** Low
+**Component:** Observability
 **Description:** Add detailed metrics for concurrent operations, error rates, and response times.
 
 ---
@@ -97,7 +97,7 @@ E2E tests for concurrent sensor updates are failing. The test creates a sensor a
 3. Include all relevant sections: Description, Current Behavior, Acceptance Criteria
 4. Reference specific code locations when applicable
 
-### Updating Items  
+### Updating Items
 - Move completed items to "Completed Recently" section with completion date
 - Update status and add investigation notes as work progresses
 - Archive old completed items to keep file manageable

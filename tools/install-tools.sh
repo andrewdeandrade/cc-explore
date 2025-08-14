@@ -52,7 +52,7 @@ go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
 print_status "Installing gosec..."
 go install github.com/securego/gosec/v2/cmd/gosec@latest
 
-# Testing and coverage tools  
+# Testing and coverage tools
 print_status "Installing gocovsh..."
 go install github.com/orlangure/gocovsh@latest
 
@@ -95,7 +95,7 @@ install_gitleaks() {
     fi
 }
 
-# shellcheck (shell script linter)  
+# Install shellcheck (shell script linter)
 install_shellcheck() {
     if command -v shellcheck &> /dev/null; then
         print_success "shellcheck already available globally"
@@ -159,13 +159,85 @@ install_genhtml() {
     fi
 }
 
+# pre-commit (pre-commit framework)
+install_precommit() {
+    if command -v pre-commit &> /dev/null; then
+        print_success "pre-commit already available globally"
+    else
+        case "$(uname)" in
+            "Darwin")
+                if command -v brew &> /dev/null; then
+                    print_status "Installing pre-commit via Homebrew..."
+                    brew install pre-commit
+                elif command -v pip3 &> /dev/null; then
+                    print_status "Installing pre-commit via pip3..."
+                    pip3 install --user pre-commit
+                else
+                    print_warning "Neither Homebrew nor pip3 found, please install pre-commit manually"
+                    print_warning "Visit: https://pre-commit.com/#install"
+                fi
+                ;;
+            "Linux")
+                if command -v pip3 &> /dev/null; then
+                    print_status "Installing pre-commit via pip3..."
+                    pip3 install --user pre-commit
+                elif command -v apt-get &> /dev/null; then
+                    print_status "Installing pre-commit via apt..."
+                    sudo apt-get update && sudo apt-get install -y python3-pip
+                    pip3 install --user pre-commit
+                else
+                    print_warning "pip3 not found, please install pre-commit manually"
+                    print_warning "Visit: https://pre-commit.com/#install"
+                fi
+                ;;
+            *)
+                print_warning "Unsupported platform for pre-commit installation"
+                print_warning "Visit: https://pre-commit.com/#install"
+                ;;
+        esac
+    fi
+}
+
+# yq (YAML processor - used by Docker Compose validation)
+install_yq() {
+    if command -v yq &> /dev/null; then
+        print_success "yq already available globally"
+    else
+        case "$(uname)" in
+            "Darwin")
+                if command -v brew &> /dev/null; then
+                    print_status "Installing yq via Homebrew..."
+                    brew install yq
+                else
+                    print_status "Downloading yq binary for macOS..."
+                    curl -sSfL "https://github.com/mikefarah/yq/releases/latest/download/yq_darwin_$(uname -m)" \
+                        -o "$TOOLS_BIN_DIR/yq"
+                    chmod +x "$TOOLS_BIN_DIR/yq"
+                fi
+                ;;
+            "Linux")
+                print_status "Downloading yq binary for Linux..."
+                curl -sSfL "https://github.com/mikefarah/yq/releases/latest/download/yq_linux_$(uname -m)" \
+                    -o "$TOOLS_BIN_DIR/yq"
+                chmod +x "$TOOLS_BIN_DIR/yq"
+                ;;
+            *)
+                print_warning "Unsupported platform for yq installation"
+                ;;
+        esac
+    fi
+}
+
 # Install non-Go tools
 install_gitleaks
-install_shellcheck  
+install_shellcheck
 install_genhtml
+install_precommit
+install_yq
 
 print_success "Tool installation completed!"
 print_status "Installed Go tools in: $TOOLS_BIN_DIR"
 ls -la "$TOOLS_BIN_DIR"
 
 print_status "To use these tools, build.sh will automatically reference the local binaries"
+print_status "To set up pre-commit hooks, run: pre-commit install"

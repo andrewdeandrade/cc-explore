@@ -35,7 +35,7 @@ telemetry:
     outputs:
       - type: stdout
       - type: kafka
-        brokers: 
+        brokers:
           - localhost:9092
         topic: gridtelemetry-logs
         async: true
@@ -54,7 +54,7 @@ e2e:
     kafka_brokers:
       - localhost:9092
     # postgres_url: # Should be provided via environment variables for E2E tests
-# Health check configuration  
+# Health check configuration
 health:
   checks:
     - name: database

@@ -279,7 +279,7 @@ func TestPolygonSearch_Structure(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			assert.NotNil(t, tt.polygonSearch)
 			assert.Equal(t, tt.expectedPoints, len(tt.polygonSearch.Vertices))
-			
+
 			if tt.expectValid && len(tt.polygonSearch.Vertices) > 0 {
 				for i, vertex := range tt.polygonSearch.Vertices {
 					assert.NotNil(t, vertex, "vertex %d should not be nil", i)
@@ -291,11 +291,11 @@ func TestPolygonSearch_Structure(t *testing.T) {
 
 func TestSpatialQuery_Structure(t *testing.T) {
 	tests := []struct {
-		name               string
-		spatialQuery       *SpatialQuery
-		hasBoundingBox     bool
-		hasRadiusSearch    bool
-		hasPolygonSearch   bool
+		name             string
+		spatialQuery     *SpatialQuery
+		hasBoundingBox   bool
+		hasRadiusSearch  bool
+		hasPolygonSearch bool
 	}{
 		{
 			name: "bounding box query",
@@ -331,7 +331,7 @@ func TestSpatialQuery_Structure(t *testing.T) {
 			hasPolygonSearch: true,
 		},
 		{
-			name: "empty spatial query",
+			name:         "empty spatial query",
 			spatialQuery: &SpatialQuery{},
 		},
 	}
@@ -339,19 +339,19 @@ func TestSpatialQuery_Structure(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			assert.NotNil(t, tt.spatialQuery)
-			
+
 			if tt.hasBoundingBox {
 				assert.NotNil(t, tt.spatialQuery.BoundingBox)
 			} else {
 				assert.Nil(t, tt.spatialQuery.BoundingBox)
 			}
-			
+
 			if tt.hasRadiusSearch {
 				assert.NotNil(t, tt.spatialQuery.RadiusSearch)
 			} else {
 				assert.Nil(t, tt.spatialQuery.RadiusSearch)
 			}
-			
+
 			if tt.hasPolygonSearch {
 				assert.NotNil(t, tt.spatialQuery.PolygonSearch)
 			} else {
@@ -363,7 +363,7 @@ func TestSpatialQuery_Structure(t *testing.T) {
 
 func TestSensor_Structure(t *testing.T) {
 	now := time.Now()
-	
+
 	tests := []struct {
 		name   string
 		sensor *Sensor
@@ -417,7 +417,7 @@ func TestSensor_Structure(t *testing.T) {
 			assert.NotNil(t, tt.sensor)
 			assert.NotEmpty(t, tt.sensor.ID)
 			assert.NotEmpty(t, tt.sensor.Name)
-			
+
 			// Type-check all fields
 			assert.IsType(t, "", tt.sensor.ID)
 			assert.IsType(t, "", tt.sensor.Name)
@@ -441,7 +441,7 @@ func TestSensorUpdates_Structure(t *testing.T) {
 	status := SensorStatusActive
 	batteryLevel := 75.5
 	firmwareVersion := "v2.0.0"
-	
+
 	tests := []struct {
 		name    string
 		updates *SensorUpdates
@@ -482,7 +482,7 @@ func TestSensorUpdates_Structure(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			assert.NotNil(t, tt.updates)
 			assert.NotEmpty(t, tt.updates.ID)
-			
+
 			// Verify pointer fields can be nil or point to correct types
 			if tt.updates.Name != nil {
 				assert.IsType(t, "", *tt.updates.Name)

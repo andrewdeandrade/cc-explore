@@ -294,7 +294,7 @@ func TestNewSensorService(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			service := NewSensorService(tt.params)
-			
+
 			assert.NotNil(t, service)
 			assert.Equal(t, tt.params.Controller, service.controller)
 			assert.Equal(t, tt.params.Clock, service.clock)
@@ -374,10 +374,10 @@ func TestCreateSensor(t *testing.T) {
 		{
 			name: "controller returns generic error",
 			request: &pb.CreateSensorRequest{
-				Name:    "Test Sensor",
-				Type:    pb.SensorType_SENSOR_TYPE_GPS_TRACKER,
+				Name:     "Test Sensor",
+				Type:     pb.SensorType_SENSOR_TYPE_GPS_TRACKER,
 				Location: &pb.Coordinates{Latitude: 0, Longitude: 0},
-				OwnerId: "owner123",
+				OwnerId:  "owner123",
 			},
 			mockSetup: func(m *MockSensorController) {
 				m.On("CreateSensor", mock.Anything, mock.AnythingOfType("*sensor.Sensor")).Return(nil, errors.New("internal error"))
@@ -409,7 +409,7 @@ func TestCreateSensor(t *testing.T) {
 			} else {
 				assert.Nil(t, response.GetError())
 				assert.NotNil(t, response.GetSensor())
-				
+
 				if tt.expectedResult {
 					sensor := response.GetSensor()
 					assert.Equal(t, tt.request.Name, sensor.Name)
@@ -442,11 +442,11 @@ func TestGetSensor(t *testing.T) {
 			},
 			mockSetup: func(m *MockSensorController) {
 				sensor := &sensorentity.Sensor{
-					ID:       "sensor123",
-					Name:     "Test Sensor",
-					Type:     sensorentity.SensorTypeGPSTracker,
-					Status:   sensorentity.SensorStatusActive,
-					Location: &sensorentity.Coordinates{Latitude: 40.0, Longitude: -75.0, Altitude: 0.0},
+					ID:        "sensor123",
+					Name:      "Test Sensor",
+					Type:      sensorentity.SensorTypeGPSTracker,
+					Status:    sensorentity.SensorStatusActive,
+					Location:  &sensorentity.Coordinates{Latitude: 40.0, Longitude: -75.0, Altitude: 0.0},
 					CreatedAt: fixedTime,
 					UpdatedAt: fixedTime,
 					LastSeen:  fixedTime,
@@ -503,7 +503,7 @@ func TestGetSensor(t *testing.T) {
 			} else {
 				assert.Nil(t, response.GetError())
 				assert.NotNil(t, response.GetSensor())
-				
+
 				if tt.expectedResult {
 					sensor := response.GetSensor()
 					assert.Equal(t, tt.request.Id, sensor.Id)
@@ -539,10 +539,10 @@ func TestUpdateSensor(t *testing.T) {
 			},
 			mockSetup: func(m *MockSensorController) {
 				updatedSensor := &sensorentity.Sensor{
-					ID:              "sensor123",
-					Name:            "Updated Sensor",
-					Description:     "Updated description",
-					Status:          sensorentity.SensorStatusMaintenance,
+					ID:          "sensor123",
+					Name:        "Updated Sensor",
+					Description: "Updated description",
+					Status:      sensorentity.SensorStatusMaintenance,
 					Location: &sensorentity.Coordinates{
 						Latitude:  40.7128,
 						Longitude: -74.0060,
@@ -607,7 +607,7 @@ func TestUpdateSensor(t *testing.T) {
 			} else {
 				assert.Nil(t, response.GetError())
 				assert.NotNil(t, response.GetSensor())
-				
+
 				if tt.expectedResult {
 					sensor := response.GetSensor()
 					assert.Equal(t, tt.request.Id, sensor.Id)
@@ -690,7 +690,7 @@ func TestDeleteSensor(t *testing.T) {
 			} else {
 				assert.Nil(t, response.GetError())
 				assert.True(t, response.GetSuccess())
-				
+
 				if tt.expectedResult {
 					assert.True(t, response.GetSuccess())
 				}
@@ -809,7 +809,7 @@ func TestListSensors(t *testing.T) {
 			} else {
 				assert.Nil(t, response.GetError())
 				assert.NotNil(t, response.GetSensors())
-				
+
 				if tt.expectedResult {
 					sensors := response.GetSensors()
 					assert.Len(t, sensors.Sensors, tt.expectedCount)
@@ -930,7 +930,7 @@ func TestSearchSensors(t *testing.T) {
 			} else {
 				assert.Nil(t, response.GetError())
 				assert.NotNil(t, response.GetSensors())
-				
+
 				if tt.expectedResult {
 					sensors := response.GetSensors()
 					assert.Len(t, sensors.Sensors, tt.expectedCount)
@@ -1037,7 +1037,7 @@ func TestUpdateSensorLocation(t *testing.T) {
 			} else {
 				assert.Nil(t, response.GetError())
 				assert.NotNil(t, response.GetSensor())
-				
+
 				if tt.expectedResult {
 					sensor := response.GetSensor()
 					assert.Equal(t, tt.request.Id, sensor.Id)
@@ -1071,7 +1071,7 @@ func TestBatchUpdateSensors(t *testing.T) {
 			},
 			mockSetup: func(m *MockSensorController) {
 				sensor1 := &sensorentity.Sensor{
-					ID:        "sensor1", 
+					ID:        "sensor1",
 					Name:      "Updated Sensor 1",
 					Type:      sensorentity.SensorTypeGPSTracker,
 					Status:    sensorentity.SensorStatusActive,
@@ -1081,7 +1081,7 @@ func TestBatchUpdateSensors(t *testing.T) {
 					LastSeen:  fixedTime,
 				}
 				sensor2 := &sensorentity.Sensor{
-					ID:        "sensor2", 
+					ID:        "sensor2",
 					Name:      "Updated Sensor 2",
 					Type:      sensorentity.SensorTypeWeatherStation,
 					Status:    sensorentity.SensorStatusActive,
@@ -1111,7 +1111,7 @@ func TestBatchUpdateSensors(t *testing.T) {
 			},
 			mockSetup: func(m *MockSensorController) {
 				sensor1 := &sensorentity.Sensor{
-					ID:        "sensor1", 
+					ID:        "sensor1",
 					Name:      "Updated Sensor 1",
 					Type:      sensorentity.SensorTypeGPSTracker,
 					Status:    sensorentity.SensorStatusActive,
@@ -1121,7 +1121,7 @@ func TestBatchUpdateSensors(t *testing.T) {
 					LastSeen:  fixedTime,
 				}
 				sensor3 := &sensorentity.Sensor{
-					ID:        "sensor3", 
+					ID:        "sensor3",
 					Name:      "Updated Sensor 3",
 					Type:      sensorentity.SensorTypeWeatherStation,
 					Status:    sensorentity.SensorStatusActive,

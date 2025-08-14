@@ -10,7 +10,7 @@ This document describes the comprehensive multi-tenancy system implemented for G
 
 **Solution**: A complete multi-tenancy architecture with:
 - **Unique Tenancy IDs** for each test execution
-- **PostgreSQL Row Level Security (RLS)** for database isolation  
+- **PostgreSQL Row Level Security (RLS)** for database isolation
 - **OpenTelemetry Baggage** for W3C compliant context propagation
 - **Tenancy-aware clients** for automatic context injection
 - **Required tenancy validation** middleware for all API endpoints

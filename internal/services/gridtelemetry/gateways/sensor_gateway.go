@@ -215,7 +215,7 @@ func (g *SensorGateway) CreateSensor(ctx context.Context, sensor *sensorentity.S
 
 	query := `
 		INSERT INTO sensors (
-			id, name, description, type, status, 
+			id, name, description, type, status,
 			latitude, longitude, altitude,
 			created_at, updated_at, last_seen,
 			metadata, battery_level, firmware_version, owner_id
@@ -276,7 +276,7 @@ func (g *SensorGateway) GetSensor(ctx context.Context, id string) (*sensorentity
 			   latitude, longitude, altitude,
 			   created_at, updated_at, last_seen,
 			   metadata, battery_level, firmware_version, owner_id, tenancy
-		FROM sensors 
+		FROM sensors
 		WHERE id = $1 AND deleted_at IS NULL
 	`
 
@@ -461,7 +461,7 @@ func executeUpdate(ctx context.Context, db *data.TenancyDatabase, logger *log.He
 // DeleteSensor marks a sensor as deleted
 func (g *SensorGateway) DeleteSensor(ctx context.Context, id string) error {
 	query := `
-		UPDATE sensors 
+		UPDATE sensors
 		SET deleted_at = $1, updated_at = $1
 		WHERE id = $2 AND deleted_at IS NULL
 	`
@@ -494,7 +494,7 @@ func (g *SensorGateway) ListSensors(ctx context.Context, filters *sensorentity.S
 			   latitude, longitude, altitude,
 			   created_at, updated_at, last_seen,
 			   metadata, battery_level, firmware_version, owner_id
-		FROM sensors 
+		FROM sensors
 		WHERE deleted_at IS NULL
 		ORDER BY created_at DESC
 		LIMIT $1
@@ -542,7 +542,7 @@ func (g *SensorGateway) SearchSensors(ctx context.Context, query *sensorentity.S
 			   latitude, longitude, altitude,
 			   created_at, updated_at, last_seen,
 			   metadata, battery_level, firmware_version, owner_id
-		FROM sensors 
+		FROM sensors
 		WHERE deleted_at IS NULL
 		  AND latitude BETWEEN $1 AND $2
 		  AND longitude BETWEEN $3 AND $4

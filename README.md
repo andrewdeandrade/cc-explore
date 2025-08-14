@@ -17,7 +17,7 @@ A secure, scalable multi-service architecture for GPS sensor management built wi
 git clone <repository-url>
 cd gridtelemetry
 
-# Generate BUILD files and setup dependencies  
+# Generate BUILD files and setup dependencies
 ./build.sh generate
 ./build.sh deps
 
@@ -44,12 +44,12 @@ cd gridtelemetry
 
 ### Key Features
 
- **Spatial Queries** - Bounding box, radius, and polygon searches  
- **UUIDv7 Sensors** - Animal-based naming with fuzzing support  
- **Comprehensive Testing** - Table-driven tests with enum-based error types  
- **Three-Tier Error Handling** - Generic, Validation, and Business errors  
- **Full Observability** - Prometheus, Grafana, Jaeger tracing  
- **Production Ready** - Security scanning, linting, comprehensive validation  
+ **Spatial Queries** - Bounding box, radius, and polygon searches
+ **UUIDv7 Sensors** - Animal-based naming with fuzzing support
+ **Comprehensive Testing** - Table-driven tests with enum-based error types
+ **Three-Tier Error Handling** - Generic, Validation, and Business errors
+ **Full Observability** - Prometheus, Grafana, Jaeger tracing
+ **Production Ready** - Security scanning, linting, comprehensive validation
 
 ## =� Development
 
@@ -87,7 +87,7 @@ For power users who prefer direct Bazel commands:
 ```bash
 # Convenient aliases (same as build.sh commands)
 bazel build //:build                # Build the service
-bazel test //:test --test_output=all # Run all tests  
+bazel test //:test --test_output=all # Run all tests
 bazel build //:docker-image         # Build Docker image
 
 # Full target paths
@@ -113,7 +113,7 @@ bazel clean --expunge               # Clean all artifacts
 # 1. Start complete development environment with credentials
 ./build.sh docker-up
 # ✅ Shows all service URLs with embedded passwords
-# ✅ Auto-fixes Grafana login issues  
+# ✅ Auto-fixes Grafana login issues
 # ✅ Displays direct dashboard links
 # ✅ Ready-to-copy database connection strings
 
@@ -125,7 +125,7 @@ bazel clean --expunge               # Clean all artifacts
 #### **📊 Instant Access to All Services**
 After `./build.sh docker-up`, you get clickable URLs with credentials:
 
-- **🔗 API**: http://localhost:8000/health, http://localhost:8000/metrics  
+- **🔗 API**: http://localhost:8000/health, http://localhost:8000/metrics
 - **📊 Grafana**: http://localhost:3000 (admin/[password] - auto-login ready)
   - 📈 Overview Dashboard: Direct link provided
   - 🔍 Comprehensive Dashboard: Direct link provided
@@ -139,14 +139,14 @@ After `./build.sh docker-up`, you get clickable URLs with credentials:
 # Traditional approach (slow):
 ./e2e/run_tests.sh run              # ~60+ seconds (Docker startup + tests + cleanup)
 
-# Enhanced approach (fast):  
+# Enhanced approach (fast):
 ./build.sh docker-up               # Once: Start services with credentials
 ./e2e/run_tests.sh test-only       # ~10 seconds: Tests only, no Docker operations
 # Edit code, re-run test-only as needed - services stay running
 ```
 
 #### **📋 Complete Validation Workflow**
-1. **Environment Setup**: Use `docs/DEVELOPER_SETUP.md` 
+1. **Environment Setup**: Use `docs/DEVELOPER_SETUP.md`
 2. **Secure Credentials**: `./build.sh generate-creds --create-env` (production)
 3. **Build and Test**: `./build.sh build-all` (complete validation)
 4. **Local Services**: `./build.sh docker-up` (enhanced credential display)
@@ -160,9 +160,9 @@ After `./build.sh docker-up`, you get clickable URLs with credentials:
 
 GridTelemetry includes a complete observability stack with metrics, logging, and tracing:
 
-#### **Application Metrics** 
+#### **Application Metrics**
 - **Service Metrics**: http://localhost:8000/metrics (RED method - Rate, Errors, Duration)
-- **Host Metrics**: http://localhost:9100/metrics (CPU, memory, disk, network via Node Exporter)  
+- **Host Metrics**: http://localhost:9100/metrics (CPU, memory, disk, network via Node Exporter)
 - **Business Metrics**: Active sensors, database operations, spatial queries
 - **System Health**: Memory usage, goroutines, service health status
 
@@ -201,13 +201,13 @@ Update your existing tests with one line change for complete data isolation:
 // Before: Tests could see data from other test runs
 client, err := endpoints.NewFakeSensorClientForTest(logger)
 
-// After: Complete data isolation per test run  
+// After: Complete data isolation per test run
 client, err := endpoints.NewTenancyAwareFakeSensorClientForTest(t, logger)
 ```
 
 ### **✅ Benefits**
 - **Zero Test Interference**: Each test runs in complete isolation
-- **Enhanced Debugging**: Automatic tenancy context in all logs  
+- **Enhanced Debugging**: Automatic tenancy context in all logs
 - **Parallel Execution**: Tests can run safely in parallel
 - **Transparent Integration**: No changes to existing test logic needed
 
@@ -242,7 +242,7 @@ client, err := endpoints.NewTenancyAwareFakeSensorClientForTest(t, logger)
 # Generate secure random credentials
 ./build.sh generate-creds --create-env
 
-# Start services with secure credentials  
+# Start services with secure credentials
 ./build.sh docker-up
 ```
 
@@ -262,7 +262,7 @@ client, err := endpoints.NewTenancyAwareFakeSensorClientForTest(t, logger)
 ./build.sh docker-up  # Generates SSL certs if needed
 
 # For production, provide your own certificates in docker/postgres/ssl/
-# - ca-cert.pem (Certificate Authority)  
+# - ca-cert.pem (Certificate Authority)
 # - server-cert.pem (PostgreSQL server certificate)
 # - server-key.pem (PostgreSQL server private key)
 ```
@@ -324,7 +324,7 @@ PostgreSQL with PostGIS spatial extension:
 // Bounding box search
 SearchSensors(BoundingBox{southwest, northeast})
 
-// Radius search  
+// Radius search
 SearchSensors(RadiusSearch{center, radius_meters})
 
 // Polygon search
@@ -344,14 +344,14 @@ Three-tier error system:
 ### Required Tools
 
 - **Bazel 6.0+** - Build system
-- **Go 1.21+** - Programming language  
+- **Go 1.21+** - Programming language
 - **Docker & Compose** - Containerization
 - **PostgreSQL client** - Database access
 
 ### Development Tools
 
 - **golangci-lint** - Go code linting
-- **gitleaks** - Secret detection  
+- **gitleaks** - Secret detection
 - **shellcheck** - Shell script linting
 - **protoc** - Protocol buffer compiler
 
