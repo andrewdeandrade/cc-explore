@@ -216,11 +216,10 @@ func TestInfoWithContext(t *testing.T) {
 			
 			// Set the global logger temporarily for testing
 			originalLogger := GetGlobalLogger()
-			bootstrapLogger := zap.NewNop() // Use a nop logger for bootstrap during tests
-			SetGlobalLogger(logger, bootstrapLogger)
+			SetGlobalLogger(logger)
 			defer func() { 
 				if originalLogger != nil {
-					SetGlobalLogger(originalLogger, bootstrapLogger)
+					SetGlobalLogger(originalLogger)
 				}
 			}()
 			
@@ -281,11 +280,10 @@ func TestErrorWithContext(t *testing.T) {
 			logger := zap.New(observedZapCore)
 			
 			originalLogger := GetGlobalLogger()
-			bootstrapLogger := zap.NewNop() // Use a nop logger for bootstrap during tests
-			SetGlobalLogger(logger, bootstrapLogger)
+			SetGlobalLogger(logger)
 			defer func() { 
 				if originalLogger != nil {
-					SetGlobalLogger(originalLogger, bootstrapLogger)
+					SetGlobalLogger(originalLogger)
 				}
 			}()
 			
@@ -326,11 +324,10 @@ func TestWarnWithContext(t *testing.T) {
 			logger := zap.New(observedZapCore)
 			
 			originalLogger := GetGlobalLogger()
-			bootstrapLogger := zap.NewNop() // Use a nop logger for bootstrap during tests
-			SetGlobalLogger(logger, bootstrapLogger)
+			SetGlobalLogger(logger)
 			defer func() { 
 				if originalLogger != nil {
-					SetGlobalLogger(originalLogger, bootstrapLogger)
+					SetGlobalLogger(originalLogger)
 				}
 			}()
 			
@@ -371,11 +368,10 @@ func TestDebugWithContext(t *testing.T) {
 			logger := zap.New(observedZapCore)
 			
 			originalLogger := GetGlobalLogger()
-			bootstrapLogger := zap.NewNop() // Use a nop logger for bootstrap during tests
-			SetGlobalLogger(logger, bootstrapLogger)
+			SetGlobalLogger(logger)
 			defer func() { 
 				if originalLogger != nil {
-					SetGlobalLogger(originalLogger, bootstrapLogger)
+					SetGlobalLogger(originalLogger)
 				}
 			}()
 			

@@ -124,8 +124,8 @@ func combineCores(cores []zapcore.Core) zapcore.Core {
 }
 
 // SetGlobalLogger atomically sets the global logger instance and integrates with kratos.
-// It properly syncs the old logger before replacing it and configures kratos to use the new logger.
-func SetGlobalLogger(newLogger, bootstrapLogger *zap.Logger) error {
+// The old logger is replaced and can be garbage collected naturally.
+func SetGlobalLogger(newLogger *zap.Logger) error {
 	if newLogger == nil {
 		return fmt.Errorf("new logger cannot be nil")
 	}
@@ -133,37 +133,11 @@ func SetGlobalLogger(newLogger, bootstrapLogger *zap.Logger) error {
 	loggerMutex.Lock()
 	defer loggerMutex.Unlock()
 
-	syncOldLogger(bootstrapLogger)
 	setNewLogger(newLogger)
 
 	return nil
 }
 
-// syncOldLogger synchronizes the old logger if it exists
-func syncOldLogger(bootstrapLogger *zap.Logger) {
-	oldPtr := atomic.LoadPointer(&loggerPtr)
-	if oldPtr == nil {
-		return
-	}
-
-	oldLogger := (*zap.Logger)(oldPtr)
-	if oldLogger == nil {
-		return
-	}
-
-	if err := oldLogger.Sync(); err != nil && bootstrapLogger != nil {
-		if !isIgnorableSyncError(err) {
-			bootstrapLogger.Error("Failed to sync old logger", zap.Error(err))
-		}
-	}
-}
-
-// isIgnorableSyncError checks if the sync error is a common test environment issue
-func isIgnorableSyncError(err error) bool {
-	errStr := err.Error()
-	return errStr == "sync /dev/stdout: bad file descriptor" ||
-		errStr == "sync /dev/stderr: bad file descriptor"
-}
 
 // setNewLogger atomically sets the new logger and configures kratos
 func setNewLogger(newLogger *zap.Logger) {

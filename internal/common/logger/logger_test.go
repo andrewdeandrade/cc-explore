@@ -99,23 +99,19 @@ func TestNewLogger(t *testing.T) {
 
 func TestSetGlobalLogger(t *testing.T) {
 	t.Run("fails with nil logger", func(t *testing.T) {
-		err := SetGlobalLogger(nil, nil)
+		err := SetGlobalLogger(nil)
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "new logger cannot be nil")
 	})
 
 	t.Run("sets global logger successfully", func(t *testing.T) {
-		// Create loggers
-		bootstrapLogger, err := NewBootstrapLogger()
-		require.NoError(t, err)
-		defer func() { _ = bootstrapLogger.Sync() }()
-
+		// Create logger
 		newLogger, err := NewBootstrapLogger()
 		require.NoError(t, err)
 		defer func() { _ = newLogger.Sync() }()
 
 		// Set global logger
-		err = SetGlobalLogger(newLogger, bootstrapLogger)
+		err = SetGlobalLogger(newLogger)
 		assert.NoError(t, err)
 
 		// Verify global logger is set
@@ -153,7 +149,7 @@ func TestSetGlobalLogger(t *testing.T) {
 		for i := 0; i < numGoroutines; i++ {
 			go func(logger *zap.Logger) {
 				defer wg.Done()
-				err := SetGlobalLogger(logger, bootstrapLogger)
+				err := SetGlobalLogger(logger)
 				assert.NoError(t, err)
 			}(loggers[i])
 		}
@@ -185,7 +181,7 @@ func TestGetGlobalLogger(t *testing.T) {
 		require.NoError(t, err)
 		defer func() { _ = bootstrapLogger.Sync() }()
 
-		err = SetGlobalLogger(logger, bootstrapLogger)
+		err = SetGlobalLogger(logger)
 		require.NoError(t, err)
 
 		globalLogger := GetGlobalLogger()
@@ -364,27 +360,6 @@ func TestCombineCores(t *testing.T) {
 	}
 }
 
-func TestIsIgnorableSyncError(t *testing.T) {
-	tests := []struct {
-		name     string
-		errorMsg string
-		expected bool
-	}{
-		{"stdout bad file descriptor", "sync /dev/stdout: bad file descriptor", true},
-		{"stderr bad file descriptor", "sync /dev/stderr: bad file descriptor", true},
-		{"other sync error", "sync /tmp/logfile: permission denied", false},
-		{"different error", "connection refused", false},
-		{"empty error", "", false},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			err := &mockError{msg: tt.errorMsg}
-			result := isIgnorableSyncError(err)
-			assert.Equal(t, tt.expected, result)
-		})
-	}
-}
 
 func TestCreateCoreForOutput(t *testing.T) {
 	tests := []struct {
@@ -523,51 +498,6 @@ func TestValidateKafkaConfig(t *testing.T) {
 	}
 }
 
-func TestSyncOldLogger(t *testing.T) {
-	tests := []struct {
-		name            string
-		setupOldLogger  bool
-		bootstrapLogger bool
-		expectedNoError bool
-	}{
-		{"no old logger set", false, true, true},
-		{"old logger set with bootstrap logger", true, true, true},
-		{"old logger set without bootstrap logger", true, false, true},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Setup
-			originalPtr := loggerPtr
-			defer func() {
-				loggerPtr = originalPtr
-			}()
-
-			if tt.setupOldLogger {
-				oldLogger, err := NewBootstrapLogger()
-				require.NoError(t, err)
-				defer func() { _ = oldLogger.Sync() }()
-				err = SetGlobalLogger(oldLogger, nil)
-				require.NoError(t, err)
-			} else {
-				loggerPtr = nil
-			}
-
-			var bootstrapLogger *zap.Logger
-			if tt.bootstrapLogger {
-				var err error
-				bootstrapLogger, err = NewBootstrapLogger()
-				require.NoError(t, err)
-				defer func() { _ = bootstrapLogger.Sync() }()
-			}
-
-			// Test - this should not panic or cause errors
-			assert.NotPanics(t, func() {
-				syncOldLogger(bootstrapLogger)
-			})
-		})
-	}
-}
 
 func TestSetNewLogger(t *testing.T) {
 	tests := []struct {
@@ -919,7 +849,7 @@ func TestLoggerIntegration(t *testing.T) {
 		defer func() { _ = prodLogger.Sync() }()
 
 		// 3. Set global logger
-		err = SetGlobalLogger(prodLogger, bootstrapLogger)
+		err = SetGlobalLogger(prodLogger)
 		require.NoError(t, err)
 
 		// 4. Verify global logger is set

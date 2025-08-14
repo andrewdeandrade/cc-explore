@@ -4,8 +4,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"sync/atomic"
-	"unsafe"
 
 	"github.com/go-kratos/kratos/v2"
 	"github.com/go-kratos/kratos/v2/config"
@@ -39,11 +37,6 @@ var (
 	flagconf string
 
 	id, _ = os.Hostname()
-
-	// Global logger pointer for atomic operations
-	loggerPtr unsafe.Pointer
-	// Global logger for compatibility
-	Logger *zap.Logger
 )
 
 // Configuration structure for GridTelemetry service
@@ -81,48 +74,6 @@ func init() {
 	flag.StringVar(&flagconf, "conf", "configs", "config path, eg: -conf configs or -conf config.yaml")
 }
 
-// setGlobalLogger atomically sets the global logger and configures kratos
-func setGlobalLogger(newLogger, bootstrapLogger *zap.Logger) error {
-	if newLogger == nil {
-		return fmt.Errorf("new logger cannot be nil")
-	}
-
-	syncOldLoggerSafely(bootstrapLogger)
-	setNewLoggerGlobally(newLogger)
-
-	return nil
-}
-
-// syncOldLoggerSafely synchronizes the old logger if it exists, ignoring common test errors
-func syncOldLoggerSafely(bootstrapLogger *zap.Logger) {
-	oldPtr := atomic.LoadPointer(&loggerPtr)
-	if oldPtr == nil {
-		return
-	}
-
-	oldLogger := (*zap.Logger)(oldPtr)
-	if err := oldLogger.Sync(); err != nil && bootstrapLogger != nil {
-		if !isCommonSyncError(err) {
-			bootstrapLogger.Error("Failed to sync old logger", zap.Error(err))
-		}
-	}
-}
-
-// isCommonSyncError checks if the error is a common test environment sync error
-func isCommonSyncError(err error) bool {
-	errStr := err.Error()
-	return errStr == "sync /dev/stdout: bad file descriptor" ||
-		errStr == "sync /dev/stderr: bad file descriptor"
-}
-
-// setNewLoggerGlobally atomically sets the new logger and configures kratos
-func setNewLoggerGlobally(newLogger *zap.Logger) {
-	atomic.StorePointer(&loggerPtr, unsafe.Pointer(newLogger))
-	Logger = newLogger
-
-	kratosLogger := logger.NewKratosZapLogger(newLogger)
-	log.SetLogger(kratosLogger)
-}
 
 func newApp(logger log.Logger, gs *grpc.Server, hs *http.Server) *kratos.App {
 	return kratos.New(
@@ -228,7 +179,7 @@ func setupLoggers(bootstrapLogger *zap.Logger) (*zap.Logger, log.Logger, error) 
 		return nil, nil, fmt.Errorf("failed to create production logger: %w", err)
 	}
 
-	if err := setGlobalLogger(prodLogger, bootstrapLogger); err != nil {
+	if err := logger.SetGlobalLogger(prodLogger); err != nil {
 		return nil, nil, fmt.Errorf("failed to set global logger: %w", err)
 	}
 
