@@ -30,7 +30,7 @@ telemetry:
       - type: stdout
       - type: kafka
         brokers: 
-          - localhost:9092
+          - kafka:9092
         topic: gridtelemetry-logs
         async: true
         compression: gzip

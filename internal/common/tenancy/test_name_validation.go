@@ -14,13 +14,13 @@ type TestNameValidator struct {
 
 // NewTestNameValidator creates a new test name validator
 func NewTestNameValidator() *TestNameValidator {
-	v := validator.New()
+	validatorInstance := validator.New()
 
 	// Register custom snake_case validation function
-	v.RegisterValidation("snake_case", validateLowerSnakeCase)
+	_ = validatorInstance.RegisterValidation("snake_case", validateLowerSnakeCase)
 
 	return &TestNameValidator{
-		validator: v,
+		validator: validatorInstance,
 	}
 }
 

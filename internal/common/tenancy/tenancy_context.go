@@ -92,7 +92,7 @@ func GenerateTestTenancy() string {
 
 	// Create hash of timestamp + random bytes
 	h := sha256.New()
-	h.Write([]byte(fmt.Sprintf("%d", timestamp)))
+	fmt.Fprintf(h, "%d", timestamp)
 	h.Write(randomBytes)
 	hash := fmt.Sprintf("%x", h.Sum(nil))
 

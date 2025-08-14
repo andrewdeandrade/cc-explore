@@ -193,12 +193,8 @@ services:
         condition: service_healthy
     networks:
       - gridtelemetry
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
-      interval: 15s
-      timeout: 10s
-      retries: 10
-      start_period: 120s
+    # Health check disabled for distroless container (no curl available)
+    # Service health can be verified via: curl -f http://localhost:8000/health
 
   # envoy:
   #   image: envoyproxy/envoy:v1.27-latest

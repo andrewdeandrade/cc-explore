@@ -69,7 +69,7 @@ func NewTestClient(t *testing.T, config TestClientConfig) *TestClient {
 func (tc *TestClient) NewRequest(ctx context.Context, method, endpoint string) (*http.Request, error) {
 	url := tc.baseURL + endpoint
 
-	req, err := http.NewRequestWithContext(ctx, method, url, nil)
+	req, err := http.NewRequestWithContext(ctx, method, url, http.NoBody)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request: %w", err)
 	}

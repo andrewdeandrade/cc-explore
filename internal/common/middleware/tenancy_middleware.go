@@ -2,11 +2,11 @@ package middleware
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"strings"
 
 	"github.com/andrewdeandrade/gridtelemetry/internal/common/tenancy"
+	kratoserrors "github.com/go-kratos/kratos/v2/errors"
 	"github.com/go-kratos/kratos/v2/log"
 	"github.com/go-kratos/kratos/v2/middleware"
 	"github.com/go-kratos/kratos/v2/transport"
@@ -42,7 +42,7 @@ func extractAndValidateTenancy(ctx context.Context, logger log.Logger) (context.
 	// Get transport info
 	tr, ok := transport.FromServerContext(ctx)
 	if !ok {
-		return ctx, errors.New("transport context not found")
+		return ctx, kratoserrors.InternalServer("TRANSPORT_ERROR", "Transport context not found")
 	}
 
 	var extractedCtx context.Context
@@ -58,13 +58,13 @@ func extractAndValidateTenancy(ctx context.Context, logger log.Logger) (context.
 			header := httpTransport.RequestHeader()
 			extractedCtx, err = extractTenancyFromHTTP(ctx, header)
 		} else {
-			return ctx, errors.New("failed to get HTTP headers")
+			return ctx, kratoserrors.InternalServer("HTTP_TRANSPORT_ERROR", "Failed to get HTTP headers")
 		}
 	case transport.KindGRPC:
 		// Extract from gRPC metadata
 		extractedCtx, err = extractTenancyFromGRPC(ctx)
 	default:
-		return ctx, errors.New("unsupported transport type")
+		return ctx, kratoserrors.BadRequest("UNSUPPORTED_TRANSPORT", "Unsupported transport type")
 	}
 
 	if err != nil {
@@ -74,7 +74,8 @@ func extractAndValidateTenancy(ctx context.Context, logger log.Logger) (context.
 	// Validate that tenancy is present and valid
 	tenancyID, err := tenancy.RequiredTenancyFromContext(extractedCtx)
 	if err != nil {
-		return ctx, err
+		// Return a proper HTTP 400 BadRequest error with descriptive message
+		return ctx, kratoserrors.BadRequest("TENANCY_REQUIRED", "Tenancy context is required for this endpoint. Please provide valid tenancy information in the request headers.")
 	}
 
 	// Log tenancy information for observability

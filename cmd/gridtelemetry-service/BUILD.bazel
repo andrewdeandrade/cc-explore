@@ -47,7 +47,7 @@ pkg_tar(
 
 # Create a tar layer with config files
 pkg_tar(
-    name = "gridtelemetry-config-layer", 
+    name = "gridtelemetry-config-layer",
     srcs = ["//internal/services/gridtelemetry/config:config.yaml"],
     package_dir = "/app/internal/services/gridtelemetry/config",
 )
@@ -56,7 +56,6 @@ pkg_tar(
 oci_image(
     name = "gridtelemetry-service-image",
     base = "@distroless_base",  # Use multi-platform base
-    workdir = "/app",
     entrypoint = ["/usr/local/bin/gridtelemetry-service"],
     # Set environment variables for the container
     env = {
@@ -68,6 +67,7 @@ oci_image(
         ":gridtelemetry-config-layer",
     ],
     visibility = ["//visibility:public"],
+    workdir = "/app",
 )
 
 # Load the image into container daemon

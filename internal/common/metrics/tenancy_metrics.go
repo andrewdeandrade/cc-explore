@@ -37,15 +37,17 @@ func (tm *TenancyMetrics) addTenancyLabels(ctx context.Context, method, endpoint
 	return method, endpoint, tenancyType
 }
 
+const tenancyTypeNone = "none"
+
 // getTenancyType extracts tenancy type from context
 func (tm *TenancyMetrics) getTenancyType(ctx context.Context) string {
 	if !tm.enabled || ctx == nil {
-		return "none"
+		return tenancyTypeNone
 	}
 
 	tenancyID, err := tenancy.GetTenancy(ctx)
 	if err != nil {
-		return "none"
+		return tenancyTypeNone
 	}
 
 	return tenancy.GetTenancyType(tenancyID)
@@ -95,7 +97,7 @@ func (tm *TenancyMetrics) IncrementSensorOperationsWithContext(ctx context.Conte
 	tenancyType := tm.getTenancyType(ctx)
 
 	// Append tenancy type to operation name for classification
-	if tenancyType != "" && tenancyType != "none" {
+	if tenancyType != "" && tenancyType != tenancyTypeNone {
 		operation = operation + "@" + tenancyType
 	}
 
@@ -107,7 +109,7 @@ func (tm *TenancyMetrics) IncrementDBQueriesWithContext(ctx context.Context, ope
 	tenancyType := tm.getTenancyType(ctx)
 
 	// Append tenancy type to operation name for classification
-	if tenancyType != "" && tenancyType != "none" {
+	if tenancyType != "" && tenancyType != tenancyTypeNone {
 		operation = operation + "@" + tenancyType
 	}
 
@@ -119,7 +121,7 @@ func (tm *TenancyMetrics) ObserveDBQueryDurationWithContext(ctx context.Context,
 	tenancyType := tm.getTenancyType(ctx)
 
 	// Append tenancy type to operation name for classification
-	if tenancyType != "" && tenancyType != "none" {
+	if tenancyType != "" && tenancyType != tenancyTypeNone {
 		operation = operation + "@" + tenancyType
 	}
 

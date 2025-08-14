@@ -141,7 +141,6 @@ func newApp(logger log.Logger, gs *grpc.Server, hs *http.Server) *kratos.App {
 func main() {
 	flag.Parse()
 
-
 	bootstrapLogger, err := initializeBootstrapLogger()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to create bootstrap logger: %v\n", err)

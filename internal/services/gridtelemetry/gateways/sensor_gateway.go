@@ -14,9 +14,10 @@ import (
 
 	"github.com/andrewdeandrade/gridtelemetry/internal/common/data"
 	"github.com/andrewdeandrade/gridtelemetry/internal/common/metrics"
+	"github.com/andrewdeandrade/gridtelemetry/internal/common/tenancy"
 	sensorcontroller "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/controllers/sensor"
 	sensorentity "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/entities/sensor"
-	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/errors"
+	serviceerrors "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/errors"
 )
 
 const (
@@ -191,6 +192,25 @@ func testConnection(db *sql.DB, helper *log.Helper) error {
 	return nil
 }
 
+// setTenancyContext sets the PostgreSQL session tenancy context from the request context
+func (g *SensorGateway) setTenancyContext(ctx context.Context) error {
+	// First check if we have tenancy in the context
+	tenancyID, err := tenancy.GetTenancy(ctx)
+	if err != nil {
+		// If no tenancy context, use production as default
+		tenancyID = "production"
+	}
+
+	// Set the tenancy context in PostgreSQL using the dedicated function
+	_, err = g.db.ExecContext(ctx, "SELECT set_tenancy_context($1)", tenancyID)
+	if err != nil {
+		return fmt.Errorf("failed to set PostgreSQL tenancy context '%s': %w", tenancyID, err)
+	}
+
+	g.log.WithContext(ctx).Infow("PostgreSQL tenancy context set", "tenancy", tenancyID)
+	return nil
+}
+
 // createCleanupFunction creates the cleanup function for the sensor gateway
 func createCleanupFunction(gateway *SensorGateway, helper *log.Helper) func() {
 	return func() {
@@ -228,13 +248,22 @@ func (g *SensorGateway) CreateSensor(ctx context.Context, sensor *sensorentity.S
 
 	metadataJSON := g.marshalMetadata(sensor.Metadata)
 
+	// Set tenancy context in PostgreSQL session before executing the query
+	if err := g.setTenancyContext(ctx); err != nil {
+		g.log.WithContext(ctx).Warnf("Failed to set tenancy context: %v", err)
+		// Continue without tenancy context for development/testing
+	}
+
 	// Note: tenancy column is automatically set by the database trigger based on session context
-	err := g.db.QueryRowContext(ctx, query,
+	row := g.db.QueryRowContext(ctx, query,
 		sensor.ID, sensor.Name, sensor.Description, sensorTypeToString(sensor.Type), sensorStatusToString(sensor.Status),
 		sensor.Location.Latitude, sensor.Location.Longitude, sensor.Location.Altitude,
 		sensor.CreatedAt, sensor.UpdatedAt, sensor.LastSeen,
 		metadataJSON, sensor.BatteryLevel, sensor.FirmwareVersion, sensor.OwnerID,
-	).Scan(&sensor.CreatedAt, &sensor.UpdatedAt, &sensor.LastSeen)
+	)
+
+	// Scan the returned values - any errors will be returned here
+	err := row.Scan(&sensor.CreatedAt, &sensor.UpdatedAt, &sensor.LastSeen)
 
 	// Record metrics
 	duration := g.clock.Since(startTime).Seconds()
@@ -291,7 +320,7 @@ func (g *SensorGateway) GetSensor(ctx context.Context, id string) (*sensorentity
 			g.log.WithContext(ctx).Warnw("sensor not found", "id", id)
 			g.metrics.IncrementDBQueries("select", "sensors", status)
 			g.metrics.ObserveDBQueryDuration("select", "sensors", duration)
-			return nil, errors.ErrSensorNotFound
+			return nil, serviceerrors.ErrSensorNotFound
 		}
 		g.log.WithContext(ctx).Errorf("failed to get sensor: %v", err)
 		g.metrics.IncrementDBQueries("select", "sensors", status)
@@ -420,7 +449,7 @@ func executeUpdate(ctx context.Context, db *data.TenancyDatabase, logger *log.He
 	}
 
 	if rowsAffected == 0 {
-		return errors.ErrSensorNotFound
+		return serviceerrors.ErrSensorNotFound
 	}
 
 	return nil
@@ -446,7 +475,7 @@ func (g *SensorGateway) DeleteSensor(ctx context.Context, id string) error {
 	}
 
 	if rowsAffected == 0 {
-		return errors.ErrSensorNotFound
+		return serviceerrors.ErrSensorNotFound
 	}
 
 	g.log.WithContext(ctx).Infow("sensor deleted", "id", id)

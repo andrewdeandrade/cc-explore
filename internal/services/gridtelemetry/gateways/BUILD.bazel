@@ -11,6 +11,7 @@ go_library(
     deps = [
         "//internal/common/data",
         "//internal/common/metrics",
+        "//internal/common/tenancy",
         "//internal/services/gridtelemetry/controllers/sensor",
         "//internal/services/gridtelemetry/entities/sensor",
         "//internal/services/gridtelemetry/errors",
