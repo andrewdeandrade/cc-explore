@@ -4,7 +4,7 @@ go 1.24
 
 require (
 	github.com/bazelbuild/buildtools v0.0.0-20250715102656-62b9413b08bb
-	github.com/go-kratos/kratos/v2 v2.8.3
+	github.com/go-kratos/kratos/v2 v2.8.4
 	github.com/go-playground/validator/v10 v10.27.0
 	github.com/golangci/golangci-lint v1.64.8
 	github.com/google/uuid v1.6.0
