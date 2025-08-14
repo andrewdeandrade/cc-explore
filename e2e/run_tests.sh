@@ -65,6 +65,7 @@ show_help() {
     echo ""
     echo "Commands:"
     echo "  run         Run all E2E tests (default)"
+    echo "  test-only   Run all tests without setup/cleanup (assumes services running)"
     echo "  lifecycle   Run sensor lifecycle tests only"
     echo "  spatial     Run spatial query tests only"
     echo "  errors      Run error scenario tests only"
@@ -89,12 +90,20 @@ show_help() {
     echo "  --lines=N      Show last N log messages (default: 100)"
     echo ""
     echo "Examples:"
-    echo "  $0 run                    # Full E2E test suite"
+    echo "  $0 run                    # Full E2E test suite with setup/cleanup"
+    echo "  $0 test-only              # Run tests only (services already running)"
+    echo "  $0 run --no-setup         # Run tests, skip setup (services running)"
+    echo "  $0 run --no-cleanup       # Run tests, keep services running after"
     echo "  $0 lifecycle --verbose    # Lifecycle tests with verbose output"
     echo "  $0 setup                  # Just start services"
     echo "  $0 cleanup                # Just stop services"
     echo "  $0 kafka-logs --level=error --lines=50    # Show last 50 error logs"
     echo "  $0 logs-follow --service=gridtelemetry     # Follow logs for specific service"
+    echo ""
+    echo "Typical Development Workflow:"
+    echo "  1. ./build.sh docker-up   # Start services with credentials"
+    echo "  2. $0 test-only           # Run tests quickly (no setup/cleanup)"
+    echo "  3. $0 test-only --verbose # Re-run with verbose output if needed"
     echo ""
 }
 
@@ -443,7 +452,7 @@ LOG_LINES="100"
 
 while [[ $# -gt 0 ]]; do
     case $1 in
-        run|lifecycle|spatial|errors|setup|cleanup|status|logs|kafka-logs|logs-follow|help)
+        run|test-only|lifecycle|spatial|errors|setup|cleanup|status|logs|kafka-logs|logs-follow|help)
             COMMAND="$1"
             shift
             ;;
@@ -535,6 +544,23 @@ case "$COMMAND" in
         fi
         
         exit $TEST_RESULT
+        ;;
+    test-only)
+        # Run tests without setup/cleanup (assumes services are already running)
+        print_status "Running E2E tests without environment setup/cleanup..."
+        print_status "Assuming services are already running from './build.sh docker-up'"
+        
+        # Quick health check
+        print_status "Verifying service connectivity..."
+        if ! curl -f http://localhost:8000/health >/dev/null 2>&1; then
+            print_error "GridTelemetry service not responding at http://localhost:8000"
+            print_status "Please run './build.sh docker-up' first to start services"
+            exit 1
+        fi
+        
+        # Run tests
+        run_all_tests "$VERBOSE" "$PARALLEL"
+        exit $?
         ;;
     lifecycle)
         # Setup environment unless skipped
