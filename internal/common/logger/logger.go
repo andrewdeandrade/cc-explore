@@ -17,6 +17,17 @@ import (
 // Global logger pointer for atomic operations
 var loggerPtr unsafe.Pointer
 
+// emergencyLogger is a minimal logger for use during logger initialization
+var emergencyLogger *zap.Logger
+
+func init() {
+	// Create a minimal emergency logger for use during logger setup
+	config := zap.NewProductionConfig()
+	config.OutputPaths = []string{"stderr"}
+	logger, _ := config.Build()
+	emergencyLogger = logger
+}
+
 // Logger is the global logger instance for compatibility
 var Logger *zap.Logger
 
@@ -233,8 +244,8 @@ func createKafkaCore(output OutputConfig, encoder zapcore.Encoder, level zapcore
 
 	kafkaWriter, err := NewKafkaWriter(kafkaConfig)
 	if err != nil {
-		// Fallback to stdout with error logging
-		fmt.Printf("Failed to create Kafka writer, falling back to stdout: %v\n", err)
+		// Fallback to stdout with structured error logging
+		emergencyLogger.Error("Failed to create Kafka writer, falling back to stdout", zap.Error(err))
 		return createStdoutCore(encoder, level), nil
 	}
 
@@ -266,7 +277,7 @@ func configureKafkaWriter(writer *KafkaWriter, metrics KafkaMetrics) {
 	}
 
 	writer.SetErrorLogger(func(err error) {
-		fmt.Printf("Kafka writer error: %v\n", err)
+		emergencyLogger.Error("Kafka writer error", zap.Error(err))
 	})
 }
 
