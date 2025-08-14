@@ -499,6 +499,93 @@
           "show": true
         }
       ]
+    },
+    {
+      "id": 23,
+      "title": "Kafka Producer Metrics",
+      "type": "row",
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 50},
+      "collapsed": false
+    },
+    {
+      "id": 24,
+      "title": "Kafka Message Rate",
+      "type": "graph",
+      "targets": [
+        {
+          "expr": "rate(gridtelemetry_service_kafka_producer_messages_total{instance=~\"$instance\"}[5m])",
+          "refId": "A",
+          "datasource": {"type": "prometheus", "uid": "prometheus-uid"},
+          "legendFormat": "{{topic}} ({{status}})"
+        }
+      ],
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 51},
+      "yAxes": [
+        {
+          "label": "Messages/sec",
+          "show": true
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "title": "Kafka Bytes Rate",
+      "type": "graph", 
+      "targets": [
+        {
+          "expr": "rate(gridtelemetry_service_kafka_producer_bytes_total{instance=~\"$instance\"}[5m])",
+          "refId": "A",
+          "datasource": {"type": "prometheus", "uid": "prometheus-uid"},
+          "legendFormat": "{{topic}}"
+        }
+      ],
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 51},
+      "yAxes": [
+        {
+          "label": "Bytes/sec",
+          "show": true
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "title": "Kafka Producer Latency",
+      "type": "graph",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.$percentile, rate(gridtelemetry_service_kafka_producer_latency_seconds_bucket{instance=~\"$instance\"}[5m]))",
+          "refId": "A",
+          "datasource": {"type": "prometheus", "uid": "prometheus-uid"},
+          "legendFormat": "{{topic}} p$percentile"
+        }
+      ],
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 59},
+      "yAxes": [
+        {
+          "label": "Latency (seconds)",
+          "show": true
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "title": "Kafka Producer Errors",
+      "type": "graph",
+      "targets": [
+        {
+          "expr": "rate(gridtelemetry_service_kafka_producer_errors_total{instance=~\"$instance\"}[5m])",
+          "refId": "A", 
+          "datasource": {"type": "prometheus", "uid": "prometheus-uid"},
+          "legendFormat": "{{topic}} ({{error_type}})"
+        }
+      ],
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 59},
+      "yAxes": [
+        {
+          "label": "Errors/sec",
+          "show": true
+        }
+      ]
     }
   ],
   "schemaVersion": 27,

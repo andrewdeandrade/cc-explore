@@ -2,11 +2,15 @@ load("@rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
     name = "logger",
-    srcs = ["logger.go"],
+    srcs = [
+        "logger.go",
+        "kafka_writer.go",
+    ],
     importpath = "github.com/andrewdeandrade/gridtelemetry/internal/common/logger",
     visibility = ["//visibility:public"],
     deps = [
         "@com_github_go_kratos_kratos_v2//log",
+        "@com_github_segmentio_kafka_go//:kafka-go",
         "@org_uber_go_zap//:zap",
         "@org_uber_go_zap//zapcore",
     ],

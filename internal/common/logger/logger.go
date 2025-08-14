@@ -4,6 +4,7 @@ package logger
 
 import (
 	"fmt"
+	"os"
 	"sync"
 	"sync/atomic"
 	"unsafe"
@@ -56,42 +57,68 @@ func NewBootstrapLogger() (*zap.Logger, error) {
 	return logger, nil
 }
 
+// LoggerParams holds parameters for creating a new logger
+type LoggerParams struct {
+	Config  *Config
+	Metrics KafkaMetrics
+}
+
 // NewLogger creates a production logger with the provided configuration.
 // It supports multiple output destinations including stdout and Kafka based on configuration.
-func NewLogger(cfg *Config) (*zap.Logger, error) {
+func NewLogger(params LoggerParams) (*zap.Logger, error) {
+	cfg := params.Config
 	if cfg == nil {
 		// Return a default production logger if no config provided
 		return zap.NewProduction()
 	}
-
-	// Start with production config as base
-	prodCfg := zap.NewProductionConfig()
 
 	// Set log level from configuration
 	level, err := parseLogLevel(cfg.Level)
 	if err != nil {
 		return nil, fmt.Errorf("invalid log level %q: %w", cfg.Level, err)
 	}
-	prodCfg.Level = zap.NewAtomicLevelAt(level)
 
 	// Configure encoder based on format
+	var encoder zapcore.Encoder
 	if cfg.Format == "console" {
-		prodCfg.Encoding = "console"
-		prodCfg.EncoderConfig = zap.NewDevelopmentEncoderConfig()
+		encoderConfig := zap.NewDevelopmentEncoderConfig()
+		encoder = zapcore.NewConsoleEncoder(encoderConfig)
 	} else {
-		prodCfg.Encoding = "json"
-		prodCfg.EncoderConfig = zap.NewProductionEncoderConfig()
+		encoderConfig := zap.NewProductionEncoderConfig()
+		encoder = zapcore.NewJSONEncoder(encoderConfig)
 	}
 
-	// Configure output paths based on configured outputs
-	outputPaths, errorOutputPaths := configureOutputPaths(cfg.Outputs)
-	prodCfg.OutputPaths = outputPaths
-	prodCfg.ErrorOutputPaths = errorOutputPaths
+	// Create cores for different output destinations
+	var cores []zapcore.Core
 
-	logger, err := prodCfg.Build()
-	if err != nil {
-		return nil, fmt.Errorf("failed to build production logger: %w", err)
+	// Process each output configuration
+	for _, output := range cfg.Outputs {
+		core, err := createCoreForOutput(output, encoder, level, params.Metrics)
+		if err != nil {
+			return nil, fmt.Errorf("failed to create core for output %s: %w", output.Type, err)
+		}
+		if core != nil {
+			cores = append(cores, core)
+		}
 	}
+
+	// If no cores were created, add stdout as fallback
+	if len(cores) == 0 {
+		stdoutSyncer := zapcore.Lock(zapcore.AddSync(os.Stdout))
+		stdoutCore := zapcore.NewCore(encoder, stdoutSyncer, level)
+		cores = append(cores, stdoutCore)
+	}
+
+	// Combine all cores
+	var core zapcore.Core
+	if len(cores) == 1 {
+		core = cores[0]
+	} else {
+		core = zapcore.NewTee(cores...)
+	}
+
+	// Create the logger
+	logger := zap.New(core, zap.AddCaller(), zap.AddStacktrace(zapcore.ErrorLevel))
 
 	return logger, nil
 }
@@ -157,49 +184,77 @@ func parseLogLevel(level string) (zapcore.Level, error) {
 	}
 }
 
-// configureOutputPaths converts log outputs to zap output paths
-// For now, we support stdout and defer Kafka integration to future implementation
-func configureOutputPaths(outputs []struct {
+// createCoreForOutput creates a zapcore.Core for the specified output type
+func createCoreForOutput(output struct {
 	Type        string   `json:"type" yaml:"type"`
 	Brokers     []string `json:"brokers" yaml:"brokers"`
 	Topic       string   `json:"topic" yaml:"topic"`
 	Async       bool     `json:"async" yaml:"async"`
 	Compression string   `json:"compression" yaml:"compression"`
 	FilePath    string   `json:"file_path" yaml:"file_path"`
-}) ([]string, []string) {
-	if len(outputs) == 0 {
-		return []string{"stdout"}, []string{"stderr"}
-	}
+}, encoder zapcore.Encoder, level zapcore.Level, metrics KafkaMetrics) (zapcore.Core, error) {
 
-	var outputPaths, errorOutputPaths []string
+	switch output.Type {
+	case "stdout", "":
+		// Create stdout core
+		stdoutSyncer := zapcore.Lock(zapcore.AddSync(os.Stdout))
+		return zapcore.NewCore(encoder, stdoutSyncer, level), nil
 
-	for _, output := range outputs {
-		switch output.Type {
-		case "stdout", "":
-			outputPaths = append(outputPaths, "stdout")
-			errorOutputPaths = append(errorOutputPaths, "stderr")
-		case "file":
-			if output.FilePath != "" {
-				outputPaths = append(outputPaths, output.FilePath)
-				errorOutputPaths = append(errorOutputPaths, output.FilePath)
-			}
-		case "kafka":
-			// TODO: Implement Kafka output integration
-			// For now, fall back to stdout when Kafka is configured
-			outputPaths = append(outputPaths, "stdout")
-			errorOutputPaths = append(errorOutputPaths, "stderr")
+	case "file":
+		if output.FilePath == "" {
+			return nil, fmt.Errorf("file output requires file_path to be specified")
 		}
-	}
+		// Create file core
+		file, err := os.OpenFile(output.FilePath, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o644)
+		if err != nil {
+			return nil, fmt.Errorf("failed to open file %s: %w", output.FilePath, err)
+		}
+		fileSyncer := zapcore.Lock(zapcore.AddSync(file))
+		return zapcore.NewCore(encoder, fileSyncer, level), nil
 
-	// Ensure we have at least stdout if nothing was configured
-	if len(outputPaths) == 0 {
-		outputPaths = []string{"stdout"}
-	}
-	if len(errorOutputPaths) == 0 {
-		errorOutputPaths = []string{"stderr"}
-	}
+	case "kafka":
+		// Create Kafka core
+		if len(output.Brokers) == 0 {
+			return nil, fmt.Errorf("kafka output requires brokers to be specified")
+		}
+		if output.Topic == "" {
+			return nil, fmt.Errorf("kafka output requires topic to be specified")
+		}
 
-	return outputPaths, errorOutputPaths
+		// Create Kafka writer with configuration
+		kafkaConfig := KafkaWriterConfig{
+			Brokers:     output.Brokers,
+			Topic:       output.Topic,
+			Async:       output.Async,
+			Compression: output.Compression,
+		}
+
+		kafkaWriter, err := NewKafkaWriter(kafkaConfig)
+		if err != nil {
+			// If Kafka writer creation fails, fall back to stdout with error logging
+			fmt.Printf("Failed to create Kafka writer, falling back to stdout: %v\n", err)
+			stdoutSyncer := zapcore.Lock(zapcore.AddSync(os.Stdout))
+			return zapcore.NewCore(encoder, stdoutSyncer, level), nil
+		}
+
+		// Set metrics if available
+		if metrics != nil {
+			kafkaWriter.SetMetrics(metrics)
+		}
+
+		// Set error logger
+		kafkaWriter.SetErrorLogger(func(err error) {
+			// Log errors to stderr as a fallback
+			fmt.Printf("Kafka writer error: %v\n", err)
+		})
+
+		// Create core with Kafka writer
+		kafkaSyncer := zapcore.Lock(zapcore.AddSync(kafkaWriter))
+		return zapcore.NewCore(encoder, kafkaSyncer, level), nil
+
+	default:
+		return nil, fmt.Errorf("unsupported output type: %s", output.Type)
+	}
 }
 
 // NewKratosZapLogger creates a kratos logger adapter for zap

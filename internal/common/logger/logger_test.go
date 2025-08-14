@@ -60,7 +60,7 @@ func TestNewLogger(t *testing.T) {
 				{Type: "stdout"},
 			},
 		}
-		logger, err := NewLogger(cfg)
+		logger, err := NewLogger(LoggerParams{Config: cfg})
 		require.NoError(t, err)
 		assert.NotNil(t, logger)
 
@@ -72,7 +72,7 @@ func TestNewLogger(t *testing.T) {
 	})
 
 	t.Run("creates logger with nil config", func(t *testing.T) {
-		logger, err := NewLogger(nil)
+		logger, err := NewLogger(LoggerParams{Config: nil})
 		require.NoError(t, err)
 		assert.NotNil(t, logger)
 
@@ -98,7 +98,7 @@ func TestNewLogger(t *testing.T) {
 				{Type: "stdout"},
 			},
 		}
-		logger, err := NewLogger(cfg)
+		logger, err := NewLogger(LoggerParams{Config: cfg})
 		require.NoError(t, err)
 		assert.NotNil(t, logger)
 
@@ -244,118 +244,8 @@ func TestParseLogLevel(t *testing.T) {
 	}
 }
 
-func TestConfigureOutputPaths(t *testing.T) {
-	t.Run("empty outputs defaults to stdout/stderr", func(t *testing.T) {
-		outputPaths, errorOutputPaths := configureOutputPaths(nil)
-		assert.Equal(t, []string{"stdout"}, outputPaths)
-		assert.Equal(t, []string{"stderr"}, errorOutputPaths)
-	})
-
-	t.Run("stdout output type", func(t *testing.T) {
-		outputs := []struct {
-			Type        string   `json:"type" yaml:"type"`
-			Brokers     []string `json:"brokers" yaml:"brokers"`
-			Topic       string   `json:"topic" yaml:"topic"`
-			Async       bool     `json:"async" yaml:"async"`
-			Compression string   `json:"compression" yaml:"compression"`
-			FilePath    string   `json:"file_path" yaml:"file_path"`
-		}{
-			{Type: "stdout"},
-		}
-		outputPaths, errorOutputPaths := configureOutputPaths(outputs)
-		assert.Equal(t, []string{"stdout"}, outputPaths)
-		assert.Equal(t, []string{"stderr"}, errorOutputPaths)
-	})
-
-	t.Run("empty output type defaults to stdout", func(t *testing.T) {
-		outputs := []struct {
-			Type        string   `json:"type" yaml:"type"`
-			Brokers     []string `json:"brokers" yaml:"brokers"`
-			Topic       string   `json:"topic" yaml:"topic"`
-			Async       bool     `json:"async" yaml:"async"`
-			Compression string   `json:"compression" yaml:"compression"`
-			FilePath    string   `json:"file_path" yaml:"file_path"`
-		}{
-			{Type: ""},
-		}
-		outputPaths, errorOutputPaths := configureOutputPaths(outputs)
-		assert.Equal(t, []string{"stdout"}, outputPaths)
-		assert.Equal(t, []string{"stderr"}, errorOutputPaths)
-	})
-
-	t.Run("file output type", func(t *testing.T) {
-		outputs := []struct {
-			Type        string   `json:"type" yaml:"type"`
-			Brokers     []string `json:"brokers" yaml:"brokers"`
-			Topic       string   `json:"topic" yaml:"topic"`
-			Async       bool     `json:"async" yaml:"async"`
-			Compression string   `json:"compression" yaml:"compression"`
-			FilePath    string   `json:"file_path" yaml:"file_path"`
-		}{
-			{Type: "file", FilePath: "/tmp/test.log"},
-		}
-		outputPaths, errorOutputPaths := configureOutputPaths(outputs)
-		assert.Equal(t, []string{"/tmp/test.log"}, outputPaths)
-		assert.Equal(t, []string{"/tmp/test.log"}, errorOutputPaths)
-	})
-
-	t.Run("file output without path ignored", func(t *testing.T) {
-		outputs := []struct {
-			Type        string   `json:"type" yaml:"type"`
-			Brokers     []string `json:"brokers" yaml:"brokers"`
-			Topic       string   `json:"topic" yaml:"topic"`
-			Async       bool     `json:"async" yaml:"async"`
-			Compression string   `json:"compression" yaml:"compression"`
-			FilePath    string   `json:"file_path" yaml:"file_path"`
-		}{
-			{Type: "file", FilePath: ""},
-		}
-		outputPaths, errorOutputPaths := configureOutputPaths(outputs)
-		// Should fall back to default
-		assert.Equal(t, []string{"stdout"}, outputPaths)
-		assert.Equal(t, []string{"stderr"}, errorOutputPaths)
-	})
-
-	t.Run("kafka output falls back to stdout", func(t *testing.T) {
-		outputs := []struct {
-			Type        string   `json:"type" yaml:"type"`
-			Brokers     []string `json:"brokers" yaml:"brokers"`
-			Topic       string   `json:"topic" yaml:"topic"`
-			Async       bool     `json:"async" yaml:"async"`
-			Compression string   `json:"compression" yaml:"compression"`
-			FilePath    string   `json:"file_path" yaml:"file_path"`
-		}{
-			{
-				Type:        "kafka",
-				Brokers:     []string{"localhost:9092"},
-				Topic:       "logs",
-				Async:       true,
-				Compression: "gzip",
-			},
-		}
-		outputPaths, errorOutputPaths := configureOutputPaths(outputs)
-		// Kafka not implemented yet, should fall back to stdout
-		assert.Equal(t, []string{"stdout"}, outputPaths)
-		assert.Equal(t, []string{"stderr"}, errorOutputPaths)
-	})
-
-	t.Run("multiple outputs", func(t *testing.T) {
-		outputs := []struct {
-			Type        string   `json:"type" yaml:"type"`
-			Brokers     []string `json:"brokers" yaml:"brokers"`
-			Topic       string   `json:"topic" yaml:"topic"`
-			Async       bool     `json:"async" yaml:"async"`
-			Compression string   `json:"compression" yaml:"compression"`
-			FilePath    string   `json:"file_path" yaml:"file_path"`
-		}{
-			{Type: "stdout"},
-			{Type: "file", FilePath: "/tmp/app.log"},
-		}
-		outputPaths, errorOutputPaths := configureOutputPaths(outputs)
-		assert.Equal(t, []string{"stdout", "/tmp/app.log"}, outputPaths)
-		assert.Equal(t, []string{"stderr", "/tmp/app.log"}, errorOutputPaths)
-	})
-}
+// Note: Tests for configureOutputPaths removed since function was replaced with createCoreForOutput
+// TODO: Add comprehensive tests for createCoreForOutput and Kafka writer integration
 
 func TestKratosZapLogger(t *testing.T) {
 	t.Run("implements kratos logger interface", func(t *testing.T) {
@@ -474,7 +364,7 @@ func TestLoggerIntegration(t *testing.T) {
 				{Type: "stdout"},
 			},
 		}
-		prodLogger, err := NewLogger(cfg)
+		prodLogger, err := NewLogger(LoggerParams{Config: cfg})
 		require.NoError(t, err)
 		defer func() { _ = prodLogger.Sync() }()
 

@@ -161,8 +161,11 @@ func main() {
 
 	bootstrapLogger.Info("Configuration loaded successfully", zap.String("config_path", flagconf))
 
-	// Step 3: Create production logger with configuration
-	prodLogger, err := logger.NewLogger(&conf.Telemetry.Logging)
+	// Step 3: Create production logger with configuration (without metrics for now)
+	prodLogger, err := logger.NewLogger(logger.LoggerParams{
+		Config:  &conf.Telemetry.Logging,
+		Metrics: nil, // Metrics will be added later after initialization
+	})
 	if err != nil {
 		bootstrapLogger.Fatal("Failed to create production logger", zap.Error(err))
 	}
@@ -213,6 +216,24 @@ func main() {
 		prodLogger.Fatal("Failed to initialize metrics", zap.Error(err))
 	}
 	prodLogger.Info("Metrics initialized successfully")
+
+	// Step 5: Recreate logger with Kafka metrics support
+	prodLoggerWithKafka, err := logger.NewLogger(logger.LoggerParams{
+		Config:  &conf.Telemetry.Logging,
+		Metrics: metricsCollector, // Now we have metrics available
+	})
+	if err != nil {
+		prodLogger.Warn("Failed to create logger with Kafka support, continuing with basic logger", zap.Error(err))
+		// Continue with the basic logger if Kafka setup fails
+	} else {
+		// Replace the logger with the Kafka-enabled version
+		if err := setGlobalLogger(prodLoggerWithKafka, prodLogger); err != nil {
+			prodLogger.Warn("Failed to upgrade to Kafka-enabled logger", zap.Error(err))
+		} else {
+			prodLogger = prodLoggerWithKafka
+			prodLogger.Info("Logger upgraded with Kafka support")
+		}
+	}
 
 	// Initialize metrics middleware
 	metricsMiddleware := middleware.NewMetricsMiddleware(metricsCollector, kratosLogger)

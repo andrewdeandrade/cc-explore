@@ -20,12 +20,8 @@ scrape_configs:
     static_configs:
       - targets: ['localhost:9090']
 
-  # Kafka metrics (built-in JMX metrics)
-  - job_name: 'kafka'
-    static_configs:
-      - targets: ['kafka:9092']
-    metrics_path: '/metrics'
-    scrape_interval: 30s
+  # Note: Kafka producer metrics are collected from the GridTelemetry service itself
+  # No need to scrape Kafka broker directly as service-level metrics are more relevant
 
   # Node exporter for host metrics
   - job_name: 'node-exporter'

@@ -39,6 +39,12 @@ type Metrics interface {
 	SetGoroutines(count float64)
 	SetMemoryUsage(bytes float64)
 
+	// Kafka producer metrics
+	IncrementKafkaMessages(topic string, partition int, success bool)
+	IncrementKafkaBytes(topic string, bytes int64)
+	ObserveKafkaLatency(topic string, duration float64)
+	IncrementKafkaErrors(topic string, errorType string)
+
 	// HTTP handler for Prometheus scraping
 	HTTPHandler() http.Handler
 
@@ -69,6 +75,12 @@ type PrometheusMetrics struct {
 	serviceHealth prometheus.Gauge
 	goroutines    prometheus.Gauge
 	memoryUsage   prometheus.Gauge
+
+	// Kafka producer metrics
+	kafkaMessagesTotal *prometheus.CounterVec
+	kafkaBytesTotal    *prometheus.CounterVec
+	kafkaLatency       *prometheus.HistogramVec
+	kafkaErrorsTotal   *prometheus.CounterVec
 }
 
 // PrometheusParams holds the parameters for creating a new PrometheusMetrics instance
@@ -232,6 +244,52 @@ func (pm *PrometheusMetrics) initializeMetrics() error {
 		},
 	)
 
+	// Kafka producer metrics
+	pm.kafkaMessagesTotal = prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Namespace:   pm.config.Namespace,
+			Subsystem:   pm.config.Subsystem,
+			Name:        "kafka_producer_messages_total",
+			Help:        "Total number of messages sent to Kafka by topic and success status",
+			ConstLabels: commonLabels,
+		},
+		[]string{"topic", "status"},
+	)
+
+	pm.kafkaBytesTotal = prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Namespace:   pm.config.Namespace,
+			Subsystem:   pm.config.Subsystem,
+			Name:        "kafka_producer_bytes_total",
+			Help:        "Total bytes sent to Kafka by topic",
+			ConstLabels: commonLabels,
+		},
+		[]string{"topic"},
+	)
+
+	pm.kafkaLatency = prometheus.NewHistogramVec(
+		prometheus.HistogramOpts{
+			Namespace:   pm.config.Namespace,
+			Subsystem:   pm.config.Subsystem,
+			Name:        "kafka_producer_latency_seconds",
+			Help:        "Kafka producer latency in seconds by topic",
+			Buckets:     pm.config.LatencyBuckets,
+			ConstLabels: commonLabels,
+		},
+		[]string{"topic"},
+	)
+
+	pm.kafkaErrorsTotal = prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Namespace:   pm.config.Namespace,
+			Subsystem:   pm.config.Subsystem,
+			Name:        "kafka_producer_errors_total",
+			Help:        "Total Kafka producer errors by topic and error type",
+			ConstLabels: commonLabels,
+		},
+		[]string{"topic", "error_type"},
+	)
+
 	return nil
 }
 
@@ -248,6 +306,10 @@ func (pm *PrometheusMetrics) registerMetrics() {
 		pm.serviceHealth,
 		pm.goroutines,
 		pm.memoryUsage,
+		pm.kafkaMessagesTotal,
+		pm.kafkaBytesTotal,
+		pm.kafkaLatency,
+		pm.kafkaErrorsTotal,
 	)
 }
 
@@ -301,6 +363,28 @@ func (pm *PrometheusMetrics) SetGoroutines(count float64) {
 
 func (pm *PrometheusMetrics) SetMemoryUsage(bytes float64) {
 	pm.memoryUsage.Set(bytes)
+}
+
+// Kafka producer metrics implementation
+
+func (pm *PrometheusMetrics) IncrementKafkaMessages(topic string, partition int, success bool) {
+	status := "success"
+	if !success {
+		status = "failure"
+	}
+	pm.kafkaMessagesTotal.WithLabelValues(topic, status).Inc()
+}
+
+func (pm *PrometheusMetrics) IncrementKafkaBytes(topic string, bytes int64) {
+	pm.kafkaBytesTotal.WithLabelValues(topic).Add(float64(bytes))
+}
+
+func (pm *PrometheusMetrics) ObserveKafkaLatency(topic string, duration float64) {
+	pm.kafkaLatency.WithLabelValues(topic).Observe(duration)
+}
+
+func (pm *PrometheusMetrics) IncrementKafkaErrors(topic, errorType string) {
+	pm.kafkaErrorsTotal.WithLabelValues(topic, errorType).Inc()
 }
 
 // HTTPHandler returns the Prometheus HTTP handler for scraping

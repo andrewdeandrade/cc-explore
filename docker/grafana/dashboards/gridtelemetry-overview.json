@@ -1,5 +1,6 @@
 {
     "id": null,
+    "uid": "gridtelemetry-overview",
     "title": "GridTelemetry Overview",
     "tags": ["gridtelemetry", "development"],
     "style": "dark",
@@ -237,7 +238,7 @@
         "type": "graph",
         "targets": [
           {
-            "expr": "rate(kafka_producer_record_send_total{job=\"gridtelemetry-service\"}[5m])",
+            "expr": "rate(gridtelemetry_service_kafka_producer_messages_total{job=\"gridtelemetry-service\"}[5m])",
             "refId": "A",
             "legendFormat": "Messages/sec",
             "datasource": {
