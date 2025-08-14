@@ -1,3 +1,6 @@
+// Package mappers provides stateless conversion functions between protobuf and entity types.
+// All functions in this package are pure functions that take input types and return converted
+// types or errors, without maintaining any internal state.
 package mappers
 
 import (
@@ -6,16 +9,8 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-// SensorMapper provides conversion functions between protobuf and entity types
-type SensorMapper struct{}
-
-// NewSensorMapper creates a new sensor mapper
-func NewSensorMapper() *SensorMapper {
-	return &SensorMapper{}
-}
-
 // ProtoToEntity converts protobuf CreateSensorRequest to entity Sensor
-func (m *SensorMapper) ProtoToEntity(req *pb.CreateSensorRequest) *sensor.Sensor {
+func ProtoToEntity(req *pb.CreateSensorRequest) *sensor.Sensor {
 	return &sensor.Sensor{
 		Name:        req.Name,
 		Description: req.Description,
@@ -31,7 +26,7 @@ func (m *SensorMapper) ProtoToEntity(req *pb.CreateSensorRequest) *sensor.Sensor
 }
 
 // EntityToProto converts entity Sensor to protobuf Sensor
-func (m *SensorMapper) EntityToProto(sensorEntity *sensor.Sensor) *pb.Sensor {
+func EntityToProto(sensorEntity *sensor.Sensor) *pb.Sensor {
 	return &pb.Sensor{
 		Id:          sensorEntity.ID,
 		Name:        sensorEntity.Name,
@@ -54,7 +49,7 @@ func (m *SensorMapper) EntityToProto(sensorEntity *sensor.Sensor) *pb.Sensor {
 }
 
 // ProtoUpdateToEntity converts protobuf UpdateSensorRequest to entity SensorUpdates
-func (m *SensorMapper) ProtoUpdateToEntity(req *pb.UpdateSensorRequest) *sensor.SensorUpdates {
+func ProtoUpdateToEntity(req *pb.UpdateSensorRequest) *sensor.SensorUpdates {
 	updates := &sensor.SensorUpdates{
 		ID:              req.Id,
 		Name:            stringPointer(req.Name),
@@ -77,7 +72,7 @@ func (m *SensorMapper) ProtoUpdateToEntity(req *pb.UpdateSensorRequest) *sensor.
 }
 
 // ProtoLocationUpdateToEntity converts protobuf UpdateSensorLocationRequest to entity SensorUpdates
-func (m *SensorMapper) ProtoLocationUpdateToEntity(req *pb.UpdateSensorLocationRequest) *sensor.SensorUpdates {
+func ProtoLocationUpdateToEntity(req *pb.UpdateSensorLocationRequest) *sensor.SensorUpdates {
 	updates := &sensor.SensorUpdates{
 		ID: req.Id,
 		Location: &sensor.Coordinates{
@@ -95,7 +90,7 @@ func (m *SensorMapper) ProtoLocationUpdateToEntity(req *pb.UpdateSensorLocationR
 }
 
 // ProtoFiltersToEntity converts protobuf filters to entity SensorFilters
-func (m *SensorMapper) ProtoFiltersToEntity(req *pb.ListSensorsRequest) *sensor.SensorFilters {
+func ProtoFiltersToEntity(req *pb.ListSensorsRequest) *sensor.SensorFilters {
 	filters := &sensor.SensorFilters{
 		OwnerID:      req.OwnerId,
 		NamePrefix:   req.NamePrefix,
@@ -144,7 +139,7 @@ func (m *SensorMapper) ProtoFiltersToEntity(req *pb.ListSensorsRequest) *sensor.
 }
 
 // ProtoSearchFiltersToEntity converts protobuf search filters to entity SensorFilters
-func (m *SensorMapper) ProtoSearchFiltersToEntity(req *pb.SearchSensorsRequest) *sensor.SensorFilters {
+func ProtoSearchFiltersToEntity(req *pb.SearchSensorsRequest) *sensor.SensorFilters {
 	filters := &sensor.SensorFilters{
 		OwnerID: req.OwnerId,
 	}
@@ -175,7 +170,7 @@ func (m *SensorMapper) ProtoSearchFiltersToEntity(req *pb.SearchSensorsRequest) 
 }
 
 // ProtoSpatialQueryToEntity converts protobuf spatial query to entity SpatialQuery
-func (m *SensorMapper) ProtoSpatialQueryToEntity(req *pb.SearchSensorsRequest) *sensor.SpatialQuery {
+func ProtoSpatialQueryToEntity(req *pb.SearchSensorsRequest) *sensor.SpatialQuery {
 	query := &sensor.SpatialQuery{}
 
 	switch queryType := req.Query.(type) {
@@ -215,10 +210,10 @@ func (m *SensorMapper) ProtoSpatialQueryToEntity(req *pb.SearchSensorsRequest) *
 }
 
 // EntityListToProto converts entity SensorListResult to protobuf response
-func (m *SensorMapper) EntityListToProto(result *sensor.SensorListResult) *pb.SensorList {
+func EntityListToProto(result *sensor.SensorListResult) *pb.SensorList {
 	sensors := make([]*pb.Sensor, len(result.Sensors))
 	for i, s := range result.Sensors {
-		sensors[i] = m.EntityToProto(s)
+		sensors[i] = EntityToProto(s)
 	}
 
 	return &pb.SensorList{

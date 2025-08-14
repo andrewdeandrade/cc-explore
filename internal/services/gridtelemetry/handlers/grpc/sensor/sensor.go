@@ -16,7 +16,6 @@ type SensorService struct {
 	pb.UnimplementedSensorServiceServer
 
 	controller *sensor.SensorController
-	mapper     *mappers.SensorMapper
 	clock      clockwork.Clock
 	log        *log.Helper
 }
@@ -25,7 +24,6 @@ func NewSensorService(controller *sensor.SensorController, clock clockwork.Clock
 	helper := log.NewHelper(logger)
 	service := &SensorService{
 		controller: controller,
-		mapper:     mappers.NewSensorMapper(),
 		clock:      clock,
 		log:        helper,
 	}
@@ -38,7 +36,7 @@ func (s *SensorService) CreateSensor(ctx context.Context, req *pb.CreateSensorRe
 	s.log.WithContext(ctx).Infow("CreateSensor called", "name", req.Name, "type", req.Type)
 
 	// Convert protobuf request to entity
-	sensorEntity := s.mapper.ProtoToEntity(req)
+	sensorEntity := mappers.ProtoToEntity(req)
 
 	// Call controller
 	createdSensor, err := s.controller.CreateSensor(ctx, sensorEntity)
@@ -54,7 +52,7 @@ func (s *SensorService) CreateSensor(ctx context.Context, req *pb.CreateSensorRe
 	// Convert entity back to protobuf
 	return &pb.CreateSensorResponse{
 		Result: &pb.CreateSensorResponse_Sensor{
-			Sensor: s.mapper.EntityToProto(createdSensor),
+			Sensor: mappers.EntityToProto(createdSensor),
 		},
 	}, nil
 }
@@ -74,7 +72,7 @@ func (s *SensorService) GetSensor(ctx context.Context, req *pb.GetSensorRequest)
 
 	return &pb.GetSensorResponse{
 		Result: &pb.GetSensorResponse_Sensor{
-			Sensor: s.mapper.EntityToProto(sensor),
+			Sensor: mappers.EntityToProto(sensor),
 		},
 	}, nil
 }
@@ -83,7 +81,7 @@ func (s *SensorService) UpdateSensor(ctx context.Context, req *pb.UpdateSensorRe
 	s.log.WithContext(ctx).Infow("UpdateSensor called", "id", req.Id)
 
 	// Convert protobuf request to entity updates
-	updates := s.mapper.ProtoUpdateToEntity(req)
+	updates := mappers.ProtoUpdateToEntity(req)
 
 	sensor, err := s.controller.UpdateSensor(ctx, updates)
 	if err != nil {
@@ -97,7 +95,7 @@ func (s *SensorService) UpdateSensor(ctx context.Context, req *pb.UpdateSensorRe
 
 	return &pb.UpdateSensorResponse{
 		Result: &pb.UpdateSensorResponse_Sensor{
-			Sensor: s.mapper.EntityToProto(sensor),
+			Sensor: mappers.EntityToProto(sensor),
 		},
 	}, nil
 }
@@ -126,7 +124,7 @@ func (s *SensorService) ListSensors(ctx context.Context, req *pb.ListSensorsRequ
 	s.log.WithContext(ctx).Infow("ListSensors called", "owner_id", req.OwnerId)
 
 	// Convert protobuf filters to entity filters
-	filters := s.mapper.ProtoFiltersToEntity(req)
+	filters := mappers.ProtoFiltersToEntity(req)
 
 	result, err := s.controller.ListSensors(ctx, filters)
 	if err != nil {
@@ -140,7 +138,7 @@ func (s *SensorService) ListSensors(ctx context.Context, req *pb.ListSensorsRequ
 
 	return &pb.ListSensorsResponse{
 		Result: &pb.ListSensorsResponse_Sensors{
-			Sensors: s.mapper.EntityListToProto(result),
+			Sensors: mappers.EntityListToProto(result),
 		},
 	}, nil
 }
@@ -149,8 +147,8 @@ func (s *SensorService) SearchSensors(ctx context.Context, req *pb.SearchSensors
 	s.log.WithContext(ctx).Infow("SearchSensors called")
 
 	// Convert protobuf request to entities
-	query := s.mapper.ProtoSpatialQueryToEntity(req)
-	filters := s.mapper.ProtoSearchFiltersToEntity(req)
+	query := mappers.ProtoSpatialQueryToEntity(req)
+	filters := mappers.ProtoSearchFiltersToEntity(req)
 
 	result, err := s.controller.SearchSensors(ctx, query, filters)
 	if err != nil {
@@ -164,7 +162,7 @@ func (s *SensorService) SearchSensors(ctx context.Context, req *pb.SearchSensors
 
 	return &pb.SearchSensorsResponse{
 		Result: &pb.SearchSensorsResponse_Sensors{
-			Sensors: s.mapper.EntityListToProto(result),
+			Sensors: mappers.EntityListToProto(result),
 		},
 	}, nil
 }
@@ -173,7 +171,7 @@ func (s *SensorService) UpdateSensorLocation(ctx context.Context, req *pb.Update
 	s.log.WithContext(ctx).Infow("UpdateSensorLocation called", "id", req.Id)
 
 	// Convert protobuf request to entity updates
-	updates := s.mapper.ProtoLocationUpdateToEntity(req)
+	updates := mappers.ProtoLocationUpdateToEntity(req)
 
 	sensor, err := s.controller.UpdateSensor(ctx, updates)
 	if err != nil {
@@ -187,7 +185,7 @@ func (s *SensorService) UpdateSensorLocation(ctx context.Context, req *pb.Update
 
 	return &pb.UpdateSensorLocationResponse{
 		Result: &pb.UpdateSensorLocationResponse_Sensor{
-			Sensor: s.mapper.EntityToProto(sensor),
+			Sensor: mappers.EntityToProto(sensor),
 		},
 	}, nil
 }
