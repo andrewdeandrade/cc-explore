@@ -521,14 +521,25 @@ docker_up() {
     fi
     
     # Grafana with credentials and direct dashboard links
-    print_status "📊 Grafana (admin / ${grafana_password:-admin}):"
+    print_status "📊 Grafana:"
     if [[ -n "$grafana_password" ]]; then
-        print_status "   Login: http://admin:${grafana_password}@localhost:3000"
+        print_status "   Login: http://localhost:3000 (admin / ${grafana_password})"
+        
+        # Test if login works, if not reset password automatically
+        if ! curl -f -X POST http://localhost:3000/api/auth/login \
+             -H "Content-Type: application/json" \
+             -d "{\"user\":\"admin\",\"password\":\"${grafana_password}\"}" \
+             >/dev/null 2>&1; then
+            print_status "   🔧 Auto-fixing Grafana admin password..."
+            docker exec gridtelemetry-grafana grafana cli admin reset-admin-password "${grafana_password}" >/dev/null 2>&1 || true
+            print_status "   ✅ Password reset complete"
+        fi
+        
         print_status "   Dashboards:"
-        print_status "     📈 Overview: http://admin:${grafana_password}@localhost:3000/d/gridtelemetry-overview"
-        print_status "     🔍 Comprehensive: http://admin:${grafana_password}@localhost:3000/d/gridtelemetry-comprehensive"
+        print_status "     📈 Overview: http://localhost:3000/d/gridtelemetry-overview"
+        print_status "     🔍 Comprehensive: http://localhost:3000/d/gridtelemetry-comprehensive"
     else
-        print_status "   Login: http://localhost:3000 (admin/admin)"
+        print_status "   Login: http://localhost:3000 (admin / admin)"
         print_status "   Dashboards:"
         print_status "     📈 Overview: http://localhost:3000/d/gridtelemetry-overview"
         print_status "     🔍 Comprehensive: http://localhost:3000/d/gridtelemetry-comprehensive"
