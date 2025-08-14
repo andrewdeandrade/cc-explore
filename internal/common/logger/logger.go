@@ -24,15 +24,15 @@ var loggerMutex sync.RWMutex
 
 // Config represents the configuration for logger
 type Config struct {
-	Level   string `json:"level" yaml:"level"`     // info, debug, warn, error
-	Format  string `json:"format" yaml:"format"`   // json, console
+	Level   string `json:"level" yaml:"level"`   // info, debug, warn, error
+	Format  string `json:"format" yaml:"format"` // json, console
 	Outputs []struct {
-		Type        string   `json:"type" yaml:"type"`                 // stdout, kafka, file  
-		Brokers     []string `json:"brokers" yaml:"brokers"`           // For kafka output type
-		Topic       string   `json:"topic" yaml:"topic"`               // For kafka output type
-		Async       bool     `json:"async" yaml:"async"`               // For kafka output type
-		Compression string   `json:"compression" yaml:"compression"`   // For kafka output type
-		FilePath    string   `json:"file_path" yaml:"file_path"`       // For file output type
+		Type        string   `json:"type" yaml:"type"`               // stdout, kafka, file
+		Brokers     []string `json:"brokers" yaml:"brokers"`         // For kafka output type
+		Topic       string   `json:"topic" yaml:"topic"`             // For kafka output type
+		Async       bool     `json:"async" yaml:"async"`             // For kafka output type
+		Compression string   `json:"compression" yaml:"compression"` // For kafka output type
+		FilePath    string   `json:"file_path" yaml:"file_path"`     // For file output type
 	} `json:"outputs" yaml:"outputs"`
 }
 

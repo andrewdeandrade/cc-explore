@@ -20,6 +20,8 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/andrewdeandrade/gridtelemetry/internal/common/logger"
+	"github.com/andrewdeandrade/gridtelemetry/internal/common/metrics"
+	"github.com/andrewdeandrade/gridtelemetry/internal/common/middleware"
 	sensorcontroller "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/controllers/sensor"
 	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/gateways"
 	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/handlers"
@@ -60,6 +62,17 @@ var conf struct {
 	Data      gateways.Config `json:"data" yaml:"data"`
 	Telemetry struct {
 		Logging logger.Config `json:"logging" yaml:"logging"`
+		Metrics struct {
+			Enabled    bool   `json:"enabled" yaml:"enabled"`
+			Namespace  string `json:"namespace" yaml:"namespace"`
+			Subsystem  string `json:"subsystem" yaml:"subsystem"`
+			Endpoint   string `json:"endpoint" yaml:"endpoint"`
+			CommonTags struct {
+				ServiceName    string `json:"service_name" yaml:"service_name"`
+				ServiceVersion string `json:"service_version" yaml:"service_version"`
+				Environment    string `json:"environment" yaml:"environment"`
+			} `json:"common_tags" yaml:"common_tags"`
+		} `json:"metrics" yaml:"metrics"`
 	} `json:"telemetry" yaml:"telemetry"`
 	Health health.Config `json:"health" yaml:"health"`
 }
@@ -127,21 +140,21 @@ func main() {
 		zap.String("service.id", id))
 
 	// Step 2: Load configuration using Kratos config
-	c := config.New(
+	configLoader := config.New(
 		config.WithSource(
 			file.NewSource("internal/services/gridtelemetry/config/config.yaml"),
 			env.NewSource(),
 		),
 	)
-	defer c.Close()
+	defer configLoader.Close()
 
-	if err := c.Load(); err != nil {
+	if err := configLoader.Load(); err != nil {
 		bootstrapLogger.Fatal("Failed to load configuration",
 			zap.Error(err),
 			zap.String("config_path", flagconf))
 	}
 
-	if err := c.Scan(&conf); err != nil {
+	if err := configLoader.Scan(&conf); err != nil {
 		bootstrapLogger.Fatal("Failed to scan configuration",
 			zap.Error(err))
 	}
@@ -174,11 +187,42 @@ func main() {
 	clock := clockwork.NewRealClock()
 	prodLogger.Info("Clock initialized successfully")
 
+	// Initialize metrics
+	metricsConfig := &metrics.Config{
+		Enabled:   conf.Telemetry.Metrics.Enabled,
+		Namespace: conf.Telemetry.Metrics.Namespace,
+		Subsystem: conf.Telemetry.Metrics.Subsystem,
+		Endpoint:  conf.Telemetry.Metrics.Endpoint,
+		CommonTags: struct {
+			ServiceName    string `json:"service_name" yaml:"service_name"`
+			ServiceVersion string `json:"service_version" yaml:"service_version"`
+			Environment    string `json:"environment" yaml:"environment"`
+		}{
+			ServiceName:    conf.Telemetry.Metrics.CommonTags.ServiceName,
+			ServiceVersion: conf.Telemetry.Metrics.CommonTags.ServiceVersion,
+			Environment:    conf.Telemetry.Metrics.CommonTags.Environment,
+		},
+		LatencyBuckets: []float64{0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0},
+	}
+
+	metricsCollector, err := metrics.NewPrometheus(metrics.PrometheusParams{
+		Config: metricsConfig,
+		Logger: kratosLogger,
+	})
+	if err != nil {
+		prodLogger.Fatal("Failed to initialize metrics", zap.Error(err))
+	}
+	prodLogger.Info("Metrics initialized successfully")
+
+	// Initialize metrics middleware
+	metricsMiddleware := middleware.NewMetricsMiddleware(metricsCollector, kratosLogger)
+
 	// Initialize sensor gateway (data layer)
 	sensorGateway, cleanup, err := gateways.NewSensorGateway(gateways.SensorGatewayParams{
-		Config: &conf.Data,
-		Clock:  clock,
-		Logger: kratosLogger,
+		Config:  &conf.Data,
+		Clock:   clock,
+		Logger:  kratosLogger,
+		Metrics: metricsCollector,
 	})
 	if err != nil {
 		prodLogger.Fatal("Failed to initialize sensor gateway", zap.Error(err))
@@ -207,12 +251,13 @@ func main() {
 	})
 	prodLogger.Info("Service layer initialized successfully")
 
-	// Initialize servers
+	// Initialize servers with metrics middleware
 	grpcServer := grpc.NewServer(
 		grpc.Address(conf.Server.GRPC.Addr),
 		grpc.Middleware(
 			recovery.Recovery(),
 			tracing.Server(),
+			metricsMiddleware.Server(),
 		),
 	)
 	prodLogger.Info("gRPC server initialized", zap.String("address", conf.Server.GRPC.Addr))
@@ -222,12 +267,13 @@ func main() {
 		http.Middleware(
 			recovery.Recovery(),
 			tracing.Server(),
+			metricsMiddleware.Server(),
 		),
 	)
 	prodLogger.Info("HTTP server initialized", zap.String("address", conf.Server.HTTP.Addr))
 
-	// Register services
-	handlers.RegisterServices(grpcServer, httpServer, sensorService, healthService, kratosLogger)
+	// Register services with metrics endpoint
+	handlers.RegisterServices(grpcServer, httpServer, sensorService, healthService, metricsCollector, kratosLogger)
 
 	app := newApp(kratosLogger, grpcServer, httpServer)
 	prodLogger.Info("Application created successfully",

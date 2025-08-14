@@ -8,16 +8,16 @@ environment: development
 
 server:
   http:
-    addr: 0.0.0.0:18080
+    addr: 0.0.0.0:8000
     timeout: 1
   grpc:
-    addr: 0.0.0.0:19090
+    addr: 0.0.0.0:9000
     timeout: 1
 
 data:
   database:
     driver: postgres
-    # source: # Should be provided via DATA_DATABASE_SOURCE environment variable
+    source: postgres://gridtelemetry_service:W3DPrudeD3aWvIE4PWotOVWv@postgres:5432/gridtelemetry?sslmode=require
     max_idle_conns: 10
     max_open_conns: 100
     max_lifetime: 3600
@@ -34,6 +34,16 @@ telemetry:
         topic: gridtelemetry-logs
         async: true
         compression: gzip
+  
+  metrics:
+    enabled: true
+    namespace: "gridtelemetry"
+    subsystem: "service"
+    endpoint: "/metrics"
+    common_tags:
+      service_name: "gridtelemetry-service"
+      service_version: "v1.0.0"
+      environment: "development"
 
 health:
   checks:

@@ -1,0 +1,507 @@
+{
+  "id": null,
+  "uid": "gridtelemetry-comprehensive",
+  "title": "GridTelemetry Comprehensive Monitoring",
+  "tags": ["gridtelemetry", "observability", "microservices"],
+  "style": "dark",
+  "timezone": "browser",
+  "refresh": "30s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "percentile",
+        "type": "custom",
+        "label": "Percentile",
+        "query": "50,90,95,99",
+        "current": {
+          "value": "95",
+          "text": "95th"
+        },
+        "options": [
+          {"text": "50th", "value": "50", "selected": false},
+          {"text": "90th", "value": "90", "selected": false},
+          {"text": "95th", "value": "95", "selected": true},
+          {"text": "99th", "value": "99", "selected": false}
+        ],
+        "includeAll": false,
+        "multi": false
+      },
+      {
+        "name": "instance",
+        "type": "query",
+        "label": "Instance",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus-uid"
+        },
+        "query": "label_values(gridtelemetry_service_requests_total, instance)",
+        "refresh": 1,
+        "includeAll": true,
+        "multi": true,
+        "current": {
+          "value": "$__all",
+          "text": "All"
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Service Health Overview",
+      "type": "row",
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 0},
+      "collapsed": false
+    },
+    {
+      "id": 2,
+      "title": "Service Status",
+      "type": "stat",
+      "targets": [
+        {
+          "expr": "gridtelemetry_service_service_healthy{instance=~\"$instance\"}",
+          "refId": "A",
+          "datasource": {"type": "prometheus", "uid": "prometheus-uid"},
+          "legendFormat": "{{instance}}"
+        }
+      ],
+      "gridPos": {"h": 4, "w": 6, "x": 0, "y": 1},
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "thresholds"},
+          "mappings": [
+            {"options": {"0": {"color": "red", "text": "Down"}}, "type": "value"},
+            {"options": {"1": {"color": "green", "text": "Up"}}, "type": "value"}
+          ],
+          "thresholds": {
+            "steps": [
+              {"color": "red", "value": null},
+              {"color": "green", "value": 1}
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "Active Sensors",
+      "type": "stat",
+      "targets": [
+        {
+          "expr": "gridtelemetry_service_active_sensors{instance=~\"$instance\"}",
+          "refId": "A",
+          "datasource": {"type": "prometheus", "uid": "prometheus-uid"}
+        }
+      ],
+      "gridPos": {"h": 4, "w": 6, "x": 6, "y": 1},
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name"
+      }
+    },
+    {
+      "id": 4,
+      "title": "Request Rate (req/sec)",
+      "type": "stat",
+      "targets": [
+        {
+          "expr": "rate(gridtelemetry_service_requests_total{instance=~\"$instance\"}[5m])",
+          "refId": "A",
+          "datasource": {"type": "prometheus", "uid": "prometheus-uid"}
+        }
+      ],
+      "gridPos": {"h": 4, "w": 6, "x": 12, "y": 1},
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name"
+      }
+    },
+    {
+      "id": 5,
+      "title": "Error Rate (%)",
+      "type": "stat",
+      "targets": [
+        {
+          "expr": "rate(gridtelemetry_service_errors_total{instance=~\"$instance\"}[5m]) / rate(gridtelemetry_service_requests_total{instance=~\"$instance\"}[5m]) * 100",
+          "refId": "A",
+          "datasource": {"type": "prometheus", "uid": "prometheus-uid"}
+        }
+      ],
+      "gridPos": {"h": 4, "w": 6, "x": 18, "y": 1},
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": {"mode": "thresholds"},
+          "thresholds": {
+            "steps": [
+              {"color": "green", "value": null},
+              {"color": "yellow", "value": 1},
+              {"color": "red", "value": 5}
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 6,
+      "title": "HTTP/gRPC Performance",
+      "type": "row",
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 5},
+      "collapsed": false
+    },
+    {
+      "id": 7,
+      "title": "Request Rate by Endpoint",
+      "type": "graph",
+      "targets": [
+        {
+          "expr": "rate(gridtelemetry_service_requests_total{instance=~\"$instance\"}[5m])",
+          "refId": "A",
+          "datasource": {"type": "prometheus", "uid": "prometheus-uid"},
+          "legendFormat": "{{method}} {{endpoint}}"
+        }
+      ],
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 6},
+      "yAxes": [
+        {
+          "label": "Requests/sec",
+          "show": true
+        },
+        {
+          "show": true
+        }
+      ],
+      "xAxis": {
+        "show": true
+      },
+      "legend": {
+        "show": true,
+        "values": false,
+        "min": false,
+        "max": false,
+        "current": false,
+        "total": false,
+        "avg": false
+      }
+    },
+    {
+      "id": 8,
+      "title": "Response Time Distribution",
+      "type": "graph",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.$percentile, rate(gridtelemetry_service_request_duration_seconds_bucket{instance=~\"$instance\"}[5m]))",
+          "refId": "A",
+          "datasource": {"type": "prometheus", "uid": "prometheus-uid"},
+          "legendFormat": "{{method}} {{endpoint}} p$percentile"
+        }
+      ],
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 6},
+      "yAxes": [
+        {
+          "label": "Response Time (seconds)",
+          "show": true,
+          "logBase": 1
+        },
+        {
+          "show": true
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Database Performance",
+      "type": "row",
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 14},
+      "collapsed": false
+    },
+    {
+      "id": 10,
+      "title": "Database Query Rate",
+      "type": "graph",
+      "targets": [
+        {
+          "expr": "rate(gridtelemetry_service_db_queries_total{instance=~\"$instance\"}[5m])",
+          "refId": "A",
+          "datasource": {"type": "prometheus", "uid": "prometheus-uid"},
+          "legendFormat": "{{operation}} {{table}} ({{status}})"
+        }
+      ],
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 15},
+      "yAxes": [
+        {
+          "label": "Queries/sec",
+          "show": true
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "title": "Database Query Duration",
+      "type": "graph",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.$percentile, rate(gridtelemetry_service_db_query_duration_seconds_bucket{instance=~\"$instance\"}[5m]))",
+          "refId": "A",
+          "datasource": {"type": "prometheus", "uid": "prometheus-uid"},
+          "legendFormat": "{{operation}} {{table}} p$percentile"
+        }
+      ],
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 15},
+      "yAxes": [
+        {
+          "label": "Query Duration (seconds)",
+          "show": true
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "title": "System Metrics",
+      "type": "row",
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 23},
+      "collapsed": false
+    },
+    {
+      "id": 13,
+      "title": "Goroutines",
+      "type": "graph",
+      "targets": [
+        {
+          "expr": "gridtelemetry_service_goroutines{instance=~\"$instance\"}",
+          "refId": "A",
+          "datasource": {"type": "prometheus", "uid": "prometheus-uid"},
+          "legendFormat": "{{instance}}"
+        }
+      ],
+      "gridPos": {"h": 8, "w": 8, "x": 0, "y": 24},
+      "yAxes": [
+        {
+          "label": "Count",
+          "show": true
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "title": "Memory Usage",
+      "type": "graph",
+      "targets": [
+        {
+          "expr": "gridtelemetry_service_memory_usage_bytes{instance=~\"$instance\"} / 1024 / 1024",
+          "refId": "A",
+          "datasource": {"type": "prometheus", "uid": "prometheus-uid"},
+          "legendFormat": "{{instance}} Memory (MB)"
+        }
+      ],
+      "gridPos": {"h": 8, "w": 8, "x": 8, "y": 24},
+      "yAxes": [
+        {
+          "label": "Memory (MB)",
+          "show": true
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "title": "CPU Usage",
+      "type": "graph",
+      "targets": [
+        {
+          "expr": "rate(node_cpu_seconds_total{mode!=\"idle\", instance=~\"node-exporter:9100\"}[5m]) * 100",
+          "refId": "A",
+          "datasource": {"type": "prometheus", "uid": "prometheus-uid"},
+          "legendFormat": "{{mode}}"
+        }
+      ],
+      "gridPos": {"h": 8, "w": 8, "x": 16, "y": 24},
+      "yAxes": [
+        {
+          "label": "CPU Usage (%)",
+          "show": true,
+          "max": 100
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "title": "Host Metrics",
+      "type": "row",
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 32},
+      "collapsed": false
+    },
+    {
+      "id": 17,
+      "title": "Disk Usage",
+      "type": "graph",
+      "targets": [
+        {
+          "expr": "(1 - node_filesystem_avail_bytes{fstype!=\"tmpfs\", instance=~\"node-exporter:9100\"} / node_filesystem_size_bytes{fstype!=\"tmpfs\", instance=~\"node-exporter:9100\"}) * 100",
+          "refId": "A",
+          "datasource": {"type": "prometheus", "uid": "prometheus-uid"},
+          "legendFormat": "{{mountpoint}}"
+        }
+      ],
+      "gridPos": {"h": 8, "w": 8, "x": 0, "y": 33},
+      "yAxes": [
+        {
+          "label": "Usage (%)",
+          "show": true,
+          "max": 100
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "title": "Network I/O",
+      "type": "graph",
+      "targets": [
+        {
+          "expr": "rate(node_network_receive_bytes_total{instance=~\"node-exporter:9100\"}[5m]) / 1024",
+          "refId": "A",
+          "datasource": {"type": "prometheus", "uid": "prometheus-uid"},
+          "legendFormat": "{{device}} RX (KB/s)"
+        },
+        {
+          "expr": "rate(node_network_transmit_bytes_total{instance=~\"node-exporter:9100\"}[5m]) / 1024",
+          "refId": "B",
+          "datasource": {"type": "prometheus", "uid": "prometheus-uid"},
+          "legendFormat": "{{device}} TX (KB/s)"
+        }
+      ],
+      "gridPos": {"h": 8, "w": 8, "x": 8, "y": 33},
+      "yAxes": [
+        {
+          "label": "KB/s",
+          "show": true
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "title": "Load Average",
+      "type": "graph",
+      "targets": [
+        {
+          "expr": "node_load1{instance=~\"node-exporter:9100\"}",
+          "refId": "A",
+          "datasource": {"type": "prometheus", "uid": "prometheus-uid"},
+          "legendFormat": "1m"
+        },
+        {
+          "expr": "node_load5{instance=~\"node-exporter:9100\"}",
+          "refId": "B",
+          "datasource": {"type": "prometheus", "uid": "prometheus-uid"},
+          "legendFormat": "5m"
+        },
+        {
+          "expr": "node_load15{instance=~\"node-exporter:9100\"}",
+          "refId": "C",
+          "datasource": {"type": "prometheus", "uid": "prometheus-uid"},
+          "legendFormat": "15m"
+        }
+      ],
+      "gridPos": {"h": 8, "w": 8, "x": 16, "y": 33},
+      "yAxes": [
+        {
+          "label": "Load",
+          "show": true
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "title": "Business Metrics",
+      "type": "row",
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 41},
+      "collapsed": false
+    },
+    {
+      "id": 21,
+      "title": "Sensor Operations",
+      "type": "graph",
+      "targets": [
+        {
+          "expr": "rate(gridtelemetry_service_sensor_operations_total{instance=~\"$instance\"}[5m])",
+          "refId": "A",
+          "datasource": {"type": "prometheus", "uid": "prometheus-uid"},
+          "legendFormat": "{{operation}} ({{status}})"
+        }
+      ],
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 42},
+      "yAxes": [
+        {
+          "label": "Operations/sec",
+          "show": true
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "title": "Error Analysis",
+      "type": "graph",
+      "targets": [
+        {
+          "expr": "rate(gridtelemetry_service_errors_total{instance=~\"$instance\"}[5m])",
+          "refId": "A",
+          "datasource": {"type": "prometheus", "uid": "prometheus-uid"},
+          "legendFormat": "{{method}} {{endpoint}} ({{error_type}})"
+        }
+      ],
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 42},
+      "yAxes": [
+        {
+          "label": "Errors/sec",
+          "show": true
+        }
+      ]
+    }
+  ],
+  "schemaVersion": 27,
+  "version": 1,
+  "links": []
+}

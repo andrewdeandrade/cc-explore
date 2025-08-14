@@ -6,6 +6,7 @@ import (
 	"github.com/go-kratos/kratos/v2/transport/http"
 
 	pb "github.com/andrewdeandrade/gridtelemetry/api/v1/proto"
+	"github.com/andrewdeandrade/gridtelemetry/internal/common/metrics"
 	grpchealth "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/handlers/grpc/health"
 	grpcsensor "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/handlers/grpc/sensor"
 	httphandlers "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/handlers/http"
@@ -17,6 +18,7 @@ func RegisterServices(
 	httpServer *http.Server,
 	sensorService *grpcsensor.SensorService,
 	healthService *grpchealth.HealthService,
+	metricsCollector metrics.Metrics,
 	logger log.Logger,
 ) {
 	helper := log.NewHelper(logger)
@@ -28,5 +30,8 @@ func RegisterServices(
 
 	// Register basic HTTP routes
 	httphandlers.RegisterHTTPRoutes(httpServer, sensorService, healthService)
-	helper.Info("HTTP routes registered successfully")
+
+	// Register metrics endpoint
+	httpServer.Handle("/metrics", metricsCollector.HTTPHandler())
+	helper.Info("HTTP routes and metrics endpoint registered successfully")
 }

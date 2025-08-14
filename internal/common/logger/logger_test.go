@@ -150,8 +150,14 @@ func TestSetGlobalLogger(t *testing.T) {
 			logger, err := NewBootstrapLogger()
 			require.NoError(t, err)
 			loggers[i] = logger
-			defer func(l *zap.Logger) { _ = l.Sync() }(logger)
 		}
+
+		// Defer cleanup for all loggers after creation
+		defer func() {
+			for _, logger := range loggers {
+				_ = logger.Sync()
+			}
+		}()
 
 		bootstrapLogger, err := NewBootstrapLogger()
 		require.NoError(t, err)

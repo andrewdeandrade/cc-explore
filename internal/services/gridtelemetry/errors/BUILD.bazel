@@ -8,6 +8,7 @@ go_library(
     ],
     importpath = "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/errors",
     visibility = [
+        "//internal/common:__subpackages__",
         "//internal/data:__pkg__",
         "//internal/service:__pkg__",
         "//internal/services/gridtelemetry:__subpackages__",

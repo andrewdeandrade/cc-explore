@@ -6,10 +6,8 @@ import (
 	"strings"
 
 	"github.com/jonboulle/clockwork"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	pb "github.com/andrewdeandrade/gridtelemetry/api/v1/proto"
-	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/entities/sensor"
 	griderrors "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/errors"
 )
 
@@ -18,34 +16,6 @@ type contextKey string
 
 // requestIDContextKey is the key for request ID in context
 const requestIDContextKey contextKey = "request_id"
-
-// convertSensorToProto converts business sensor to protobuf sensor
-func convertSensorToProto(sensorEntity *sensor.Sensor) *pb.Sensor {
-	pbSensor := &pb.Sensor{
-		Id:              sensorEntity.ID,
-		Name:            sensorEntity.Name,
-		Description:     sensorEntity.Description,
-		Type:            pb.SensorType(sensorEntity.Type),
-		Status:          pb.SensorStatus(sensorEntity.Status),
-		CreatedAt:       timestamppb.New(sensorEntity.CreatedAt),
-		UpdatedAt:       timestamppb.New(sensorEntity.UpdatedAt),
-		LastSeen:        timestamppb.New(sensorEntity.LastSeen),
-		Metadata:        sensorEntity.Metadata,
-		BatteryLevel:    sensorEntity.BatteryLevel,
-		FirmwareVersion: sensorEntity.FirmwareVersion,
-		OwnerId:         sensorEntity.OwnerID,
-	}
-
-	if sensorEntity.Location != nil {
-		pbSensor.Location = &pb.Coordinates{
-			Latitude:  sensorEntity.Location.Latitude,
-			Longitude: sensorEntity.Location.Longitude,
-			Altitude:  sensorEntity.Location.Altitude,
-		}
-	}
-
-	return pbSensor
-}
 
 // ConvertErrorToResponse converts business error to protobuf error response
 func ConvertErrorToResponse(err error, clock clockwork.Clock) *pb.ErrorResponse {
@@ -140,45 +110,4 @@ func contains(str string, substrings ...string) bool {
 		}
 	}
 	return false
-}
-
-// convertStatusesToBiz converts protobuf statuses to business statuses
-func convertStatusesToBiz(statuses []pb.SensorStatus) []sensor.SensorStatus {
-	if len(statuses) == 0 {
-		return nil
-	}
-
-	result := make([]sensor.SensorStatus, len(statuses))
-	for i, status := range statuses {
-		result[i] = sensor.SensorStatus(status)
-	}
-	return result
-}
-
-// convertTypesToBiz converts protobuf types to business types
-func convertTypesToBiz(sensorTypes []pb.SensorType) []sensor.SensorType {
-	if len(sensorTypes) == 0 {
-		return nil
-	}
-
-	result := make([]sensor.SensorType, len(sensorTypes))
-	for i, sensorType := range sensorTypes {
-		result[i] = sensor.SensorType(sensorType)
-	}
-	return result
-}
-
-// Helper functions for pointer conversion
-func stringPointer(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
-}
-
-func float64Pointer(f float64) *float64 {
-	if f == 0 {
-		return nil
-	}
-	return &f
 }

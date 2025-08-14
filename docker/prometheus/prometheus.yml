@@ -10,7 +10,7 @@ scrape_configs:
   # GridTelemetry service metrics
   - job_name: 'gridtelemetry-service'
     static_configs:
-      - targets: ['gridtelemetry-service:9000']
+      - targets: ['gridtelemetry-service:8000']
     metrics_path: '/metrics'
     scrape_interval: 10s
     scrape_timeout: 10s
@@ -26,6 +26,13 @@ scrape_configs:
       - targets: ['kafka:9092']
     metrics_path: '/metrics'
     scrape_interval: 30s
+
+  # Node exporter for host metrics
+  - job_name: 'node-exporter'
+    static_configs:
+      - targets: ['node-exporter:9100']
+    metrics_path: '/metrics'
+    scrape_interval: 15s
 
   # Future exporters (commented out until added)
   # - job_name: 'postgres'

@@ -39,7 +39,7 @@ WORKDIR /app
 COPY --from=builder /app/gridtelemetry-service .
 
 # Copy configs (if needed for defaults)
-COPY configs/ ./configs/
+COPY internal/services/gridtelemetry/config/ ./internal/services/gridtelemetry/config/
 
 # Change ownership
 RUN chown -R appuser:appgroup /app
@@ -55,4 +55,4 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
     CMD grpc_health_probe -addr=:9000 || exit 1
 
 # Run the service
-CMD ["./gridtelemetry-service", "-conf", "configs/docker.yaml"]
+CMD ["./gridtelemetry-service"]

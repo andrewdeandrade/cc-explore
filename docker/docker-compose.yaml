@@ -76,6 +76,25 @@ services:
     networks:
       - gridtelemetry
 
+  node-exporter:
+    image: prom/node-exporter:v1.6.1
+    container_name: gridtelemetry-node-exporter
+    restart: unless-stopped
+    ports:
+      - "9100:9100"
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    command:
+      - '--path.procfs=/host/proc'
+      - '--path.rootfs=/rootfs'
+      - '--path.sysfs=/host/sys'
+      - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
+      - '--no-collector.powersupplyclass'
+    networks:
+      - gridtelemetry
+
   jaeger:
     image: jaegertracing/all-in-one:1.49
     container_name: gridtelemetry-jaeger
@@ -157,7 +176,7 @@ services:
   gridtelemetry-service:
     build:
       context: ..
-      dockerfile: docker/Dockerfile  # Use the real service Dockerfile
+      dockerfile: docker/Dockerfile
     container_name: gridtelemetry-service
     env_file:
       - ../.env.gridtelemetry

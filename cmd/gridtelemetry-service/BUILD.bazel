@@ -9,6 +9,8 @@ go_library(
     visibility = ["//visibility:private"],
     deps = [
         "//internal/common/logger",
+        "//internal/common/metrics",
+        "//internal/common/middleware",
         "//internal/services/gridtelemetry/controllers/sensor",
         "//internal/services/gridtelemetry/gateways",
         "//internal/services/gridtelemetry/handlers",

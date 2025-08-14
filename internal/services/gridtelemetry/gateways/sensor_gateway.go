@@ -12,9 +12,14 @@ import (
 	"github.com/jonboulle/clockwork"
 	_ "github.com/lib/pq"
 
+	"github.com/andrewdeandrade/gridtelemetry/internal/common/metrics"
 	sensorcontroller "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/controllers/sensor"
 	sensorentity "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/entities/sensor"
 	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/errors"
+)
+
+const (
+	errorStatus = "error"
 )
 
 const (
@@ -43,49 +48,52 @@ func truncateString(s string, maxLen int) string {
 
 // SensorGateway implements the sensor repository interface with direct database access
 type SensorGateway struct {
-	db    *sql.DB
-	clock clockwork.Clock
-	log   *log.Helper
+	db      *sql.DB
+	clock   clockwork.Clock
+	log     *log.Helper
+	metrics metrics.Metrics
 }
 
 // SensorGatewayParams holds the parameters for creating a new SensorGateway
 type SensorGatewayParams struct {
-	Config *Config
-	Clock  clockwork.Clock
-	Logger log.Logger
+	Config  *Config
+	Clock   clockwork.Clock
+	Logger  log.Logger
+	Metrics metrics.Metrics
 }
 
 // NewSensorGateway creates a new sensor gateway with database connection
-func NewSensorGateway(p SensorGatewayParams) (sensorcontroller.SensorGateway, func(), error) {
-	c := p.Config
-	clock := p.Clock
-	logger := p.Logger
+func NewSensorGateway(params SensorGatewayParams) (sensorcontroller.SensorGateway, func(), error) {
+	config := params.Config
+	clock := params.Clock
+	logger := params.Logger
+	metricsCollector := params.Metrics
 	helper := log.NewHelper(logger)
 
 	// Log database configuration details with non-sensitive information
-	if c != nil {
+	if config != nil {
 		// Sanitize the database source for logging
 		sanitizedSource := "[EMPTY]"
-		if c.Database.Source != "" {
+		if config.Database.Source != "" {
 			// Show just the length and schema for debugging
-			prefix := c.Database.Source
+			prefix := config.Database.Source
 			if len(prefix) > 20 {
 				prefix = prefix[:20] + "..."
 			}
 			sanitizedSource = fmt.Sprintf("[LENGTH:%d,STARTS_WITH:%s]",
-				len(c.Database.Source),
+				len(config.Database.Source),
 				prefix)
 		}
 
 		helper.Infow("Database configuration loaded successfully",
-			"driver", c.Database.Driver,
+			"driver", config.Database.Driver,
 			"source", sanitizedSource,
-			"max_idle_conns", c.Database.MaxIdleConns,
-			"max_open_conns", c.Database.MaxOpenConns)
+			"max_idle_conns", config.Database.MaxIdleConns,
+			"max_open_conns", config.Database.MaxOpenConns)
 	}
 
 	// Validate database configuration
-	if c.Database.Source == "" {
+	if config.Database.Source == "" {
 		helper.Errorf("Database source is empty - MUST be provided via environment variables")
 		helper.Errorf("Set DATA_DATABASE_SOURCE environment variable")
 		return nil, nil, fmt.Errorf("database source is required but not provided - check environment variables")
@@ -93,31 +101,31 @@ func NewSensorGateway(p SensorGatewayParams) (sensorcontroller.SensorGateway, fu
 
 	// Debug: Log the exact database configuration being used
 	helper.Errorw("DEBUG: NewSensorGateway called with configuration",
-		"driver", c.Database.Driver,
-		"source_length", len(c.Database.Source),
-		"source_empty", c.Database.Source == "",
-		"source_starts_with_postgres", strings.HasPrefix(c.Database.Source, "postgres://"),
-		"source_preview", truncateString(c.Database.Source, dbSourcePreviewLength))
+		"driver", config.Database.Driver,
+		"source_length", len(config.Database.Source),
+		"source_empty", config.Database.Source == "",
+		"source_starts_with_postgres", strings.HasPrefix(config.Database.Source, "postgres://"),
+		"source_preview", truncateString(config.Database.Source, dbSourcePreviewLength))
 
 	// Debug: Log right before sql.Open
-	helper.Errorf("DEBUG: About to call sql.Open with source: %s", truncateString(c.Database.Source, dbSourceDebugPreviewLength))
+	helper.Errorf("DEBUG: About to call sql.Open with source: %s", truncateString(config.Database.Source, dbSourceDebugPreviewLength))
 
 	// Open database connection
-	db, err := sql.Open(c.Database.Driver, c.Database.Source)
+	db, err := sql.Open(config.Database.Driver, config.Database.Source)
 	if err != nil {
 		helper.Errorf("failed to open database: %v", err)
 		return nil, nil, err
 	}
 
 	// Configure connection pool
-	if c.Database.MaxIdleConns > 0 {
-		db.SetMaxIdleConns(int(c.Database.MaxIdleConns))
+	if config.Database.MaxIdleConns > 0 {
+		db.SetMaxIdleConns(int(config.Database.MaxIdleConns))
 	}
-	if c.Database.MaxOpenConns > 0 {
-		db.SetMaxOpenConns(int(c.Database.MaxOpenConns))
+	if config.Database.MaxOpenConns > 0 {
+		db.SetMaxOpenConns(int(config.Database.MaxOpenConns))
 	}
-	if c.Database.MaxLifetime > 0 {
-		db.SetConnMaxLifetime(time.Duration(c.Database.MaxLifetime) * time.Second)
+	if config.Database.MaxLifetime > 0 {
+		db.SetConnMaxLifetime(time.Duration(config.Database.MaxLifetime) * time.Second)
 	}
 
 	// Test the connection
@@ -130,16 +138,17 @@ func NewSensorGateway(p SensorGatewayParams) (sensorcontroller.SensorGateway, fu
 	}
 
 	helper.Infow("Database connection established successfully",
-		"driver", c.Database.Driver,
-		"max_idle_conns", c.Database.MaxIdleConns,
-		"max_open_conns", c.Database.MaxOpenConns,
-		"max_lifetime_seconds", c.Database.MaxLifetime)
+		"driver", config.Database.Driver,
+		"max_idle_conns", config.Database.MaxIdleConns,
+		"max_open_conns", config.Database.MaxOpenConns,
+		"max_lifetime_seconds", config.Database.MaxLifetime)
 
 	// Create sensor gateway
 	gateway := &SensorGateway{
-		db:    db,
-		clock: clock,
-		log:   helper,
+		db:      db,
+		clock:   clock,
+		log:     helper,
+		metrics: metricsCollector,
 	}
 
 	helper.Info("Sensor gateway initialized successfully")
@@ -161,6 +170,8 @@ func NewSensorGateway(p SensorGatewayParams) (sensorcontroller.SensorGateway, fu
 
 // CreateSensor creates a new sensor in the database
 func (g *SensorGateway) CreateSensor(ctx context.Context, sensor *sensorentity.Sensor) (*sensorentity.Sensor, error) {
+	startTime := g.clock.Now()
+
 	// Generate UUIDv7
 	sensor.ID = uuid.NewString()
 
@@ -187,17 +198,27 @@ func (g *SensorGateway) CreateSensor(ctx context.Context, sensor *sensorentity.S
 		metadataJSON, sensor.BatteryLevel, sensor.FirmwareVersion, sensor.OwnerID,
 	).Scan(&sensor.CreatedAt, &sensor.UpdatedAt, &sensor.LastSeen)
 
+	// Record metrics
+	duration := g.clock.Since(startTime).Seconds()
+	status := "success"
 	if err != nil {
+		status = errorStatus
 		g.log.WithContext(ctx).Errorf("failed to create sensor: %v", err)
+		g.metrics.IncrementDBQueries("insert", "sensors", status)
+		g.metrics.ObserveDBQueryDuration("insert", "sensors", duration)
 		return nil, err
 	}
 
+	g.metrics.IncrementDBQueries("insert", "sensors", status)
+	g.metrics.ObserveDBQueryDuration("insert", "sensors", duration)
 	g.log.WithContext(ctx).Infow("sensor created", "id", sensor.ID, "name", sensor.Name)
 	return sensor, nil
 }
 
 // GetSensor retrieves a sensor by ID
 func (g *SensorGateway) GetSensor(ctx context.Context, id string) (*sensorentity.Sensor, error) {
+	startTime := g.clock.Now()
+
 	query := `
 		SELECT id, name, description, type, status,
 			   latitude, longitude, altitude,
@@ -221,14 +242,27 @@ func (g *SensorGateway) GetSensor(ctx context.Context, id string) (*sensorentity
 		&metadataJSON, &sensor.BatteryLevel, &firmwareVersion, &sensor.OwnerID,
 	)
 
+	// Record metrics
+	duration := g.clock.Since(startTime).Seconds()
+	status := "success"
+
 	if err != nil {
+		status = errorStatus
 		if err == sql.ErrNoRows {
+			status = "not_found"
 			g.log.WithContext(ctx).Warnw("sensor not found", "id", id)
+			g.metrics.IncrementDBQueries("select", "sensors", status)
+			g.metrics.ObserveDBQueryDuration("select", "sensors", duration)
 			return nil, errors.ErrSensorNotFound
 		}
 		g.log.WithContext(ctx).Errorf("failed to get sensor: %v", err)
+		g.metrics.IncrementDBQueries("select", "sensors", status)
+		g.metrics.ObserveDBQueryDuration("select", "sensors", duration)
 		return nil, err
 	}
+
+	g.metrics.IncrementDBQueries("select", "sensors", status)
+	g.metrics.ObserveDBQueryDuration("select", "sensors", duration)
 
 	sensor.Type = stringToSensorType(typeStr)
 	sensor.Status = stringToSensorStatus(statusStr)

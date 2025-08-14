@@ -50,20 +50,20 @@ type HealthServiceParams struct {
 	Logger log.Logger
 }
 
-func NewHealthService(p HealthServiceParams) *HealthService {
-	helper := log.NewHelper(p.Logger)
+func NewHealthService(params HealthServiceParams) *HealthService {
+	helper := log.NewHelper(params.Logger)
 	service := &HealthService{
 		log:       helper,
-		clock:     p.Clock,
-		startTime: p.Clock.Now(),
+		clock:     params.Clock,
+		startTime: params.Clock.Now(),
 		version:   "v1.0.0", // In production, this would come from build info
-		config:    p.Config,
+		config:    params.Config,
 	}
 
 	// Log successful initialization
 	checkCount := 0
-	if p.Config != nil {
-		checkCount = len(p.Config.Checks)
+	if params.Config != nil {
+		checkCount = len(params.Config.Checks)
 	}
 	helper.Infow("Health service initialized successfully",
 		"version", service.version,

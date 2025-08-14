@@ -10,6 +10,7 @@ go_library(
     ],
     deps = [
         "//api/v1/proto",
+        "//internal/common/metrics",
         "//internal/services/gridtelemetry/handlers/grpc/health",
         "//internal/services/gridtelemetry/handlers/grpc/sensor",
         "//internal/services/gridtelemetry/handlers/http",
