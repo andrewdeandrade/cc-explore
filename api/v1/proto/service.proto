@@ -4,7 +4,6 @@ package gridtelemetry.v1;
 
 option go_package = "github.com/andrewdeandrade/gridtelemetry/api/v1/proto";
 
-import "google/protobuf/empty.proto";
 import "api/v1/proto/sensor.proto";
 import "api/v1/proto/common.proto";
 

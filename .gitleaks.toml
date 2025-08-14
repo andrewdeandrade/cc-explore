@@ -51,4 +51,5 @@ regexes = [
     '''postgres://user:pass@localhost:5432/db''',
     '''postgres://gridtelemetry:gridtelemetry@postgres:5432/gridtelemetry''',
     '''postgres://gridtelemetry:changeme@.*''',
+    '''postgres://test:test@localhost:5432/test''',
 ]

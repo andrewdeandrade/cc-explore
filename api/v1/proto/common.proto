@@ -4,8 +4,6 @@ package gridtelemetry.v1;
 
 option go_package = "github.com/andrewdeandrade/gridtelemetry/api/v1/proto";
 
-import "google/protobuf/timestamp.proto";
-
 // Coordinates represents GPS coordinates with spatial indexing support
 message Coordinates {
   double latitude = 1;   // Valid range: -90.0 to 90.0

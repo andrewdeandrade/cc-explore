@@ -42,19 +42,28 @@ go_deps.module_override(
     patches = ["//patches:kratos-metadata-build.patch"],
     path = "github.com/go-kratos/kratos/v2",
 )
+
+# IMPORTANT: These dependencies must remain in use_repo to prevent build failures.
+# Dependencies marked as direct in go.mod require section are needed by source code:
+# - com_github_jonboulle_clockwork: Used directly in main.go, sensor handlers, and other components
+# - com_github_prometheus_client_golang: Used directly in metrics.go for Prometheus metrics
+# - com_github_segmentio_kafka_go: Used directly in kafka_writer.go for Kafka logging
+#
+# If 'bazel mod tidy' removes any of these, they must be manually re-added.
+# Root cause: bazel mod tidy uses go.mod indirect/direct marking, not source code analysis.
 use_repo(
     go_deps,
     "com_github_bazelbuild_buildtools",
     "com_github_go_kratos_kratos_v2",
     "com_github_golangci_golangci_lint",
     "com_github_google_uuid",
-    "com_github_jonboulle_clockwork",
+    "com_github_jonboulle_clockwork",  # REQUIRED: Direct dependency - used in main.go and handlers
     "com_github_lib_pq",
     "com_github_msoap_go_carpet",
     "com_github_orlangure_gocovsh",
-    "com_github_prometheus_client_golang",
+    "com_github_prometheus_client_golang",  # REQUIRED: Direct dependency - used in metrics.go
     "com_github_securego_gosec_v2",
-    "com_github_segmentio_kafka_go",
+    "com_github_segmentio_kafka_go",  # REQUIRED: Direct dependency - used in kafka_writer.go
     "com_github_stretchr_testify",
     "org_golang_google_grpc",
     "org_golang_google_protobuf",

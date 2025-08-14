@@ -2,9 +2,7 @@ load("@rules_go//go:def.bzl", "go_library")
 
 go_library(
     name = "gateways",
-    srcs = [
-        "sensor_gateway.go",
-    ],
+    srcs = ["sensor_gateway.go"],
     importpath = "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/gateways",
     visibility = [
         "//cmd/gridtelemetry-service:__pkg__",
