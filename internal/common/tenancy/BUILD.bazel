@@ -1,4 +1,4 @@
-load("@rules_go//go:def.bzl", "go_library")
+load("@rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
     name = "tenancy",
@@ -16,5 +16,45 @@ go_library(
         "@io_opentelemetry_go_otel//baggage",
         "@io_opentelemetry_go_otel//propagation",
         "@org_golang_google_grpc//metadata",
+    ],
+)
+
+go_test(
+    name = "tenancy_context_test",
+    srcs = ["tenancy_context_test.go"],
+    embed = [":tenancy"],
+    deps = [
+        "@com_github_stretchr_testify//assert",
+        "@com_github_stretchr_testify//require",
+        "@io_opentelemetry_go_otel//baggage",
+    ],
+)
+
+go_test(
+    name = "propagation_test",
+    srcs = ["propagation_test.go"],
+    embed = [":tenancy"],
+    deps = [
+        "@com_github_stretchr_testify//assert",
+        "@com_github_stretchr_testify//require",
+        "@org_golang_google_grpc//metadata",
+    ],
+)
+
+go_test(
+    name = "test_name_validation_test",
+    srcs = ["test_name_validation_test.go"],
+    embed = [":tenancy"],
+    deps = [
+        "@com_github_stretchr_testify//assert",
+    ],
+)
+
+go_test(
+    name = "constants_and_errors_test",
+    srcs = ["constants_and_errors_test.go"],
+    embed = [":tenancy"],
+    deps = [
+        "@com_github_stretchr_testify//assert",
     ],
 )

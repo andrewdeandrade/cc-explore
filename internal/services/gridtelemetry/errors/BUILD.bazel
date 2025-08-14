@@ -1,4 +1,4 @@
-load("@rules_go//go:def.bzl", "go_library")
+load("@rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
     name = "errors",
@@ -14,4 +14,11 @@ go_library(
         "//internal/services/gridtelemetry:__subpackages__",
         "//internal/testutil:__subpackages__",
     ],
+)
+
+go_test(
+    name = "errors_test",
+    srcs = ["errors_test.go"],
+    embed = [":errors"],
+    deps = ["@com_github_stretchr_testify//assert"],
 )

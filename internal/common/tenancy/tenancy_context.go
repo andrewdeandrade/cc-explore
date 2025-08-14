@@ -172,5 +172,10 @@ func RequiredTenancyFromContext(ctx context.Context) (string, error) {
 		return "", err
 	}
 
-	return tenancy, ValidateTenancyRequired(tenancy)
+	err = ValidateTenancyRequired(tenancy)
+	if err != nil {
+		return "", err
+	}
+
+	return tenancy, nil
 }
