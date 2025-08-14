@@ -20,11 +20,18 @@ type SensorService struct {
 	log        *log.Helper
 }
 
-func NewSensorService(controller *sensor.SensorController, clock clockwork.Clock, logger log.Logger) *SensorService {
-	helper := log.NewHelper(logger)
+// SensorServiceParams holds the parameters for creating a new SensorService
+type SensorServiceParams struct {
+	Controller *sensor.SensorController
+	Clock      clockwork.Clock
+	Logger     log.Logger
+}
+
+func NewSensorService(p SensorServiceParams) *SensorService {
+	helper := log.NewHelper(p.Logger)
 	service := &SensorService{
-		controller: controller,
-		clock:      clock,
+		controller: p.Controller,
+		clock:      p.Clock,
 		log:        helper,
 	}
 

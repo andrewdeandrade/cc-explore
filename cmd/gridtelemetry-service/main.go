@@ -175,7 +175,11 @@ func main() {
 	prodLogger.Info("Clock initialized successfully")
 
 	// Initialize sensor gateway (data layer)
-	sensorGateway, cleanup, err := gateways.NewSensorGateway(&conf.Data, clock, kratosLogger)
+	sensorGateway, cleanup, err := gateways.NewSensorGateway(gateways.SensorGatewayParams{
+		Config: &conf.Data,
+		Clock:  clock,
+		Logger: kratosLogger,
+	})
 	if err != nil {
 		prodLogger.Fatal("Failed to initialize sensor gateway", zap.Error(err))
 	}
@@ -183,12 +187,24 @@ func main() {
 	prodLogger.Info("Sensor gateway initialized successfully")
 
 	// Initialize business layer (controllers)
-	sensorController := sensorcontroller.NewSensorController(sensorGateway, clock, kratosLogger)
+	sensorController := sensorcontroller.NewSensorController(sensorcontroller.SensorControllerParams{
+		Gateway: sensorGateway,
+		Clock:   clock,
+		Logger:  kratosLogger,
+	})
 	prodLogger.Info("Business layer initialized successfully")
 
 	// Initialize service layer
-	sensorService := sensor.NewSensorService(sensorController, clock, kratosLogger)
-	healthService := health.NewHealthService(&conf.Health, clock, kratosLogger)
+	sensorService := sensor.NewSensorService(sensor.SensorServiceParams{
+		Controller: sensorController,
+		Clock:      clock,
+		Logger:     kratosLogger,
+	})
+	healthService := health.NewHealthService(health.HealthServiceParams{
+		Config: &conf.Health,
+		Clock:  clock,
+		Logger: kratosLogger,
+	})
 	prodLogger.Info("Service layer initialized successfully")
 
 	// Initialize servers

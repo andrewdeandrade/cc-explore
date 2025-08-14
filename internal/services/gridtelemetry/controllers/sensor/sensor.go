@@ -27,12 +27,19 @@ type SensorController struct {
 	log     *log.Helper
 }
 
+// SensorControllerParams holds the parameters for creating a new SensorController
+type SensorControllerParams struct {
+	Gateway SensorGateway
+	Clock   clockwork.Clock
+	Logger  log.Logger
+}
+
 // NewSensorController creates a new sensor controller
-func NewSensorController(gateway SensorGateway, clock clockwork.Clock, logger log.Logger) *SensorController {
-	helper := log.NewHelper(logger)
+func NewSensorController(p SensorControllerParams) *SensorController {
+	helper := log.NewHelper(p.Logger)
 	uc := &SensorController{
-		gateway: gateway,
-		clock:   clock,
+		gateway: p.Gateway,
+		clock:   p.Clock,
 		log:     helper,
 	}
 

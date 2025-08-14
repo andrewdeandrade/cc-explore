@@ -48,8 +48,18 @@ type SensorGateway struct {
 	log   *log.Helper
 }
 
+// SensorGatewayParams holds the parameters for creating a new SensorGateway
+type SensorGatewayParams struct {
+	Config *Config
+	Clock  clockwork.Clock
+	Logger log.Logger
+}
+
 // NewSensorGateway creates a new sensor gateway with database connection
-func NewSensorGateway(c *Config, clock clockwork.Clock, logger log.Logger) (sensorcontroller.SensorGateway, func(), error) {
+func NewSensorGateway(p SensorGatewayParams) (sensorcontroller.SensorGateway, func(), error) {
+	c := p.Config
+	clock := p.Clock
+	logger := p.Logger
 	helper := log.NewHelper(logger)
 
 	// Log database configuration details with non-sensitive information

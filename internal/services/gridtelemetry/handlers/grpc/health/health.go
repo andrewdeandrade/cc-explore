@@ -43,20 +43,27 @@ type HealthService struct {
 	db *sql.DB // Database connection for health checks
 }
 
-func NewHealthService(config *Config, clock clockwork.Clock, logger log.Logger) *HealthService {
-	helper := log.NewHelper(logger)
+// HealthServiceParams holds the parameters for creating a new HealthService
+type HealthServiceParams struct {
+	Config *Config
+	Clock  clockwork.Clock
+	Logger log.Logger
+}
+
+func NewHealthService(p HealthServiceParams) *HealthService {
+	helper := log.NewHelper(p.Logger)
 	service := &HealthService{
 		log:       helper,
-		clock:     clock,
-		startTime: clock.Now(),
+		clock:     p.Clock,
+		startTime: p.Clock.Now(),
 		version:   "v1.0.0", // In production, this would come from build info
-		config:    config,
+		config:    p.Config,
 	}
 
 	// Log successful initialization
 	checkCount := 0
-	if config != nil {
-		checkCount = len(config.Checks)
+	if p.Config != nil {
+		checkCount = len(p.Config.Checks)
 	}
 	helper.Infow("Health service initialized successfully",
 		"version", service.version,
