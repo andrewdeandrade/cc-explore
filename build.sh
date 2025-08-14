@@ -571,10 +571,9 @@ docker_up() {
     print_status "   Search: http://localhost:16686/search"
     print_status ""
     
-    # Additional services
+    # Additional services  
     print_status "📡 Additional Services:"
-    print_status "   🔴 Redis: localhost:6379 (future use)"
-    print_status "   📊 Node Exporter: http://localhost:9100/metrics"
+    print_status "   📊 Node Exporter: http://localhost:9100/metrics (Host system metrics)"
     print_status "   🔄 Kafka UI: http://localhost:8082"
     print_status ""
     
