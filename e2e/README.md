@@ -4,22 +4,40 @@ This guide helps developers set up and work with the complete GridTelemetry deve
 
 ## 🚀 Quick Start
 
-### Start the Complete Environment
+### **⚡ Enhanced Development Workflow (Recommended)**
+
+```bash
+# 1. Start services once with credential display and auto-fix
+./build.sh docker-up
+# ✅ Shows all service URLs with actual passwords
+# ✅ Auto-fixes Grafana login issues
+# ✅ Provides clickable dashboard links
+# ✅ Ready-to-copy database connection strings
+
+# 2. Fast iterative testing (10x faster - no Docker operations)  
+./e2e/run_tests.sh test-only          # Quick test run (~10 seconds)
+./e2e/run_tests.sh test-only --verbose # Debug with detailed output
+# Edit code, re-run test-only as needed - services stay running
+```
+
+### Start the Complete Environment (Traditional)
 
 ```bash
 # From project root - starts all services in the background
 ./build.sh docker-up
 ```
 
-**Services Started:**
-- **GridTelemetry API**: `localhost:8000` (HTTP), `localhost:9000` (gRPC) *[Real service implementation]*
-- **PostgreSQL + PostGIS**: `localhost:5432` (spatial database)
-- **Kafka**: `localhost:9092` (log aggregation)
-- **Prometheus**: `localhost:9090` (metrics collection)
-- **Grafana**: `localhost:3000` (metrics visualization)
-- **Jaeger**: `localhost:16686` (distributed tracing)
-- **Kafka UI**: `localhost:8082` (message queue management)
-- **Adminer**: `localhost:8080` (database admin)
+**Services Started with Enhanced Credentials:**
+- **🔗 GridTelemetry API**: 
+  - HTTP: http://localhost:8000 (health, metrics endpoints)
+  - gRPC: localhost:9000 *[Real service implementation]*
+- **📊 Grafana**: http://localhost:3000 (admin/[password shown] with direct dashboard links)
+- **🗄️ PostgreSQL + PostGIS**: localhost:5432 (connection string provided)  
+- **🗃️ Adminer**: Pre-filled database connection URL
+- **📈 Prometheus**: Targets and service discovery links
+- **🔍 Jaeger**: Distributed tracing interface
+- **🔄 Kafka UI**: Message queue management
+- **📊 Node Exporter**: Host system metrics (CPU, memory, disk)
 
 > **Note**: The GridTelemetry service build may take several minutes on first startup due to Bazel compilation. Subsequent starts will be faster due to Docker layer caching.
 
@@ -37,13 +55,19 @@ This guide helps developers set up and work with the complete GridTelemetry deve
 ### Grafana Dashboard (Recommended)
 
 **Access:** http://localhost:3000  
-**Login:** admin / admin
+**Login:** admin / [password shown in docker-up output]
+> ✅ **Auto-Fix**: Login issues are automatically resolved during startup
 
-Grafana provides unified monitoring of all services:
-- GridTelemetry service metrics (requests, latency, errors)
+**Direct Dashboard Access:**
+- **📈 Overview Dashboard**: Direct link provided in docker-up output
+- **🔍 Comprehensive Dashboard**: Full-stack monitoring with host metrics
+
+**Unified Monitoring:**
+- GridTelemetry service metrics (requests, latency, errors) - http://localhost:8000/metrics
+- Host system metrics (CPU, memory, disk) - http://localhost:9100/metrics  
 - PostgreSQL database metrics
 - Kafka message throughput
-- System resource utilization
+- System resource utilization with percentile filtering
 
 ### Individual Monitoring Tools
 
@@ -265,22 +289,45 @@ GridTelemetry uses a **robust fake** approach for comprehensive testing:
 
 ## 🧪 End-to-End Testing
 
-### Run Complete E2E Test Suite
+### **⚡ Fast Development Testing (Recommended)**
 
 ```bash
-# Full E2E test suite (automatically manages environment)
+# Prerequisites: Services already running from ./build.sh docker-up
+./e2e/run_tests.sh test-only          # Quick test run (~10 seconds)
+./e2e/run_tests.sh test-only --verbose # Debug with detailed output
+
+# Benefits:
+# ✅ 10x faster than full E2E (no Docker startup/cleanup)
+# ✅ Perfect for iterative development
+# ✅ Health check validation before tests
+# ✅ Keeps services running between test runs
+```
+
+### Run Complete E2E Test Suite (Traditional)
+
+```bash
+# Full E2E test suite (automatically manages environment ~60+ seconds)
 ./e2e/run_tests.sh run
 
 # Verbose output for debugging test failures
 ./e2e/run_tests.sh run --verbose
+
+# Advanced options
+./e2e/run_tests.sh run --no-setup    # Skip setup (services running)
+./e2e/run_tests.sh run --no-cleanup  # Keep services running after
 ```
 
 ### Run Specific Test Categories
 
 ```bash
+# With automatic environment management
 ./e2e/run_tests.sh lifecycle    # Sensor CRUD operations
 ./e2e/run_tests.sh spatial      # PostGIS spatial queries  
 ./e2e/run_tests.sh errors       # Error handling scenarios
+
+# Fast versions (services already running)
+./e2e/run_tests.sh lifecycle --no-setup --no-cleanup
+./e2e/run_tests.sh spatial --no-setup --no-cleanup
 ```
 
 ### E2E Test Environment Management

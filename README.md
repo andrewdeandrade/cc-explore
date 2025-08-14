@@ -63,6 +63,8 @@ This project uses **Bazel** with a developer-friendly wrapper script:
 ./build.sh test              # Run all tests
 ./build.sh lint              # Run linting tools
 ./build.sh docker-build      # Build Docker image
+./build.sh docker-up         # Start services with credentials display
+./build.sh docker-down       # Stop all services
 ./build.sh validate          # Full project validation
 ./build.sh build-all         # Complete build validation with E2E tests
 ./build.sh quick-check       # Fast validation (no E2E tests)
@@ -104,16 +106,88 @@ bazel clean --expunge               # Clean all artifacts
 
 **Note**: The convenient aliases provide the same core functionality as `build.sh` but without the workflow orchestration, error handling, and tool integrations.
 
-### Development Workflow
+### Enhanced Development Workflow
 
+#### **🚀 Quick Start Development**
+```bash
+# 1. Start complete development environment with credentials
+./build.sh docker-up
+# ✅ Shows all service URLs with embedded passwords
+# ✅ Auto-fixes Grafana login issues  
+# ✅ Displays direct dashboard links
+# ✅ Ready-to-copy database connection strings
+
+# 2. Fast iterative testing (10x faster than full E2E)
+./e2e/run_tests.sh test-only          # Quick test run
+./e2e/run_tests.sh test-only --verbose # Debug failures
+```
+
+#### **📊 Instant Access to All Services**
+After `./build.sh docker-up`, you get clickable URLs with credentials:
+
+- **🔗 API**: http://localhost:8000/health, http://localhost:8000/metrics  
+- **📊 Grafana**: http://localhost:3000 (admin/[password] - auto-login ready)
+  - 📈 Overview Dashboard: Direct link provided
+  - 🔍 Comprehensive Dashboard: Direct link provided
+- **🗄️ PostgreSQL**: Connection string ready for copy-paste
+- **🗃️ Adminer**: Pre-filled database connection URL
+- **📈 Prometheus**: Targets and service discovery links
+- **🔍 Jaeger**: Distributed tracing interface
+
+#### **⚡ Fast Development Cycle**
+```bash
+# Traditional approach (slow):
+./e2e/run_tests.sh run              # ~60+ seconds (Docker startup + tests + cleanup)
+
+# Enhanced approach (fast):  
+./build.sh docker-up               # Once: Start services with credentials
+./e2e/run_tests.sh test-only       # ~10 seconds: Tests only, no Docker operations
+# Edit code, re-run test-only as needed - services stay running
+```
+
+#### **📋 Complete Validation Workflow**
 1. **Environment Setup**: Use `docs/DEVELOPER_SETUP.md` 
 2. **Secure Credentials**: `./build.sh generate-creds --create-env` (production)
 3. **Build and Test**: `./build.sh build-all` (complete validation)
-4. **Local Services**: `./build.sh docker-up`
-5. **Make Changes**: Follow `CLAUDE.md` guidelines
-6. **Quick Check**: `./build.sh quick-check` (fast feedback)
-7. **Full Validation**: `./build.sh build-all` (before committing)
-8. **Track Progress**: `./build.sh progress-report` (daily summaries)
+4. **Local Services**: `./build.sh docker-up` (enhanced credential display)
+5. **Fast Testing**: `./e2e/run_tests.sh test-only` (rapid iteration)
+6. **Make Changes**: Follow `CLAUDE.md` guidelines
+7. **Quick Check**: `./build.sh quick-check` (fast feedback)
+8. **Full Validation**: `./build.sh build-all` (before committing)
+9. **Track Progress**: `./build.sh progress-report` (daily summaries)
+
+### **📊 Comprehensive Observability Stack**
+
+GridTelemetry includes a complete observability stack with metrics, logging, and tracing:
+
+#### **Application Metrics** 
+- **Service Metrics**: http://localhost:8000/metrics (RED method - Rate, Errors, Duration)
+- **Host Metrics**: http://localhost:9100/metrics (CPU, memory, disk, network via Node Exporter)  
+- **Business Metrics**: Active sensors, database operations, spatial queries
+- **System Health**: Memory usage, goroutines, service health status
+
+#### **Monitoring Dashboards**
+- **📊 Grafana**: Auto-login with direct dashboard links
+  - **Overview Dashboard**: Service health, request rates, response times
+  - **Comprehensive Dashboard**: Full-stack monitoring including host metrics
+- **📈 Prometheus**: Raw metrics, custom queries, and alerting rules
+- **🔍 Jaeger**: Distributed tracing for request flow analysis
+
+#### **Structured Logging**
+```bash
+# Centralized log aggregation via Kafka
+./e2e/run_tests.sh logs-follow
+./e2e/run_tests.sh kafka-logs --level=error --lines=50
+
+# Service-specific logs with filtering
+docker-compose -f docker/docker-compose.yaml logs -f gridtelemetry-service
+```
+
+#### **Auto-Configuration Features**
+- ✅ **Password Auto-Fix**: Grafana login issues resolved automatically
+- ✅ **SSL Certificate Generation**: Dev certificates created on first run
+- ✅ **Health Checks**: Service connectivity verified before tests
+- ✅ **Credential Display**: All passwords shown in terminal output
 
 ## =3 Local Development
 
