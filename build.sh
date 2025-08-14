@@ -493,24 +493,93 @@ docker_up() {
     docker-compose -f docker/docker-compose.yaml up -d
     print_success "Services started"
     
-    # Display service information
+    # Display service information with credentials
     print_status ""
-    print_status "Services available at:"
-    print_status "  🔗 GridTelemetry API: http://localhost:8000 (HTTP), localhost:9000 (gRPC)"
-    print_status "  🗄️  PostgreSQL: localhost:5432"
-    print_status "  🔴 Redis: localhost:6379"
-    print_status "  📊 Grafana: http://localhost:3000"
-    print_status "  📈 Prometheus: http://localhost:9090"
-    print_status "  🔍 Jaeger: http://localhost:16686"
-    print_status "  🗃️  Adminer: http://localhost:8080"
+    print_status "🚀 GridTelemetry Services - Ready for Development"
     print_status ""
-    if [[ -f "$env_file" ]]; then
-        print_status "Admin credentials are stored in your .env file"
-    else
-        print_warning "Using default credentials - change for production!"
-        print_status "  Grafana: admin / admin"
-        print_status "  Database: gridtelemetry / gridtelemetry"
+    
+    # GridTelemetry API
+    print_status "🔗 GridTelemetry API:"
+    print_status "   HTTP: http://localhost:8000"
+    print_status "   gRPC: localhost:9000"
+    print_status "   Health: http://localhost:8000/health"
+    print_status "   Metrics: http://localhost:8000/metrics"
+    print_status ""
+    
+    # Load credentials for display
+    local grafana_password=""
+    local postgres_password=""
+    local postgres_admin_password=""
+    
+    if [[ -f ".env.grafana" ]]; then
+        grafana_password=$(grep "^GF_SECURITY_ADMIN_PASSWORD=" .env.grafana | cut -d'=' -f2)
     fi
+    
+    if [[ -f ".env.postgres" ]]; then
+        postgres_password=$(grep "^POSTGRES_PASSWORD=" .env.postgres | cut -d'=' -f2)
+        postgres_admin_password=$(grep "^POSTGRES_ADMIN_PASSWORD=" .env.postgres | cut -d'=' -f2)
+    fi
+    
+    # Grafana with credentials and direct dashboard links
+    print_status "📊 Grafana (admin / ${grafana_password:-admin}):"
+    if [[ -n "$grafana_password" ]]; then
+        print_status "   Login: http://admin:${grafana_password}@localhost:3000"
+        print_status "   Dashboards:"
+        print_status "     📈 Overview: http://admin:${grafana_password}@localhost:3000/d/gridtelemetry-overview"
+        print_status "     🔍 Comprehensive: http://admin:${grafana_password}@localhost:3000/d/gridtelemetry-comprehensive"
+    else
+        print_status "   Login: http://localhost:3000 (admin/admin)"
+        print_status "   Dashboards:"
+        print_status "     📈 Overview: http://localhost:3000/d/gridtelemetry-overview"
+        print_status "     🔍 Comprehensive: http://localhost:3000/d/gridtelemetry-comprehensive"
+    fi
+    print_status ""
+    
+    # PostgreSQL with credentials
+    print_status "🗄️  PostgreSQL:"
+    print_status "   Host: localhost:5432, Database: gridtelemetry"
+    if [[ -n "$postgres_password" ]]; then
+        print_status "   Superuser: postgres / ${postgres_password}"
+        print_status "   Admin: gridtelemetry_admin / ${postgres_admin_password}"
+        print_status "   Connection: postgresql://postgres:${postgres_password}@localhost:5432/gridtelemetry"
+    else
+        print_status "   Default credentials - check .env.postgres"
+    fi
+    print_status ""
+    
+    # Adminer with database credentials
+    print_status "🗃️  Adminer (Database Web UI):"
+    if [[ -n "$postgres_password" ]]; then
+        local adminer_url="http://localhost:8080/?pgsql=postgres&username=postgres&db=gridtelemetry"
+        print_status "   Web UI: ${adminer_url}"
+        print_status "   Password: ${postgres_password}"
+    else
+        print_status "   Web UI: http://localhost:8080"
+    fi
+    print_status ""
+    
+    # Prometheus
+    print_status "📈 Prometheus:"
+    print_status "   Web UI: http://localhost:9090"
+    print_status "   Targets: http://localhost:9090/targets"
+    print_status "   Service Discovery: http://localhost:9090/service-discovery"
+    print_status ""
+    
+    # Jaeger
+    print_status "🔍 Jaeger (Distributed Tracing):"
+    print_status "   Web UI: http://localhost:16686"
+    print_status "   Search: http://localhost:16686/search"
+    print_status ""
+    
+    # Additional services
+    print_status "📡 Additional Services:"
+    print_status "   🔴 Redis: localhost:6379 (future use)"
+    print_status "   📊 Node Exporter: http://localhost:9100/metrics"
+    print_status "   🔄 Kafka UI: http://localhost:8082"
+    print_status ""
+    
+    print_success "🎯 Quick Start: All services are ready!"
+    print_status "💡 Tip: Click the URLs above to open directly in your browser"
 }
 
 # Stop Docker Compose services
