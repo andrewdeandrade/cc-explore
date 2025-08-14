@@ -1,6 +1,8 @@
 # Local development tool management
 # Tools are installed to tools/bin/ directory for reproducible builds
 
+load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
+
 # Tool installation script
 sh_binary(
     name = "install-tools",
