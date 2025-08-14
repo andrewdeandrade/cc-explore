@@ -1,4 +1,4 @@
-load("@rules_go//go:def.bzl", "go_library")
+load("@rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
     name = "mappers",
@@ -11,6 +11,18 @@ go_library(
     deps = [
         "//api/v1/proto",
         "//internal/services/gridtelemetry/entities/sensor",
+        "@org_golang_google_protobuf//types/known/timestamppb",
+    ],
+)
+
+go_test(
+    name = "mappers_test",
+    srcs = ["sensor_mapper_test.go"],
+    embed = [":mappers"],
+    deps = [
+        "//api/v1/proto",
+        "//internal/services/gridtelemetry/entities/sensor",
+        "@com_github_stretchr_testify//assert",
         "@org_golang_google_protobuf//types/known/timestamppb",
     ],
 )
