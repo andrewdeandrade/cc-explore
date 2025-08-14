@@ -10,6 +10,7 @@ import (
 	kratoshttp "github.com/go-kratos/kratos/v2/transport/http"
 
 	pb "github.com/andrewdeandrade/gridtelemetry/api/v1/proto"
+	"github.com/andrewdeandrade/gridtelemetry/internal/common/tenancy"
 	grpchealth "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/handlers/grpc/health"
 	grpcsensor "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/handlers/grpc/sensor"
 )
@@ -23,11 +24,33 @@ func RegisterHTTPRoutes(
 	logger := log.GetLogger()
 	helper := log.NewHelper(logger)
 
-	// Create a router for API routes - following kratos example pattern
+	// Create a router for all routes (tenancy handled by server-level HTTP filter)
 	router := httpServer.Route("/")
 
-	// Health endpoint - direct registration
+	// Register routes
+	registerHealthRoute(router, helper, healthService)
+	registerSensorRoutes(router, helper, sensorService)
+}
+
+// registerHealthRoute registers the health endpoint
+func registerHealthRoute(router *kratoshttp.Router, helper *log.Helper, healthService *grpchealth.HealthService) {
 	router.GET("/health", func(ctx kratoshttp.Context) error {
+		helper.Info("=== HEALTH HANDLER CALLED ===")
+		// DEBUG: Try to extract tenancy from request context
+		if request := ctx.Request(); request != nil {
+			baggageHeader := request.Header.Get("baggage")
+			helper.Infow("HEALTH DEBUG: received baggage header", "baggage", baggageHeader)
+
+			// Try to extract tenancy using our propagator
+			propagator := tenancy.NewTenancyPropagator()
+			extractedCtx := propagator.ExtractHTTP(ctx, request.Header)
+			if tenancyID, err := tenancy.GetTenancy(extractedCtx); err == nil {
+				helper.Infow("HEALTH DEBUG: successfully extracted tenancy", "tenancy", tenancyID)
+			} else {
+				helper.Infow("HEALTH DEBUG: failed to extract tenancy", "error", err.Error())
+			}
+		}
+
 		healthReq := &pb.HealthRequest{}
 		resp, err := healthService.Check(ctx, healthReq)
 		if err != nil {
@@ -43,15 +66,25 @@ func RegisterHTTPRoutes(
 
 		return ctx.JSON(http.StatusOK, response)
 	})
+}
 
+// registerSensorRoutes registers all sensor-related routes
+func registerSensorRoutes(router *kratoshttp.Router, helper *log.Helper, sensorService *grpcsensor.SensorService) {
 	// Register SPECIFIC routes FIRST (before parameterized routes)
 	router.GET("/sensors/nearest", handleNearestSensorKratos(sensorService, helper))
 
 	// Register collection creation endpoint
 	router.POST("/sensors", handleCreateSensorKratos(sensorService, helper))
 
-	// Use {id} syntax matching the kratos examples exactly
-	router.GET("/sensors/{id}", func(ctx kratoshttp.Context) error {
+	// Register individual sensor routes
+	router.GET("/sensors/{id}", handleGetSensorKratos(sensorService, helper))
+	router.PUT("/sensors/{id}", handleUpdateSensorKratos(sensorService, helper))
+	router.DELETE("/sensors/{id}", handleDeleteSensorKratos(sensorService, helper))
+}
+
+// handleGetSensorKratos handles GET requests for individual sensors
+func handleGetSensorKratos(sensorService *grpcsensor.SensorService, _ *log.Helper) kratoshttp.HandlerFunc {
+	return func(ctx kratoshttp.Context) error {
 		// Extract sensor ID from path parameter using kratos context
 		sensorID := ctx.Vars().Get("id")
 
@@ -80,10 +113,7 @@ func RegisterHTTPRoutes(
 		}
 
 		return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": "Unexpected response type"})
-	})
-
-	router.PUT("/sensors/{id}", handleUpdateSensorKratos(sensorService, helper))
-	router.DELETE("/sensors/{id}", handleDeleteSensorKratos(sensorService, helper))
+	}
 }
 
 // Kratos-style handler functions that return kratoshttp.HandlerFunc
@@ -92,66 +122,18 @@ func handleCreateSensorKratos(service *grpcsensor.SensorService, helper *log.Hel
 	return func(ctx kratoshttp.Context) error {
 		helper.Infow("HTTP POST request received", "path", "/sensors", "method", http.MethodPost)
 
-		var reqBody struct {
-			Name        string `json:"name"`
-			Description string `json:"description"`
-			Type        string `json:"type"`
-			Location    struct {
-				Latitude  float64 `json:"latitude"`
-				Longitude float64 `json:"longitude"`
-				Altitude  float64 `json:"altitude"`
-			} `json:"location"`
-			OwnerID  string            `json:"owner_id"`
-			Metadata map[string]string `json:"metadata"`
-		}
-
-		if err := ctx.Bind(&reqBody); err != nil {
+		reqBody, err := parseCreateSensorRequest(ctx)
+		if err != nil {
 			return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid JSON"})
 		}
 
-		// Convert type string to enum
-		sensorType := pb.SensorType_SENSOR_TYPE_UNSPECIFIED
-		switch strings.ToUpper(reqBody.Type) {
-		case "GPS_TRACKER":
-			sensorType = pb.SensorType_SENSOR_TYPE_GPS_TRACKER
-		case "WEATHER_STATION":
-			sensorType = pb.SensorType_SENSOR_TYPE_WEATHER_STATION
-		case "VEHICLE_TRACKER":
-			sensorType = pb.SensorType_SENSOR_TYPE_VEHICLE_TRACKER
-		case "IOT_DEVICE":
-			sensorType = pb.SensorType_SENSOR_TYPE_IOT_DEVICE
-		}
-
-		grpcReq := &pb.CreateSensorRequest{
-			Name:        reqBody.Name,
-			Description: reqBody.Description,
-			Type:        sensorType,
-			Location: &pb.Coordinates{
-				Latitude:  reqBody.Location.Latitude,
-				Longitude: reqBody.Location.Longitude,
-				Altitude:  reqBody.Location.Altitude,
-			},
-			OwnerId:  reqBody.OwnerID,
-			Metadata: reqBody.Metadata,
-		}
-
+		grpcReq := buildCreateSensorRequest(reqBody)
 		resp, err := service.CreateSensor(ctx, grpcReq)
 		if err != nil {
 			return err
 		}
 
-		// Check for business logic errors in the response
-		switch result := resp.Result.(type) {
-		case *pb.CreateSensorResponse_Error:
-			statusCode := getHTTPStatusFromError(result.Error)
-			return ctx.JSON(statusCode, map[string]string{"error": result.Error.Errors[0].Message})
-		case *pb.CreateSensorResponse_Sensor:
-			// Convert protobuf sensor to HTTP response format
-			httpResponse := convertSensorToHTTPResponse(result.Sensor)
-			return ctx.JSON(http.StatusCreated, httpResponse)
-		}
-
-		return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": "Unexpected response type"})
+		return handleCreateSensorResponse(ctx, resp)
 	}
 }
 
@@ -192,6 +174,7 @@ type UpdateSensorRequest struct {
 	BatteryLevel    *float64          `json:"battery_level,omitempty"`
 	FirmwareVersion *string           `json:"firmware_version,omitempty"`
 	Metadata        map[string]string `json:"metadata,omitempty"`
+	Tags            []string          `json:"tags,omitempty"`
 }
 
 // parseUpdateSensorRequest parses and validates the update sensor request
@@ -231,9 +214,32 @@ func populateUpdateSensorRequest(grpcReq *pb.UpdateSensorRequest, reqBody *Updat
 		grpcReq.FirmwareVersion = *reqBody.FirmwareVersion
 	}
 
-	if reqBody.Metadata != nil {
-		grpcReq.Metadata = reqBody.Metadata
+	// Handle metadata and tags
+	if reqBody.Metadata != nil || reqBody.Tags != nil {
+		grpcReq.Metadata = buildMetadataMap(reqBody.Metadata, reqBody.Tags)
 	}
+}
+
+// buildMetadataMap combines regular metadata and tags into a single metadata map
+func buildMetadataMap(metadata map[string]string, tags []string) map[string]string {
+	result := make(map[string]string)
+
+	// Copy existing metadata
+	for key, value := range metadata {
+		result[key] = value
+	}
+
+	// Add tags to metadata if provided
+	if tags != nil {
+		if len(tags) > 0 {
+			result["_http_tags"] = strings.Join(tags, ",")
+		} else {
+			// If tags is empty array, remove the tag key
+			result["_http_tags"] = ""
+		}
+	}
+
+	return result
 }
 
 // handleUpdateSensorResponse handles the gRPC response for update sensor
@@ -434,17 +440,106 @@ func convertSensorToHTTPResponse(sensor *pb.Sensor) map[string]interface{} {
 		}
 	}
 
-	// Set empty tags array since protobuf Sensor doesn't have tags field
-	response["tags"] = []string{}
+	// Extract tags and metadata
+	tags, meta := extractTagsAndMetadata(sensor.Metadata)
+	response["tags"] = tags
 
-	if len(sensor.Metadata) > 0 {
-		// Convert protobuf map to interface{} map for JSON
-		meta := make(map[string]interface{})
-		for k, v := range sensor.Metadata {
-			meta[k] = v
-		}
+	if len(meta) > 0 {
 		response["meta"] = meta
 	}
 
 	return response
+}
+
+// extractTagsAndMetadata separates tags from other metadata
+func extractTagsAndMetadata(metadata map[string]string) ([]string, map[string]string) {
+	var tags []string
+	meta := make(map[string]string)
+
+	for key, value := range metadata {
+		if key == "_http_tags" {
+			if value != "" {
+				tags = strings.Split(value, ",")
+			}
+		} else {
+			meta[key] = value
+		}
+	}
+
+	return tags, meta
+}
+
+// CreateSensorRequest represents the HTTP request body for creating a sensor
+type CreateSensorRequest struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Type        string `json:"type"`
+	Location    struct {
+		Latitude  float64 `json:"latitude"`
+		Longitude float64 `json:"longitude"`
+		Altitude  float64 `json:"altitude"`
+	} `json:"location"`
+	OwnerID  string            `json:"owner_id"`
+	Metadata map[string]string `json:"metadata"`
+	Tags     []string          `json:"tags"`
+}
+
+// parseCreateSensorRequest parses and validates the create sensor request
+func parseCreateSensorRequest(ctx kratoshttp.Context) (*CreateSensorRequest, error) {
+	var reqBody CreateSensorRequest
+	return &reqBody, ctx.Bind(&reqBody)
+}
+
+// buildCreateSensorRequest builds the gRPC request from HTTP request body
+func buildCreateSensorRequest(reqBody *CreateSensorRequest) *pb.CreateSensorRequest {
+	sensorType := convertSensorType(reqBody.Type)
+	metadata := buildCreateMetadata(reqBody)
+
+	return &pb.CreateSensorRequest{
+		Name:        reqBody.Name,
+		Description: reqBody.Description,
+		Type:        sensorType,
+		Location: &pb.Coordinates{
+			Latitude:  reqBody.Location.Latitude,
+			Longitude: reqBody.Location.Longitude,
+			Altitude:  reqBody.Location.Altitude,
+		},
+		OwnerId:  reqBody.OwnerID,
+		Metadata: metadata,
+	}
+}
+
+// convertSensorType converts type string to enum
+func convertSensorType(typeStr string) pb.SensorType {
+	switch strings.ToUpper(typeStr) {
+	case "GPS_TRACKER":
+		return pb.SensorType_SENSOR_TYPE_GPS_TRACKER
+	case "WEATHER_STATION":
+		return pb.SensorType_SENSOR_TYPE_WEATHER_STATION
+	case "VEHICLE_TRACKER":
+		return pb.SensorType_SENSOR_TYPE_VEHICLE_TRACKER
+	case "IOT_DEVICE":
+		return pb.SensorType_SENSOR_TYPE_IOT_DEVICE
+	default:
+		return pb.SensorType_SENSOR_TYPE_UNSPECIFIED
+	}
+}
+
+// buildCreateMetadata prepares metadata map including tags
+func buildCreateMetadata(reqBody *CreateSensorRequest) map[string]string {
+	return buildMetadataMap(reqBody.Metadata, reqBody.Tags)
+}
+
+// handleCreateSensorResponse handles the gRPC response for create sensor
+func handleCreateSensorResponse(ctx kratoshttp.Context, resp *pb.CreateSensorResponse) error {
+	switch result := resp.Result.(type) {
+	case *pb.CreateSensorResponse_Error:
+		statusCode := getHTTPStatusFromError(result.Error)
+		return ctx.JSON(statusCode, map[string]string{"error": result.Error.Errors[0].Message})
+	case *pb.CreateSensorResponse_Sensor:
+		httpResponse := convertSensorToHTTPResponse(result.Sensor)
+		return ctx.JSON(http.StatusCreated, httpResponse)
+	default:
+		return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": "Unexpected response type"})
+	}
 }

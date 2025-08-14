@@ -3,6 +3,7 @@ package gateways
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -583,20 +584,32 @@ func (g *SensorGateway) SearchSensors(ctx context.Context, query *sensorentity.S
 }
 
 // Helper methods for metadata marshaling
-//
-//nolint:unparam // Simplified implementation for now, always returns "{}"
 func (g *SensorGateway) marshalMetadata(metadata map[string]string) string {
-	// Simplified JSON marshaling - in production use proper JSON package
 	if len(metadata) == 0 {
 		return "{}"
 	}
-	// Return empty JSON for now
-	return "{}"
+
+	jsonBytes, err := json.Marshal(metadata)
+	if err != nil {
+		g.log.Errorf("failed to marshal metadata to JSON: %v", err)
+		return "{}"
+	}
+
+	return string(jsonBytes)
 }
 
-func (g *SensorGateway) unmarshalMetadata(_ string) map[string]string {
-	// Simplified JSON unmarshalling - in production use proper JSON package
-	return make(map[string]string)
+func (g *SensorGateway) unmarshalMetadata(metadataJSON string) map[string]string {
+	if metadataJSON == "" || metadataJSON == "{}" {
+		return make(map[string]string)
+	}
+
+	var metadata map[string]string
+	if err := json.Unmarshal([]byte(metadataJSON), &metadata); err != nil {
+		g.log.Errorf("failed to unmarshal metadata JSON: %v", err)
+		return make(map[string]string)
+	}
+
+	return metadata
 }
 
 // Enum conversion functions

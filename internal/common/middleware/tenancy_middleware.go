@@ -193,3 +193,72 @@ func getHTTPHeadersFromTransport(tr transport.Transporter) http.Header {
 
 	return req.Header
 }
+
+// TenancyHTTPFilter creates an HTTP filter for tenancy validation with system endpoint exemption
+// This is designed to work with Kratos HTTP server filters
+func TenancyHTTPFilter(logger log.Logger) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(writer http.ResponseWriter, req *http.Request) {
+			log.Context(req.Context()).Infow("tenancy_http_filter_started",
+				"method", req.Method,
+				"path", req.URL.Path)
+
+			// Check if this is a system endpoint that doesn't require tenancy
+			if isSystemEndpointHTTP(req.URL.Path) {
+				log.Context(req.Context()).Infow("system_endpoint_skipped_http", "path", req.URL.Path)
+				next.ServeHTTP(writer, req)
+				return
+			}
+
+			// Extract tenancy from HTTP headers using our propagator
+			propagator := tenancy.NewTenancyPropagator()
+			ctx := propagator.ExtractHTTP(req.Context(), req.Header)
+
+			// Validate tenancy
+			tenancyID, err := tenancy.RequiredTenancyFromContext(ctx)
+			if err != nil {
+				log.Context(ctx).Errorw("tenancy_http_filter_validation_failed",
+					"error", err.Error(),
+					"method", req.Method,
+					"path", req.URL.Path,
+					"baggage_header", req.Header.Get("baggage"))
+
+				// Return HTTP 400 error
+				writer.Header().Set("Content-Type", "application/json")
+				writer.WriteHeader(http.StatusBadRequest)
+				_, _ = writer.Write([]byte(`{"error":"Tenancy context is required for this endpoint. Please provide valid tenancy information in the request headers."}`))
+				return
+			}
+
+			// Log successful validation
+			log.Context(ctx).Infow("tenancy_http_filter_validated",
+				"tenancy", tenancyID,
+				"tenancy_type", tenancy.GetTenancyType(tenancyID),
+				"method", req.Method,
+				"path", req.URL.Path)
+
+			// Continue with the updated context
+			next.ServeHTTP(writer, req.WithContext(ctx))
+		})
+	}
+}
+
+// isSystemEndpointHTTP checks if the HTTP path is for a system endpoint that doesn't require tenancy
+func isSystemEndpointHTTP(path string) bool {
+	systemEndpoints := []string{
+		"/health",
+		"/readiness",
+		"/liveness",
+		"/metrics",
+		"/debug",
+		"/status",
+	}
+
+	for _, sysEndpoint := range systemEndpoints {
+		if strings.HasPrefix(path, sysEndpoint) {
+			return true
+		}
+	}
+
+	return false
+}

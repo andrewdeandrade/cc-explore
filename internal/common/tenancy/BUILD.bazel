@@ -58,3 +58,20 @@ go_test(
         "@com_github_stretchr_testify//assert",
     ],
 )
+
+go_test(
+    name = "tenancy_test",
+    srcs = [
+        "constants_and_errors_test.go",
+        "propagation_test.go",
+        "tenancy_context_test.go",
+        "test_name_validation_test.go",
+    ],
+    embed = [":tenancy"],
+    deps = [
+        "@com_github_stretchr_testify//assert",
+        "@com_github_stretchr_testify//require",
+        "@io_opentelemetry_go_otel//baggage",
+        "@org_golang_google_grpc//metadata",
+    ],
+)

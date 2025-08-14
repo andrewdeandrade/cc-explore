@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	nethttp "net/http"
 	"os"
 
 	"github.com/go-kratos/kratos/v2"
@@ -287,16 +288,27 @@ func initializeServers(metricsMiddleware *middleware.MetricsMiddleware, prodLogg
 	)
 	prodLogger.Info("gRPC server initialized with tenancy middleware", zap.String("address", conf.Server.GRPC.Addr))
 
+	// Create test HTTP filter to verify filter integration works
+	testHTTPFilter := func(next nethttp.Handler) nethttp.Handler {
+		return nethttp.HandlerFunc(func(w nethttp.ResponseWriter, r *nethttp.Request) {
+			prodLogger.Info("TEST HTTP FILTER WORKING", zap.String("path", r.URL.Path))
+			next.ServeHTTP(w, r)
+		})
+	}
+
+	// Create tenancy HTTP filter for business logic endpoints
+	tenancyHTTPFilter := middleware.TenancyHTTPFilter(kratosLogger)
+
 	httpServer := http.NewServer(
 		http.Address(conf.Server.HTTP.Addr),
+		http.Filter(testHTTPFilter, tenancyHTTPFilter), // Apply test and tenancy HTTP filters
 		http.Middleware(
 			recovery.Recovery(),
-			tenancyMiddleware, // Add tenancy middleware early in the chain
 			tracing.Server(),
 			metricsMiddleware.Server(),
 		),
 	)
-	prodLogger.Info("HTTP server initialized with tenancy middleware", zap.String("address", conf.Server.HTTP.Addr))
+	prodLogger.Info("HTTP server initialized with tenancy HTTP filter", zap.String("address", conf.Server.HTTP.Addr))
 
 	return grpcServer, httpServer
 }

@@ -206,5 +206,26 @@ func TestSensorLifecycleGRPC(t *testing.T) {
 		logger.Info("All parallel sensors created successfully via gRPC", zap.Int("count", successCount))
 	})
 
+	t.Run("FakeSensorWithTagsGRPC", func(t *testing.T) {
+		logger.Info("--- SUBTEST: FakeSensor with Tags via gRPC ---")
+
+		// Create a FakeSensor with tags to test that gRPC properly ignores tags
+		sensor := pkg.NewRandomFakeSensor(logger, client)
+		initialState := sensor.GetState()
+
+		logger.Info("Created fake sensor with tags for gRPC testing",
+			zap.String("name", initialState.GetName()),
+			zap.Strings("tags", initialState.GetTags()))
+
+		// Test gRPC registration (should ignore tags)
+		err := sensor.SelfRegisterGRPC(ctx)
+		require.NoError(t, err, "gRPC registration should succeed even with tags")
+		require.True(t, sensor.GetState().IsRegistered(), "Sensor should be registered")
+		require.NotEmpty(t, sensor.GetState().GetUUID(), "Sensor should have UUID after registration")
+
+		logger.Info("FakeSensor with tags successfully registered via gRPC, tags ignored as expected",
+			zap.String("uuid", sensor.GetState().GetUUID()))
+	})
+
 	logger.Info("=== SENSOR LIFECYCLE GRPC E2E TEST COMPLETED ===")
 }

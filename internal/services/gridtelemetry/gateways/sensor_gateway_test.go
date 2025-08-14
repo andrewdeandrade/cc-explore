@@ -338,7 +338,7 @@ func TestSensorGateway_MarshalMetadata(t *testing.T) {
 			metadata: map[string]string{
 				"key": "value",
 			},
-			expected: "{}", // Simplified implementation always returns {}
+			expected: `{"key":"value"}`, // Properly marshals metadata to JSON
 		},
 	}
 
@@ -365,7 +365,7 @@ func TestSensorGateway_UnmarshalMetadata(t *testing.T) {
 		{
 			name:         "valid JSON",
 			metadataJSON: `{"key":"value"}`,
-			expected:     map[string]string{}, // Simplified implementation always returns empty map
+			expected:     map[string]string{"key": "value"}, // Properly unmarshals JSON to metadata
 		},
 	}
 

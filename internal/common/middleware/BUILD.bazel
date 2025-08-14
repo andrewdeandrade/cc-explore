@@ -30,9 +30,7 @@ go_test(
         "//internal/services/gridtelemetry/errors",
         "@com_github_go_kratos_kratos_v2//errors",
         "@com_github_go_kratos_kratos_v2//log",
-        "@com_github_go_kratos_kratos_v2//middleware",
         "@com_github_go_kratos_kratos_v2//transport",
-        "@com_github_go_kratos_kratos_v2//transport/http",
         "@com_github_stretchr_testify//assert",
     ],
 )

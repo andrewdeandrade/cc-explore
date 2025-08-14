@@ -27,6 +27,8 @@ go_test(
         "//internal/services/gridtelemetry/controllers/sensor",
         "//internal/services/gridtelemetry/entities/sensor",
         "//internal/services/gridtelemetry/errors",
+        "//internal/services/gridtelemetry/mappers",
+        "//internal/services/gridtelemetry/shared",
         "@com_github_go_kratos_kratos_v2//log",
         "@com_github_jonboulle_clockwork//:clockwork",
         "@com_github_stretchr_testify//assert",

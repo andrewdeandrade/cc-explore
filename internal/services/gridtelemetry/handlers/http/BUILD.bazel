@@ -9,6 +9,7 @@ go_library(
     ],
     deps = [
         "//api/v1/proto",
+        "//internal/common/tenancy",
         "//internal/services/gridtelemetry/handlers/grpc/health",
         "//internal/services/gridtelemetry/handlers/grpc/sensor",
         "@com_github_go_kratos_kratos_v2//log",

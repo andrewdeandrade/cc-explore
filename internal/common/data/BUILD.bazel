@@ -21,3 +21,14 @@ go_test(
         "@com_github_stretchr_testify//assert",
     ],
 )
+
+go_test(
+    name = "data_test",
+    srcs = ["tenancy_database_test.go"],
+    embed = [":data"],
+    deps = [
+        "//internal/common/tenancy",
+        "@com_github_lib_pq//:pq",
+        "@com_github_stretchr_testify//assert",
+    ],
+)
