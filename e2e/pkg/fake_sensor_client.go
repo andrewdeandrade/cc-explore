@@ -7,9 +7,12 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"testing"
 	"time"
 
 	pb "github.com/andrewdeandrade/gridtelemetry/api/v1/proto"
+	"github.com/andrewdeandrade/gridtelemetry/internal/common/tenancy"
+	"github.com/andrewdeandrade/gridtelemetry/internal/testutil/tenancyclient"
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -56,13 +59,42 @@ type HTTPSensorResponse struct {
 	Meta     map[string]interface{} `json:"meta,omitempty"`
 }
 
-// FakeSensorClient handles communication with GridTelemetry service
+// FakeSensorClient handles communication with GridTelemetry service with automatic tenancy context
 type FakeSensorClient struct {
 	logger      *zap.Logger
 	httpClient  *http.Client
 	grpcClient  pb.SensorServiceClient
 	grpcConn    *grpc.ClientConn
 	httpBaseURL string
+}
+
+// NewTenancyAwareContext creates a new context with isolated tenancy for a test
+func NewTenancyAwareContext(t *testing.T) context.Context {
+	// Create a test client to generate tenancy context
+	tenancyClient := tenancyclient.NewTestClient(t, tenancyclient.TestClientConfig{
+		BaseURL:  "http://localhost:8000", // Dummy URL for context generation
+		TestName: tenancy.ConvertTestNameToSlug(t.Name()),
+	})
+
+	// Create context with tenancy and test name
+	ctx := tenancyClient.CreateContext(context.Background())
+
+	t.Logf("Created tenancy-aware test context: tenancy=%s, test=%s",
+		tenancyClient.GetTenancy(), tenancyClient.GetTestName())
+
+	return ctx
+}
+
+// injectTenancyIntoHTTPRequest adds tenancy context to HTTP headers using W3C Baggage
+func (c *FakeSensorClient) injectTenancyIntoHTTPRequest(ctx context.Context, req *http.Request) {
+	propagator := tenancy.NewTenancyPropagator()
+	propagator.InjectHTTP(ctx, req.Header)
+}
+
+// injectTenancyIntoGRPCContext adds tenancy context to gRPC metadata using W3C Baggage
+func (c *FakeSensorClient) injectTenancyIntoGRPCContext(ctx context.Context) context.Context {
+	propagator := tenancy.NewTenancyPropagator()
+	return propagator.InjectGRPC(ctx)
 }
 
 // NewFakeSensorClient creates a new client for both HTTP and gRPC communication
@@ -132,6 +164,8 @@ func (c *FakeSensorClient) CreateSensorHTTP(ctx context.Context, req HTTPSensorR
 	}
 
 	httpReq.Header.Set(HeaderContentType, ContentTypeApplicationJSON)
+	// Automatically inject tenancy context into HTTP headers
+	c.injectTenancyIntoHTTPRequest(ctx, httpReq)
 
 	resp, err := c.httpClient.Do(httpReq)
 	if err != nil {
@@ -168,6 +202,8 @@ func (c *FakeSensorClient) GetSensorHTTP(ctx context.Context, uuid string) (*HTT
 	if err != nil {
 		return nil, fmt.Errorf("failed to create HTTP request: %w", err)
 	}
+	// Automatically inject tenancy context into HTTP headers
+	c.injectTenancyIntoHTTPRequest(ctx, httpReq)
 
 	resp, err := c.httpClient.Do(httpReq)
 	if err != nil {
@@ -213,6 +249,8 @@ func (c *FakeSensorClient) UpdateSensorHTTP(ctx context.Context, uuid string, re
 	}
 
 	httpReq.Header.Set(HeaderContentType, ContentTypeApplicationJSON)
+	// Automatically inject tenancy context into HTTP headers
+	c.injectTenancyIntoHTTPRequest(ctx, httpReq)
 
 	resp, err := c.httpClient.Do(httpReq)
 	if err != nil {
@@ -248,6 +286,8 @@ func (c *FakeSensorClient) CreateSensorGRPC(ctx context.Context, req *pb.CreateS
 		zap.Float64("latitude", req.Location.Latitude),
 		zap.Float64("longitude", req.Location.Longitude))
 
+	// Automatically inject tenancy context into gRPC metadata
+	ctx = c.injectTenancyIntoGRPCContext(ctx)
 	resp, err := c.grpcClient.CreateSensor(ctx, req)
 	if err != nil {
 		return nil, fmt.Errorf("gRPC CreateSensor failed: %w", err)
@@ -272,6 +312,8 @@ func (c *FakeSensorClient) CreateSensorGRPC(ctx context.Context, req *pb.CreateS
 func (c *FakeSensorClient) GetSensorGRPC(ctx context.Context, req *pb.GetSensorRequest) (*pb.GetSensorResponse, error) {
 	c.logger.Info("Retrieving sensor via gRPC", zap.String("id", req.Id))
 
+	// Automatically inject tenancy context into gRPC metadata
+	ctx = c.injectTenancyIntoGRPCContext(ctx)
 	resp, err := c.grpcClient.GetSensor(ctx, req)
 	if err != nil {
 		return nil, fmt.Errorf("gRPC GetSensor failed: %w", err)
@@ -298,6 +340,8 @@ func (c *FakeSensorClient) UpdateSensorGRPC(ctx context.Context, req *pb.UpdateS
 		zap.String("id", req.Id),
 		zap.String("name", req.Name))
 
+	// Automatically inject tenancy context into gRPC metadata
+	ctx = c.injectTenancyIntoGRPCContext(ctx)
 	resp, err := c.grpcClient.UpdateSensor(ctx, req)
 	if err != nil {
 		return nil, fmt.Errorf("gRPC UpdateSensor failed: %w", err)
@@ -322,6 +366,8 @@ func (c *FakeSensorClient) UpdateSensorGRPC(ctx context.Context, req *pb.UpdateS
 func (c *FakeSensorClient) SearchSensorsGRPC(ctx context.Context, req *pb.SearchSensorsRequest) (*pb.SearchSensorsResponse, error) {
 	c.logger.Info("Searching sensors via gRPC")
 
+	// Automatically inject tenancy context into gRPC metadata
+	ctx = c.injectTenancyIntoGRPCContext(ctx)
 	resp, err := c.grpcClient.SearchSensors(ctx, req)
 	if err != nil {
 		return nil, fmt.Errorf("gRPC SearchSensors failed: %w", err)
@@ -352,6 +398,8 @@ func (c *FakeSensorClient) GetNearestSensorHTTP(ctx context.Context, lat, lng fl
 	if err != nil {
 		return nil, fmt.Errorf("failed to create HTTP request: %w", err)
 	}
+	// Automatically inject tenancy context into HTTP headers
+	c.injectTenancyIntoHTTPRequest(ctx, httpReq)
 
 	resp, err := c.httpClient.Do(httpReq)
 	if err != nil {

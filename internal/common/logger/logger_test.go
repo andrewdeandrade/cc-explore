@@ -230,8 +230,579 @@ func TestParseLogLevel(t *testing.T) {
 	}
 }
 
-// Note: Tests for configureOutputPaths removed since function was replaced with createCoreForOutput
-// TODO: Add comprehensive tests for createCoreForOutput and Kafka writer integration
+func TestCreateEncoder(t *testing.T) {
+	tests := []struct {
+		name         string
+		format       string
+		expectedType string
+	}{
+		{"console encoder", "console", "*zapcore.consoleEncoder"},
+		{"json encoder with json format", "json", "*zapcore.jsonEncoder"},
+		{"json encoder with empty format", "", "*zapcore.jsonEncoder"},
+		{"json encoder with unknown format", "unknown", "*zapcore.jsonEncoder"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			encoder := createEncoder(tt.format)
+			assert.NotNil(t, encoder)
+			// Note: We can't easily test the exact type without reflection,
+			// but we can verify the encoder is functional
+			buf, err := encoder.EncodeEntry(zapcore.Entry{
+				Level:   zapcore.InfoLevel,
+				Message: "test",
+			}, nil)
+			assert.NoError(t, err)
+			assert.NotEmpty(t, buf.String())
+		})
+	}
+}
+
+func TestCreateCores(t *testing.T) {
+	tests := []struct {
+		name        string
+		cfg         *Config
+		expectError bool
+		expectedLen int
+	}{
+		{
+			name: "stdout output",
+			cfg: &Config{
+				Outputs: []OutputConfig{{Type: "stdout"}},
+			},
+			expectError: false,
+			expectedLen: 1,
+		},
+		{
+			name: "multiple outputs",
+			cfg: &Config{
+				Outputs: []OutputConfig{
+					{Type: "stdout"},
+					{Type: "stdout"}, // Another stdout for testing
+				},
+			},
+			expectError: false,
+			expectedLen: 2,
+		},
+		{
+			name: "no outputs fallback to stdout",
+			cfg: &Config{
+				Outputs: []OutputConfig{},
+			},
+			expectError: false,
+			expectedLen: 1, // Fallback creates stdout core
+		},
+		{
+			name: "file output without path",
+			cfg: &Config{
+				Outputs: []OutputConfig{{Type: "file"}},
+			},
+			expectError: true,
+			expectedLen: 0,
+		},
+		{
+			name: "kafka output without brokers",
+			cfg: &Config{
+				Outputs: []OutputConfig{{Type: "kafka"}},
+			},
+			expectError: true,
+			expectedLen: 0,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			encoder := createEncoder("json")
+			level := zapcore.InfoLevel
+			var metrics KafkaMetrics // nil is fine for testing
+
+			cores, err := createCores(tt.cfg, encoder, level, metrics)
+
+			if tt.expectError {
+				assert.Error(t, err)
+			} else {
+				assert.NoError(t, err)
+				assert.Len(t, cores, tt.expectedLen)
+				for _, core := range cores {
+					assert.NotNil(t, core)
+				}
+			}
+		})
+	}
+}
+
+func TestCombineCores(t *testing.T) {
+	tests := []struct {
+		name       string
+		coresCount int
+	}{
+		{"single core", 1},
+		{"multiple cores", 3},
+		{"two cores", 2},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Create test cores
+			cores := make([]zapcore.Core, tt.coresCount)
+			for i := 0; i < tt.coresCount; i++ {
+				encoder := createEncoder("json")
+				cores[i] = createStdoutCore(encoder, zapcore.InfoLevel)
+			}
+
+			combined := combineCores(cores)
+			assert.NotNil(t, combined)
+
+			// Test that the combined core is functional
+			entry := zapcore.Entry{
+				Level:   zapcore.InfoLevel,
+				Message: "test message",
+			}
+			err := combined.Write(entry, nil)
+			assert.NoError(t, err)
+		})
+	}
+}
+
+func TestIsIgnorableSyncError(t *testing.T) {
+	tests := []struct {
+		name     string
+		errorMsg string
+		expected bool
+	}{
+		{"stdout bad file descriptor", "sync /dev/stdout: bad file descriptor", true},
+		{"stderr bad file descriptor", "sync /dev/stderr: bad file descriptor", true},
+		{"other sync error", "sync /tmp/logfile: permission denied", false},
+		{"different error", "connection refused", false},
+		{"empty error", "", false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := &mockError{msg: tt.errorMsg}
+			result := isIgnorableSyncError(err)
+			assert.Equal(t, tt.expected, result)
+		})
+	}
+}
+
+func TestCreateCoreForOutput(t *testing.T) {
+	tests := []struct {
+		name        string
+		output      OutputConfig
+		expectError bool
+		expectNil   bool
+	}{
+		{"stdout output", OutputConfig{Type: "stdout"}, false, false},
+		{"empty type defaults to stdout", OutputConfig{Type: ""}, false, false},
+		{"file output without path", OutputConfig{Type: "file"}, true, false},
+		{"kafka output without brokers", OutputConfig{Type: "kafka"}, true, false},
+		{"kafka output without topic", OutputConfig{Type: "kafka", Brokers: []string{"localhost:9092"}}, true, false},
+		{"unsupported output type", OutputConfig{Type: "unsupported"}, true, false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			encoder := createEncoder("json")
+			level := zapcore.InfoLevel
+			var metrics KafkaMetrics // nil is fine for testing
+
+			core, err := createCoreForOutput(tt.output, encoder, level, metrics)
+
+			if tt.expectError {
+				assert.Error(t, err)
+			} else {
+				assert.NoError(t, err)
+			}
+
+			if tt.expectNil {
+				assert.Nil(t, core)
+			} else if !tt.expectError {
+				assert.NotNil(t, core)
+			}
+		})
+	}
+}
+
+func TestCreateStdoutCore(t *testing.T) {
+	tests := []struct {
+		name   string
+		format string
+		level  zapcore.Level
+	}{
+		{"json encoder with info level", "json", zapcore.InfoLevel},
+		{"console encoder with debug level", "console", zapcore.DebugLevel},
+		{"json encoder with error level", "json", zapcore.ErrorLevel},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			encoder := createEncoder(tt.format)
+			core := createStdoutCore(encoder, tt.level)
+
+			assert.NotNil(t, core)
+
+			// Test that the core is functional
+			entry := zapcore.Entry{
+				Level:   tt.level,
+				Message: "test stdout core",
+			}
+			err := core.Write(entry, nil)
+			assert.NoError(t, err)
+		})
+	}
+}
+
+func TestValidateKafkaConfig(t *testing.T) {
+	tests := []struct {
+		name        string
+		output      OutputConfig
+		expectError bool
+		errorMsg    string
+	}{
+		{
+			name: "valid config",
+			output: OutputConfig{
+				Type:    "kafka",
+				Brokers: []string{"localhost:9092"},
+				Topic:   "test-topic",
+			},
+			expectError: false,
+		},
+		{
+			name: "missing brokers",
+			output: OutputConfig{
+				Type:  "kafka",
+				Topic: "test-topic",
+			},
+			expectError: true,
+			errorMsg:    "kafka output requires brokers",
+		},
+		{
+			name: "empty brokers",
+			output: OutputConfig{
+				Type:    "kafka",
+				Brokers: []string{},
+				Topic:   "test-topic",
+			},
+			expectError: true,
+			errorMsg:    "kafka output requires brokers",
+		},
+		{
+			name: "missing topic",
+			output: OutputConfig{
+				Type:    "kafka",
+				Brokers: []string{"localhost:9092"},
+			},
+			expectError: true,
+			errorMsg:    "kafka output requires topic",
+		},
+		{
+			name: "empty topic",
+			output: OutputConfig{
+				Type:    "kafka",
+				Brokers: []string{"localhost:9092"},
+				Topic:   "",
+			},
+			expectError: true,
+			errorMsg:    "kafka output requires topic",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := validateKafkaConfig(tt.output)
+
+			if tt.expectError {
+				assert.Error(t, err)
+				assert.Contains(t, err.Error(), tt.errorMsg)
+			} else {
+				assert.NoError(t, err)
+			}
+		})
+	}
+}
+
+func TestSyncOldLogger(t *testing.T) {
+	tests := []struct {
+		name            string
+		setupOldLogger  bool
+		bootstrapLogger bool
+		expectedNoError bool
+	}{
+		{"no old logger set", false, true, true},
+		{"old logger set with bootstrap logger", true, true, true},
+		{"old logger set without bootstrap logger", true, false, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Setup
+			originalPtr := loggerPtr
+			defer func() {
+				loggerPtr = originalPtr
+			}()
+
+			if tt.setupOldLogger {
+				oldLogger, err := NewBootstrapLogger()
+				require.NoError(t, err)
+				defer func() { _ = oldLogger.Sync() }()
+				err = SetGlobalLogger(oldLogger, nil)
+				require.NoError(t, err)
+			} else {
+				loggerPtr = nil
+			}
+
+			var bootstrapLogger *zap.Logger
+			if tt.bootstrapLogger {
+				var err error
+				bootstrapLogger, err = NewBootstrapLogger()
+				require.NoError(t, err)
+				defer func() { _ = bootstrapLogger.Sync() }()
+			}
+
+			// Test - this should not panic or cause errors
+			assert.NotPanics(t, func() {
+				syncOldLogger(bootstrapLogger)
+			})
+		})
+	}
+}
+
+func TestSetNewLogger(t *testing.T) {
+	tests := []struct {
+		name string
+	}{
+		{"sets new logger successfully"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Setup
+			originalPtr := loggerPtr
+			originalLogger := Logger
+			defer func() {
+				loggerPtr = originalPtr
+				Logger = originalLogger
+			}()
+
+			newLogger, err := NewBootstrapLogger()
+			require.NoError(t, err)
+			defer func() { _ = newLogger.Sync() }()
+
+			setNewLogger(newLogger)
+
+			// Verify logger is set
+			assert.Equal(t, newLogger, GetGlobalLogger())
+			assert.Equal(t, newLogger, Logger)
+
+			// Verify kratos logger is configured (we can't easily test this directly,
+			// but setNewLogger should complete without error)
+		})
+	}
+}
+
+func TestCreateFileCore(t *testing.T) {
+	// Create temporary files for testing
+	tempFile, err := os.CreateTemp("", "logger_test_*.log")
+	require.NoError(t, err)
+	tempFile.Close()
+	defer os.Remove(tempFile.Name())
+
+	tests := []struct {
+		name        string
+		output      OutputConfig
+		expectError bool
+		errorMsg    string
+	}{
+		{
+			name: "valid file path",
+			output: OutputConfig{
+				Type:     "file",
+				FilePath: tempFile.Name(),
+			},
+			expectError: false,
+		},
+		{
+			name: "missing file path",
+			output: OutputConfig{
+				Type: "file",
+			},
+			expectError: true,
+			errorMsg:    "file output requires file_path",
+		},
+		{
+			name: "empty file path",
+			output: OutputConfig{
+				Type:     "file",
+				FilePath: "",
+			},
+			expectError: true,
+			errorMsg:    "file output requires file_path",
+		},
+		{
+			name: "invalid file path",
+			output: OutputConfig{
+				Type:     "file",
+				FilePath: "/nonexistent/directory/file.log",
+			},
+			expectError: true,
+			errorMsg:    "failed to open file",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			encoder := createEncoder("json")
+			level := zapcore.InfoLevel
+
+			core, err := createFileCore(tt.output, encoder, level)
+
+			if tt.expectError {
+				assert.Error(t, err)
+				assert.Contains(t, err.Error(), tt.errorMsg)
+			} else {
+				assert.NoError(t, err)
+				assert.NotNil(t, core)
+
+				// Test that the core is functional
+				entry := zapcore.Entry{
+					Level:   level,
+					Message: "test file core",
+				}
+				err = core.Write(entry, nil)
+				assert.NoError(t, err)
+			}
+		})
+	}
+}
+
+func TestCreateKafkaCore(t *testing.T) {
+	tests := []struct {
+		name           string
+		output         OutputConfig
+		expectError    bool
+		expectFallback bool
+		errorMsg       string
+	}{
+		{
+			name: "missing brokers",
+			output: OutputConfig{
+				Type:  "kafka",
+				Topic: "test-topic",
+			},
+			expectError: true,
+			errorMsg:    "kafka output requires brokers",
+		},
+		{
+			name: "missing topic",
+			output: OutputConfig{
+				Type:    "kafka",
+				Brokers: []string{"localhost:9092"},
+			},
+			expectError: true,
+			errorMsg:    "kafka output requires topic",
+		},
+		{
+			name: "valid config but kafka unavailable",
+			output: OutputConfig{
+				Type:        "kafka",
+				Brokers:     []string{"nonexistent:9092"},
+				Topic:       "test-topic",
+				Async:       true,
+				Compression: "snappy",
+			},
+			expectError:    false, // Should fallback to stdout, not error
+			expectFallback: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			encoder := createEncoder("json")
+			level := zapcore.InfoLevel
+			var metrics KafkaMetrics // nil is fine for testing
+
+			core, err := createKafkaCore(tt.output, encoder, level, metrics)
+
+			if tt.expectError {
+				assert.Error(t, err)
+				assert.Contains(t, err.Error(), tt.errorMsg)
+			} else {
+				assert.NoError(t, err)
+				assert.NotNil(t, core)
+
+				if !tt.expectFallback {
+					// Test that the core is functional
+					entry := zapcore.Entry{
+						Level:   level,
+						Message: "test kafka core",
+					}
+					err = core.Write(entry, nil)
+					assert.NoError(t, err)
+				}
+			}
+		})
+	}
+}
+
+func TestConfigureKafkaWriter(t *testing.T) {
+	tests := []struct {
+		name       string
+		hasMetrics bool
+		hasWriter  bool
+	}{
+		{"with metrics and writer", true, true},
+		{"without metrics with writer", false, true},
+		{"nil writer", false, false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var writer *KafkaWriter
+			var metrics KafkaMetrics
+
+			if tt.hasWriter {
+				// Create a real writer for testing (but it doesn't need to connect)
+				config := KafkaWriterConfig{
+					Brokers: []string{"localhost:9092"},
+					Topic:   "test-topic",
+				}
+				writer, _ = NewKafkaWriter(config) // Ignore error for this test
+				if writer != nil {
+					defer writer.Close()
+				}
+			}
+
+			if tt.hasMetrics {
+				// Create a mock metrics implementation
+				metrics = &mockKafkaMetrics{}
+			}
+
+			// This should not panic regardless of inputs
+			assert.NotPanics(t, func() {
+				configureKafkaWriter(writer, metrics)
+			})
+		})
+	}
+}
+
+// Mock error for testing
+type mockError struct {
+	msg string
+}
+
+func (e *mockError) Error() string {
+	return e.msg
+}
+
+// Mock KafkaMetrics for testing
+type mockKafkaMetrics struct{}
+
+func (m *mockKafkaMetrics) IncrementKafkaMessages(topic string, partition int, success bool) {}
+func (m *mockKafkaMetrics) IncrementKafkaBytes(topic string, bytes int64)                    {}
+func (m *mockKafkaMetrics) ObserveKafkaLatency(topic string, duration float64)               {}
+func (m *mockKafkaMetrics) IncrementKafkaErrors(topic, errorType string)                     {}
 
 func TestKratosZapLogger(t *testing.T) {
 	t.Run("implements kratos logger interface", func(t *testing.T) {

@@ -29,7 +29,7 @@ func TestErrorScenarios(t *testing.T) {
 	// Setup test environment using dependency injection (following internal/biz/sensor_test.go patterns)
 	endpoints := pkg.NewDefaultE2ETestEndpoints()
 
-	client, err := endpoints.NewFakeSensorClientForTest(logger)
+	client, err := endpoints.NewFakeSensorClientForTest(t, logger)
 	require.NoError(t, err)
 	defer func() {
 		if err := client.Close(); err != nil {

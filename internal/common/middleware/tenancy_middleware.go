@@ -115,23 +115,40 @@ func isSystemEndpoint(ctx context.Context) bool {
 
 // getEndpointInfo gets endpoint information from context for logging
 func getEndpointInfo(ctx context.Context) string {
-	if tr, ok := transport.FromServerContext(ctx); ok {
-		switch tr.Kind() {
-		case transport.KindHTTP:
-			if httpTransport, ok := tr.(interface {
-				Request() *http.Request
-			}); ok {
-				req := httpTransport.Request()
-				return req.Method + " " + req.URL.Path
-			}
-		case transport.KindGRPC:
-			// For gRPC, we can try to get operation from context
-			if operation := getOperationFromContext(ctx); operation != "" {
-				return "gRPC " + operation
-			}
-		}
+	tr, ok := transport.FromServerContext(ctx)
+	if !ok {
+		return "unknown"
 	}
-	return "unknown"
+
+	switch tr.Kind() {
+	case transport.KindHTTP:
+		return getHTTPEndpointInfo(tr)
+	case transport.KindGRPC:
+		return getGRPCEndpointInfo(ctx)
+	default:
+		return "unknown"
+	}
+}
+
+// getHTTPEndpointInfo extracts HTTP endpoint information
+func getHTTPEndpointInfo(tr transport.Transporter) string {
+	httpTransport, ok := tr.(interface {
+		Request() *http.Request
+	})
+	if !ok {
+		return "HTTP unknown"
+	}
+
+	req := httpTransport.Request()
+	return req.Method + " " + req.URL.Path
+}
+
+// getGRPCEndpointInfo extracts gRPC endpoint information
+func getGRPCEndpointInfo(ctx context.Context) string {
+	if operation := getOperationFromContext(ctx); operation != "" {
+		return "gRPC " + operation
+	}
+	return "gRPC unknown"
 }
 
 // getOperationFromContext attempts to get the gRPC operation name from context

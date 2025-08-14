@@ -1,0 +1,83 @@
+# GridTelemetry Kafka Topic Specifications
+# This file defines all Kafka topics used by the GridTelemetry system
+# Format: topic_name -> configuration
+#
+# Best Practices:
+# - Use kebab-case for topic names
+# - Set replication factor based on environment (1 for dev, 3+ for prod)
+# - Partition count should be based on expected throughput and consumer parallelism
+# - Retention settings should align with business and compliance requirements
+
+topics:
+  # Application Logs Topic
+  # Used by: gridtelemetry-service for structured application logging
+  gridtelemetry-logs:
+    partitions: 3
+    replication_factor: 1  # Development setting, use 3+ in production
+    config:
+      retention.ms: 604800000  # 7 days in milliseconds
+      cleanup.policy: delete
+      compression.type: snappy
+      segment.ms: 3600000     # 1 hour segments
+    description: "Application logs from GridTelemetry services"
+
+  # Sensor Events Topic  
+  # Used by: gridtelemetry-service for sensor data events and telemetry
+  gridtelemetry-sensor-events:
+    partitions: 6
+    replication_factor: 1  # Development setting, use 3+ in production
+    config:
+      retention.ms: 2592000000  # 30 days in milliseconds
+      cleanup.policy: delete
+      compression.type: lz4
+      segment.ms: 3600000       # 1 hour segments
+    description: "Sensor telemetry data and lifecycle events"
+
+  # Audit Events Topic
+  # Used by: gridtelemetry-service for audit trail and compliance
+  gridtelemetry-audit:
+    partitions: 2
+    replication_factor: 1  # Development setting, use 3+ in production
+    config:
+      retention.ms: 7776000000  # 90 days in milliseconds  
+      cleanup.policy: delete
+      compression.type: gzip
+      segment.ms: 86400000      # 24 hour segments
+    description: "Audit trail for security and compliance tracking"
+
+  # Metrics Topic
+  # Used by: gridtelemetry-service for application metrics and monitoring
+  gridtelemetry-metrics:
+    partitions: 3
+    replication_factor: 1  # Development setting, use 3+ in production
+    config:
+      retention.ms: 1209600000  # 14 days in milliseconds
+      cleanup.policy: delete
+      compression.type: snappy
+      segment.ms: 3600000       # 1 hour segments
+    description: "Application metrics and performance data"
+
+# Environment-specific overrides
+environments:
+  development:
+    # All topics use replication factor 1 in development
+    default_replication_factor: 1
+    
+  staging:
+    # Staging environment with higher replication for reliability testing
+    default_replication_factor: 2
+    
+  production:
+    # Production environment with full replication and longer retention
+    default_replication_factor: 3
+    overrides:
+      gridtelemetry-logs:
+        config:
+          retention.ms: 2592000000  # 30 days in production
+      gridtelemetry-sensor-events:
+        partitions: 12  # Higher partitions for production throughput
+        config:
+          retention.ms: 7776000000  # 90 days in production
+      gridtelemetry-audit:
+        config:
+          retention.ms: 31536000000  # 365 days in production

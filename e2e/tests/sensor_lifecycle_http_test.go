@@ -32,7 +32,7 @@ func TestSensorLifecycleHTTP(t *testing.T) {
 	// This avoids relying on environment variables and makes tests self-contained
 	endpoints := pkg.NewDefaultE2ETestEndpoints()
 
-	client, err := endpoints.NewFakeSensorClientForTest(logger)
+	client, err := endpoints.NewFakeSensorClientForTest(t, logger)
 	require.NoError(t, err, "Failed to create sensor client")
 	defer func() {
 		if err := client.Close(); err != nil {

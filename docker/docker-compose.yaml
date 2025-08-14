@@ -135,7 +135,7 @@ services:
     environment:
       KAFKA_BROKER_ID: 1
       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092,PLAINTEXT_HOST://localhost:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
@@ -158,6 +158,23 @@ services:
       retries: 8
       start_period: 90s
 
+  kafka-init:
+    image: confluentinc/cp-kafka:7.4.0
+    container_name: gridtelemetry-kafka-init
+    environment:
+      KAFKA_BOOTSTRAP_SERVER: kafka:9092
+      ENVIRONMENT: development
+    volumes:
+      - ./kafka/topics.yaml:/kafka-config/topics.yaml:ro
+      - ./kafka/init:/kafka-init:ro
+    command: ["/kafka-init/01-create-topics.sh", "development"]
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks:
+      - gridtelemetry
+    restart: "no"  # Only run once
+
   kafka-ui:
     image: provectuslabs/kafka-ui:latest
     container_name: gridtelemetry-kafka-ui
@@ -170,6 +187,8 @@ services:
     depends_on:
       kafka:
         condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
     networks:
       - gridtelemetry
 
@@ -191,6 +210,8 @@ services:
         condition: service_healthy
       kafka:
         condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
     networks:
       - gridtelemetry
     # Health check disabled for distroless container (no curl available)

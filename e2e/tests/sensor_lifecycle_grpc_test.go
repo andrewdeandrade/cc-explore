@@ -22,7 +22,9 @@ func TestSensorLifecycleGRPC(t *testing.T) {
 		}
 	}()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	// Create tenancy-aware context for this test
+	ctx := pkg.NewTenancyAwareContext(t)
+	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
 
 	logger.Info("=== STARTING SENSOR LIFECYCLE GRPC E2E TEST ===")
@@ -31,7 +33,7 @@ func TestSensorLifecycleGRPC(t *testing.T) {
 	// Setup test environment
 	endpoints := pkg.NewDefaultE2ETestEndpoints()
 
-	client, err := endpoints.NewFakeSensorClientForTest(logger)
+	client, err := endpoints.NewFakeSensorClientForTest(t, logger)
 	require.NoError(t, err, "Failed to create sensor client")
 	defer func() {
 		if err := client.Close(); err != nil {

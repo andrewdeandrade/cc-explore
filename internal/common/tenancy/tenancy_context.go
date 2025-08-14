@@ -132,21 +132,36 @@ func ValidateTenancyRequired(tenancy string) error {
 	}
 
 	if strings.HasPrefix(tenancy, TestTenancyPrefix) {
-		// Validate test tenancy format
-		suffix := strings.TrimPrefix(tenancy, TestTenancyPrefix)
-		if len(suffix) != 64 { // SHA256 hash length
-			return ErrTenancyInvalid
-		}
-		// Check if suffix is hex
-		for _, r := range suffix {
-			if !((r >= '0' && r <= '9') || (r >= 'a' && r <= 'f')) {
-				return ErrTenancyInvalid
-			}
-		}
-		return nil
+		return validateTestTenancyFormat(tenancy)
 	}
 
 	return ErrTenancyInvalid
+}
+
+// validateTestTenancyFormat validates the format of a test tenancy ID
+func validateTestTenancyFormat(tenancy string) error {
+	suffix := strings.TrimPrefix(tenancy, TestTenancyPrefix)
+	if len(suffix) != 64 { // SHA256 hash length
+		return ErrTenancyInvalid
+	}
+
+	// Check if suffix is valid hex
+	return validateHexString(suffix)
+}
+
+// validateHexString validates that a string contains only hex characters
+func validateHexString(s string) error {
+	for _, r := range s {
+		if !isHexChar(r) {
+			return ErrTenancyInvalid
+		}
+	}
+	return nil
+}
+
+// isHexChar checks if a rune is a valid hex character
+func isHexChar(r rune) bool {
+	return (r >= '0' && r <= '9') || (r >= 'a' && r <= 'f')
 }
 
 // RequiredTenancyFromContext extracts tenancy from context and validates it

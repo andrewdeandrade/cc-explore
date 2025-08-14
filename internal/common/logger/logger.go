@@ -42,7 +42,7 @@ func NewBootstrapLogger() (*zap.Logger, error) {
 	bootstrapCfg.EncoderConfig.MessageKey = "msg"
 	bootstrapCfg.EncoderConfig.CallerKey = "caller"
 
-	logger, err := bootstrapCfg.Build()
+	logger, err := bootstrapCfg.Build(zap.AddCaller(), zap.AddCallerSkip(2))
 	if err != nil {
 		return nil, fmt.Errorf("failed to build bootstrap logger: %w", err)
 	}
@@ -76,7 +76,7 @@ func NewLogger(params LoggerParams) (*zap.Logger, error) {
 	}
 
 	core := combineCores(cores)
-	logger := zap.New(core, zap.AddCaller(), zap.AddStacktrace(zapcore.ErrorLevel))
+	logger := zap.New(core, zap.AddCaller(), zap.AddCallerSkip(2), zap.AddStacktrace(zapcore.ErrorLevel))
 
 	return logger, nil
 }
@@ -284,6 +284,10 @@ func validateKafkaConfig(output OutputConfig) error {
 
 // configureKafkaWriter configures the Kafka writer with metrics and error logging
 func configureKafkaWriter(writer *KafkaWriter, metrics KafkaMetrics) {
+	if writer == nil {
+		return
+	}
+
 	if metrics != nil {
 		writer.SetMetrics(metrics)
 	}
@@ -296,8 +300,11 @@ func configureKafkaWriter(writer *KafkaWriter, metrics KafkaMetrics) {
 // NewKratosZapLogger creates a kratos logger adapter for zap
 // This is a simple implementation that wraps zap for kratos compatibility
 func NewKratosZapLogger(zapLogger *zap.Logger) kratoslog.Logger {
+	// Add additional caller skips for the kratos wrapper layers
+	// Skip 3: base logger skip (2) + kratos wrapper layers (1)
+	loggerWithSkip := zapLogger.WithOptions(zap.AddCallerSkip(1))
 	return &kratosZapLogger{
-		logger: zapLogger,
+		logger: loggerWithSkip,
 	}
 }
 

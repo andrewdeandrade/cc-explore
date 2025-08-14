@@ -32,7 +32,7 @@ func TestSpatialQueries(t *testing.T) {
 	// Using tenancy-aware client for data isolation between test runs
 	endpoints := pkg.NewDefaultE2ETestEndpoints()
 
-	client, err := endpoints.NewTenancyAwareFakeSensorClientForTest(t, logger)
+	client, err := endpoints.NewFakeSensorClientForTest(t, logger)
 	require.NoError(t, err)
 	defer func() {
 		if err := client.Close(); err != nil {
@@ -40,9 +40,7 @@ func TestSpatialQueries(t *testing.T) {
 		}
 	}()
 
-	logger.Info("Initialized tenancy-aware client",
-		zap.String("tenancy", client.GetTenancy()),
-		zap.String("test_name", client.GetTestName()))
+	logger.Info("Initialized fake sensor client")
 
 	t.Run("NearestNeighborSearch", func(t *testing.T) {
 		logger.Info("--- SUBTEST: Nearest Neighbor Search ---")

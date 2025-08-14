@@ -3,6 +3,7 @@ package gateways
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -14,7 +15,6 @@ import (
 
 	"github.com/andrewdeandrade/gridtelemetry/internal/common/data"
 	"github.com/andrewdeandrade/gridtelemetry/internal/common/metrics"
-	"github.com/andrewdeandrade/gridtelemetry/internal/common/tenancy"
 	sensorcontroller "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/controllers/sensor"
 	sensorentity "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/entities/sensor"
 	serviceerrors "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/errors"
@@ -192,25 +192,6 @@ func testConnection(db *sql.DB, helper *log.Helper) error {
 	return nil
 }
 
-// setTenancyContext sets the PostgreSQL session tenancy context from the request context
-func (g *SensorGateway) setTenancyContext(ctx context.Context) error {
-	// First check if we have tenancy in the context
-	tenancyID, err := tenancy.GetTenancy(ctx)
-	if err != nil {
-		// If no tenancy context, use production as default
-		tenancyID = "production"
-	}
-
-	// Set the tenancy context in PostgreSQL using the dedicated function
-	_, err = g.db.ExecContext(ctx, "SELECT set_tenancy_context($1)", tenancyID)
-	if err != nil {
-		return fmt.Errorf("failed to set PostgreSQL tenancy context '%s': %w", tenancyID, err)
-	}
-
-	g.log.WithContext(ctx).Infow("PostgreSQL tenancy context set", "tenancy", tenancyID)
-	return nil
-}
-
 // createCleanupFunction creates the cleanup function for the sensor gateway
 func createCleanupFunction(gateway *SensorGateway, helper *log.Helper) func() {
 	return func() {
@@ -248,14 +229,17 @@ func (g *SensorGateway) CreateSensor(ctx context.Context, sensor *sensorentity.S
 
 	metadataJSON := g.marshalMetadata(sensor.Metadata)
 
-	// Set tenancy context in PostgreSQL session before executing the query
-	if err := g.setTenancyContext(ctx); err != nil {
-		g.log.WithContext(ctx).Warnf("Failed to set tenancy context: %v", err)
-		// Continue without tenancy context for development/testing
+	// Use a transaction to ensure tenancy context is properly set before INSERT
+	tx, err := g.db.BeginTx(ctx)
+	if err != nil {
+		g.log.WithContext(ctx).Errorf("failed to begin transaction: %v", err)
+		g.metrics.IncrementDBQueries("insert", "sensors", errorStatus)
+		return nil, err
 	}
+	defer func() { _ = tx.Rollback() }() // Will be no-op if Commit is called
 
-	// Note: tenancy column is automatically set by the database trigger based on session context
-	row := g.db.QueryRowContext(ctx, query,
+	// Execute the INSERT with RETURNING in the tenancy-aware transaction
+	row := tx.QueryRowContext(ctx, query,
 		sensor.ID, sensor.Name, sensor.Description, sensorTypeToString(sensor.Type), sensorStatusToString(sensor.Status),
 		sensor.Location.Latitude, sensor.Location.Longitude, sensor.Location.Altitude,
 		sensor.CreatedAt, sensor.UpdatedAt, sensor.LastSeen,
@@ -263,18 +247,19 @@ func (g *SensorGateway) CreateSensor(ctx context.Context, sensor *sensorentity.S
 	)
 
 	// Scan the returned values - any errors will be returned here
-	err := row.Scan(&sensor.CreatedAt, &sensor.UpdatedAt, &sensor.LastSeen)
+	err = row.Scan(&sensor.CreatedAt, &sensor.UpdatedAt, &sensor.LastSeen)
+	if err != nil {
+		return nil, err
+	}
+
+	// Commit the transaction
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("failed to commit transaction: %w", err)
+	}
 
 	// Record metrics
 	duration := g.clock.Since(startTime).Seconds()
 	status := "success"
-	if err != nil {
-		status = errorStatus
-		g.log.WithContext(ctx).Errorf("failed to create sensor: %v", err)
-		g.metrics.IncrementDBQueries("insert", "sensors", status)
-		g.metrics.ObserveDBQueryDuration("insert", "sensors", duration)
-		return nil, err
-	}
 
 	g.metrics.IncrementDBQueries("insert", "sensors", status)
 	g.metrics.ObserveDBQueryDuration("insert", "sensors", duration)
@@ -302,20 +287,28 @@ func (g *SensorGateway) GetSensor(ctx context.Context, id string) (*sensorentity
 	var typeStr, statusStr string
 	var firmwareVersion sql.NullString
 
-	err := g.db.QueryRowContext(ctx, query, id).Scan(
+	// Use the same transaction pattern as CreateSensor to ensure tenancy context
+	tx, err := g.db.BeginTx(ctx)
+	if err != nil {
+		g.log.WithContext(ctx).Errorf("failed to begin transaction for GetSensor: %v", err)
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }() // Will be no-op if Commit is called
+
+	// Execute the SELECT with tenancy context using the transaction
+	row := tx.QueryRowContext(ctx, query, id)
+	err = row.Scan(
 		&sensor.ID, &sensor.Name, &sensor.Description, &typeStr, &statusStr,
 		&sensor.Location.Latitude, &sensor.Location.Longitude, &sensor.Location.Altitude,
 		&sensor.CreatedAt, &sensor.UpdatedAt, &sensor.LastSeen,
 		&metadataJSON, &sensor.BatteryLevel, &firmwareVersion, &sensor.OwnerID, &sensor.Tenancy,
 	)
 
-	// Record metrics
-	duration := g.clock.Since(startTime).Seconds()
-	status := "success"
-
 	if err != nil {
-		status = errorStatus
-		if err == sql.ErrNoRows {
+		// Record metrics for failed query
+		duration := g.clock.Since(startTime).Seconds()
+		status := errorStatus
+		if errors.Is(err, sql.ErrNoRows) {
 			status = "not_found"
 			g.log.WithContext(ctx).Warnw("sensor not found", "id", id)
 			g.metrics.IncrementDBQueries("select", "sensors", status)
@@ -327,6 +320,16 @@ func (g *SensorGateway) GetSensor(ctx context.Context, id string) (*sensorentity
 		g.metrics.ObserveDBQueryDuration("select", "sensors", duration)
 		return nil, err
 	}
+
+	// Commit the transaction only if the query succeeded
+	if commitErr := tx.Commit(); commitErr != nil {
+		g.log.WithContext(ctx).Errorf("failed to commit GetSensor transaction: %v", commitErr)
+		return nil, commitErr
+	}
+
+	// Record metrics
+	duration := g.clock.Since(startTime).Seconds()
+	status := "success"
 
 	g.metrics.IncrementDBQueries("select", "sensors", status)
 	g.metrics.ObserveDBQueryDuration("select", "sensors", duration)
@@ -364,7 +367,7 @@ func (g *SensorGateway) UpdateSensor(ctx context.Context, updates *sensorentity.
 // updateQueryBuilder helps build UPDATE queries safely
 type updateQueryBuilder struct {
 	setParts []string
-	args     []interface{}
+	args     []any
 	argIndex int
 }
 
@@ -372,13 +375,13 @@ type updateQueryBuilder struct {
 func newUpdateQueryBuilder() *updateQueryBuilder {
 	return &updateQueryBuilder{
 		setParts: []string{},
-		args:     []interface{}{},
+		args:     []any{},
 		argIndex: 1,
 	}
 }
 
 // addField adds a field to the update query
-func (b *updateQueryBuilder) addField(fieldName string, value interface{}) {
+func (b *updateQueryBuilder) addField(fieldName string, value any) {
 	b.setParts = append(b.setParts, fmt.Sprintf("%s = $%d", fieldName, b.argIndex))
 	b.args = append(b.args, value)
 	b.argIndex++
@@ -424,7 +427,7 @@ func addTimestampField(builder *updateQueryBuilder, timestamp time.Time) {
 }
 
 // buildFinalUpdateQuery constructs the final safe UPDATE query using parameterized queries
-func buildFinalUpdateQuery(builder *updateQueryBuilder, id string) (string, []interface{}) {
+func buildFinalUpdateQuery(builder *updateQueryBuilder, id string) (string, []any) {
 	// Use fmt.Sprintf only for the parameterized placeholder index, not for user input
 	whereClause := fmt.Sprintf("WHERE id = $%d AND deleted_at IS NULL", builder.argIndex)
 
@@ -436,7 +439,7 @@ func buildFinalUpdateQuery(builder *updateQueryBuilder, id string) (string, []in
 }
 
 // executeUpdate executes the update query and validates the result
-func executeUpdate(ctx context.Context, db *data.TenancyDatabase, logger *log.Helper, query string, args []interface{}) error {
+func executeUpdate(ctx context.Context, db *data.TenancyDatabase, logger *log.Helper, query string, args []any) error {
 	result, err := db.ExecContext(ctx, query, args...)
 	if err != nil {
 		logger.WithContext(ctx).Errorf("failed to update sensor: %v", err)
@@ -591,7 +594,7 @@ func (g *SensorGateway) marshalMetadata(metadata map[string]string) string {
 	return "{}"
 }
 
-func (g *SensorGateway) unmarshalMetadata(data string) map[string]string {
+func (g *SensorGateway) unmarshalMetadata(_ string) map[string]string {
 	// Simplified JSON unmarshalling - in production use proper JSON package
 	return make(map[string]string)
 }
