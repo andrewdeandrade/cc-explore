@@ -51,6 +51,14 @@ repos:
         description: "Lint Bazel BUILD files for style and best practices"
 
       # Conditional checks (only run when relevant files change)
+      - id: e2e-tests
+        name: End-to-end tests (critical path validation)
+        entry: ./build.sh test-e2e-clean
+        language: system
+        files: '^(internal/|go\.(mod|sum)|MODULE\.bazel|BUILD\.bazel|api/.*\.proto).*$'
+        pass_filenames: false
+        description: "Run E2E tests when core business logic, dependencies, or APIs change"
+
       - id: docker-compose-validate
         name: Validate Docker Compose files
         entry: ./scripts/pre-commit/validate-docker-compose.sh
