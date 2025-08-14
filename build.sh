@@ -96,6 +96,10 @@ show_help() {
     echo "  docker-build      Build Docker image"
     echo "  docker-up         Start services with Docker Compose"
     echo "  docker-down       Stop services with Docker Compose"
+    echo "  dashboard-update  Update development dashboards"
+    echo "  dashboard-export  Export dashboards from running Grafana"
+    echo "  dashboard-list    List available dashboards"
+    echo "  dashboard-validate Validate dashboard JSON files"
     echo "  coverage          Generate test coverage report"
     echo "  view-coverage     Interactive coverage explorer (gocovsh)"
     echo "  view-coverage-term Terminal coverage visualization (go-carpet)"  
@@ -182,7 +186,8 @@ run_tests() {
 # Run unit tests only
 run_unit_tests() {
     print_status "Running unit tests..."
-    bazel test //internal/service:service_test --test_output=summary
+    # Run tests that are specifically unit tests (exclude integration and e2e)
+    bazel test //internal/... --test_tag_filters=-integration,-e2e --test_output=summary
     print_success "Unit tests passed"
 }
 
@@ -191,7 +196,7 @@ run_unit_tests_with_coverage() {
     print_status "Running unit tests with coverage..."
     
     # Run tests with coverage for specific packages (excluding generated code)
-    bazel coverage //internal/service:service_test //internal/conf:conf_test //test/fuzzing:fuzzing_test --test_output=summary
+    bazel coverage //internal/... --test_tag_filters=-integration,-e2e --test_output=summary
     
     # Check if coverage data was generated
     if [[ -f "bazel-out/_coverage/_coverage_report.dat" ]]; then
@@ -601,6 +606,47 @@ docker_down() {
     print_success "Services stopped"
 }
 
+# Dashboard management functions
+dashboard_update() {
+    print_status "Updating development dashboards..."
+    if [[ -x "docker/scripts/update-dev-dashboards.sh" ]]; then
+        ./docker/scripts/update-dev-dashboards.sh "$@"
+    else
+        print_error "Dashboard update script not found or not executable"
+        exit 1
+    fi
+}
+
+dashboard_export() {
+    print_status "Exporting dashboards from Grafana..."
+    if [[ -x "docker/scripts/export-dashboards.sh" ]]; then
+        ./docker/scripts/export-dashboards.sh "$@"
+    else
+        print_error "Dashboard export script not found or not executable"
+        exit 1
+    fi
+}
+
+dashboard_list() {
+    print_status "Listing dashboards..."
+    if [[ -x "docker/scripts/update-dev-dashboards.sh" ]]; then
+        ./docker/scripts/update-dev-dashboards.sh list
+    else
+        print_error "Dashboard script not found or not executable"
+        exit 1
+    fi
+}
+
+dashboard_validate() {
+    print_status "Validating dashboard files..."
+    if [[ -x "docker/scripts/update-dev-dashboards.sh" ]]; then
+        ./docker/scripts/update-dev-dashboards.sh validate
+    else
+        print_error "Dashboard script not found or not executable"
+        exit 1
+    fi
+}
+
 # Generate test coverage
 generate_coverage() {
     print_status "Generating test coverage report..."
@@ -969,6 +1015,18 @@ case "${1:-help}" in
         ;;
     docker-down)
         docker_down
+        ;;
+    dashboard-update)
+        dashboard_update "${@:2}"
+        ;;
+    dashboard-export)
+        dashboard_export "${@:2}"
+        ;;
+    dashboard-list)
+        dashboard_list
+        ;;
+    dashboard-validate)
+        dashboard_validate
         ;;
     coverage)
         generate_coverage

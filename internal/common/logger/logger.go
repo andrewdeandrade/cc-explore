@@ -193,7 +193,6 @@ func createCoreForOutput(output struct {
 	Compression string   `json:"compression" yaml:"compression"`
 	FilePath    string   `json:"file_path" yaml:"file_path"`
 }, encoder zapcore.Encoder, level zapcore.Level, metrics KafkaMetrics) (zapcore.Core, error) {
-
 	switch output.Type {
 	case "stdout", "":
 		// Create stdout core

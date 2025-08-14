@@ -5,7 +5,6 @@ package metrics
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"strings"
 
@@ -105,9 +104,7 @@ func NewPrometheus(params PrometheusParams) (Metrics, error) {
 	}
 
 	// Initialize metrics with common labels
-	if err := pm.initializeMetrics(); err != nil {
-		return nil, fmt.Errorf("failed to initialize metrics: %w", err)
-	}
+	pm.initializeMetrics()
 
 	// Register metrics with registry
 	pm.registerMetrics()
@@ -122,7 +119,7 @@ func NewPrometheus(params PrometheusParams) (Metrics, error) {
 }
 
 // initializeMetrics creates all Prometheus metric objects
-func (pm *PrometheusMetrics) initializeMetrics() error {
+func (pm *PrometheusMetrics) initializeMetrics() {
 	// Common labels applied to all metrics
 	commonLabels := prometheus.Labels{
 		"service":     pm.config.CommonTags.ServiceName,
@@ -289,8 +286,6 @@ func (pm *PrometheusMetrics) initializeMetrics() error {
 		},
 		[]string{"topic", "error_type"},
 	)
-
-	return nil
 }
 
 // registerMetrics registers all metrics with the Prometheus registry

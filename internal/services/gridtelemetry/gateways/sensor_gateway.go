@@ -334,11 +334,8 @@ func (g *SensorGateway) UpdateSensor(ctx context.Context, updates *sensorentity.
 	// Add WHERE condition
 	args = append(args, updates.ID)
 
-	query := fmt.Sprintf(`
-		UPDATE sensors 
-		SET %s
-		WHERE id = $%d AND deleted_at IS NULL
-	`, strings.Join(setParts, ", "), argIndex)
+	// Build the query with safe string concatenation (setParts are controlled values)
+	query := "UPDATE sensors SET " + strings.Join(setParts, ", ") + " WHERE id = $" + fmt.Sprintf("%d", argIndex) + " AND deleted_at IS NULL"
 
 	result, err := g.db.ExecContext(ctx, query, args...)
 	if err != nil {

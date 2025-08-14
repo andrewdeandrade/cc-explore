@@ -1,10 +1,10 @@
 apiVersion: 1
 
 providers:
-  - name: 'default'
+  - name: 'gridtelemetry-service'
     orgId: 1
-    folder: ''
-    folderUid: ''
+    folder: 'GridTelemetry Service'
+    folderUid: 'gridtelemetry-service'
     type: file
     disableDeletion: false
     editable: true

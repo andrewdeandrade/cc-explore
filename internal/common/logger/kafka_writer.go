@@ -112,7 +112,7 @@ func (kw *KafkaWriter) SetErrorLogger(logger func(error)) {
 }
 
 // Write implements io.Writer interface
-func (kw *KafkaWriter) Write(p []byte) (n int, err error) {
+func (kw *KafkaWriter) Write(data []byte) (n int, err error) {
 	kw.mu.RLock()
 	if kw.closed {
 		kw.mu.RUnlock()
@@ -129,16 +129,16 @@ func (kw *KafkaWriter) Write(p []byte) (n int, err error) {
 
 	// Create Kafka message
 	msg := kafka.Message{
-		Value: make([]byte, len(p)),
+		Value: make([]byte, len(data)),
 		Time:  startTime,
 	}
-	copy(msg.Value, p)
+	copy(msg.Value, data)
 
 	// Write to Kafka
 	err = writer.WriteMessages(ctx, msg)
 
 	duration := time.Since(startTime)
-	bytesWritten := len(p)
+	bytesWritten := len(data)
 
 	// Record metrics
 	if err != nil {
