@@ -1,4 +1,4 @@
-load("@rules_go//go:def.bzl", "go_library")
+load("@rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
     name = "middleware",
@@ -17,5 +17,22 @@ go_library(
         "@com_github_go_kratos_kratos_v2//middleware",
         "@com_github_go_kratos_kratos_v2//transport",
         "@com_github_go_kratos_kratos_v2//transport/http",
+    ],
+)
+
+go_test(
+    name = "middleware_test",
+    srcs = ["middleware_test.go"],
+    embed = [":middleware"],
+    deps = [
+        "//internal/common/metrics",
+        "//internal/common/tenancy",
+        "//internal/services/gridtelemetry/errors",
+        "@com_github_go_kratos_kratos_v2//errors",
+        "@com_github_go_kratos_kratos_v2//log",
+        "@com_github_go_kratos_kratos_v2//middleware",
+        "@com_github_go_kratos_kratos_v2//transport",
+        "@com_github_go_kratos_kratos_v2//transport/http",
+        "@com_github_stretchr_testify//assert",
     ],
 )

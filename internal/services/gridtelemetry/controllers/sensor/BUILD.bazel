@@ -1,4 +1,4 @@
-load("@rules_go//go:def.bzl", "go_library")
+load("@rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
     name = "sensor",
@@ -18,5 +18,16 @@ go_library(
     ],
 )
 
-# Test removed during Clean Architecture refactoring
-# TODO: Create appropriate tests for the controller layer
+go_test(
+    name = "sensor_test",
+    srcs = ["sensor_test.go"],
+    embed = [":sensor"],
+    deps = [
+        "//internal/services/gridtelemetry/entities/sensor",
+        "//internal/services/gridtelemetry/errors",
+        "@com_github_go_kratos_kratos_v2//log",
+        "@com_github_jonboulle_clockwork//:clockwork",
+        "@com_github_stretchr_testify//assert",
+        "@com_github_stretchr_testify//mock",
+    ],
+)

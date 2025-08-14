@@ -1,4 +1,4 @@
-load("@rules_go//go:def.bzl", "go_library")
+load("@rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
     name = "gateways",
@@ -19,5 +19,16 @@ go_library(
         "@com_github_google_uuid//:uuid",
         "@com_github_jonboulle_clockwork//:clockwork",
         "@com_github_lib_pq//:pq",
+    ],
+)
+
+go_test(
+    name = "gateways_test",
+    srcs = ["sensor_gateway_test.go"],
+    embed = [":gateways"],
+    deps = [
+        "//internal/services/gridtelemetry/entities/sensor",
+        "@com_github_go_kratos_kratos_v2//log",
+        "@com_github_stretchr_testify//assert",
     ],
 )
