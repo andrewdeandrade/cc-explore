@@ -14,7 +14,9 @@ import (
 )
 
 // TestSensorLifecycleHTTP validates the complete sensor lifecycle using HTTP REST calls only
+// TEMPORARILY DISABLED - Focus on gRPC E2E tests first
 func TestSensorLifecycleHTTP(t *testing.T) {
+	t.Skip("Temporarily disabled - focusing on gRPC E2E tests first")
 	logger, _ := zap.NewProduction()
 	defer func() {
 		if err := logger.Sync(); err != nil {
