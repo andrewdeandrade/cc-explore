@@ -1,6 +1,7 @@
 package http
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -156,9 +157,7 @@ func handleCreateSensorKratos(service *grpcsensor.SensorService, helper *log.Hel
 
 func handleUpdateSensorKratos(service *grpcsensor.SensorService, helper *log.Helper) kratoshttp.HandlerFunc {
 	return func(ctx kratoshttp.Context) error {
-		// Extract sensor ID from path parameter using kratos context
 		sensorID := ctx.Vars().Get("id")
-
 		helper.Infow("HTTP PUT request received for individual sensor",
 			"method", http.MethodPut,
 			"sensor_id", sensorID)
@@ -167,49 +166,9 @@ func handleUpdateSensorKratos(service *grpcsensor.SensorService, helper *log.Hel
 			return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Sensor ID required"})
 		}
 
-		var reqBody struct {
-			Name     *string `json:"name,omitempty"`
-			Status   *string `json:"status,omitempty"`
-			Location *struct {
-				Latitude  float64 `json:"latitude"`
-				Longitude float64 `json:"longitude"`
-				Altitude  float64 `json:"altitude"`
-			} `json:"location,omitempty"`
-			BatteryLevel    *float64          `json:"battery_level,omitempty"`
-			FirmwareVersion *string           `json:"firmware_version,omitempty"`
-			Metadata        map[string]string `json:"metadata,omitempty"`
-		}
-
-		if err := ctx.Bind(&reqBody); err != nil {
-			return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid JSON"})
-		}
-
-		grpcReq := &pb.UpdateSensorRequest{
-			Id: sensorID,
-		}
-
-		if reqBody.Name != nil {
-			grpcReq.Name = *reqBody.Name
-		}
-
-		if reqBody.Location != nil {
-			grpcReq.Location = &pb.Coordinates{
-				Latitude:  reqBody.Location.Latitude,
-				Longitude: reqBody.Location.Longitude,
-				Altitude:  reqBody.Location.Altitude,
-			}
-		}
-
-		if reqBody.BatteryLevel != nil {
-			grpcReq.BatteryLevel = *reqBody.BatteryLevel
-		}
-
-		if reqBody.FirmwareVersion != nil {
-			grpcReq.FirmwareVersion = *reqBody.FirmwareVersion
-		}
-
-		if reqBody.Metadata != nil {
-			grpcReq.Metadata = reqBody.Metadata
+		grpcReq, err := parseUpdateSensorRequest(ctx, sensorID)
+		if err != nil {
+			return ctx.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
 		}
 
 		resp, err := service.UpdateSensor(ctx, grpcReq)
@@ -217,17 +176,76 @@ func handleUpdateSensorKratos(service *grpcsensor.SensorService, helper *log.Hel
 			return err
 		}
 
-		// Check for business logic errors in the response
-		switch result := resp.Result.(type) {
-		case *pb.UpdateSensorResponse_Error:
-			statusCode := getHTTPStatusFromError(result.Error)
-			return ctx.JSON(statusCode, map[string]string{"error": result.Error.Errors[0].Message})
-		case *pb.UpdateSensorResponse_Sensor:
-			// Convert protobuf sensor to HTTP response format
-			httpResponse := convertSensorToHTTPResponse(result.Sensor)
-			return ctx.JSON(http.StatusOK, httpResponse)
-		}
+		return handleUpdateSensorResponse(ctx, resp)
+	}
+}
 
+// UpdateSensorRequest represents the HTTP request body for updating a sensor
+type UpdateSensorRequest struct {
+	Name     *string `json:"name,omitempty"`
+	Status   *string `json:"status,omitempty"`
+	Location *struct {
+		Latitude  float64 `json:"latitude"`
+		Longitude float64 `json:"longitude"`
+		Altitude  float64 `json:"altitude"`
+	} `json:"location,omitempty"`
+	BatteryLevel    *float64          `json:"battery_level,omitempty"`
+	FirmwareVersion *string           `json:"firmware_version,omitempty"`
+	Metadata        map[string]string `json:"metadata,omitempty"`
+}
+
+// parseUpdateSensorRequest parses and validates the update sensor request
+func parseUpdateSensorRequest(ctx kratoshttp.Context, sensorID string) (*pb.UpdateSensorRequest, error) {
+	var reqBody UpdateSensorRequest
+
+	if err := ctx.Bind(&reqBody); err != nil {
+		return nil, err
+	}
+
+	grpcReq := &pb.UpdateSensorRequest{Id: sensorID}
+
+	populateUpdateSensorRequest(grpcReq, &reqBody)
+
+	return grpcReq, nil
+}
+
+// populateUpdateSensorRequest populates the gRPC request from HTTP request body
+func populateUpdateSensorRequest(grpcReq *pb.UpdateSensorRequest, reqBody *UpdateSensorRequest) {
+	if reqBody.Name != nil {
+		grpcReq.Name = *reqBody.Name
+	}
+
+	if reqBody.Location != nil {
+		grpcReq.Location = &pb.Coordinates{
+			Latitude:  reqBody.Location.Latitude,
+			Longitude: reqBody.Location.Longitude,
+			Altitude:  reqBody.Location.Altitude,
+		}
+	}
+
+	if reqBody.BatteryLevel != nil {
+		grpcReq.BatteryLevel = *reqBody.BatteryLevel
+	}
+
+	if reqBody.FirmwareVersion != nil {
+		grpcReq.FirmwareVersion = *reqBody.FirmwareVersion
+	}
+
+	if reqBody.Metadata != nil {
+		grpcReq.Metadata = reqBody.Metadata
+	}
+}
+
+// handleUpdateSensorResponse handles the gRPC response for update sensor
+func handleUpdateSensorResponse(ctx kratoshttp.Context, resp *pb.UpdateSensorResponse) error {
+	switch result := resp.Result.(type) {
+	case *pb.UpdateSensorResponse_Error:
+		statusCode := getHTTPStatusFromError(result.Error)
+		return ctx.JSON(statusCode, map[string]string{"error": result.Error.Errors[0].Message})
+	case *pb.UpdateSensorResponse_Sensor:
+		httpResponse := convertSensorToHTTPResponse(result.Sensor)
+		return ctx.JSON(http.StatusOK, httpResponse)
+	default:
 		return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": "Unexpected response type"})
 	}
 }
@@ -269,89 +287,110 @@ func handleDeleteSensorKratos(service *grpcsensor.SensorService, helper *log.Hel
 
 func handleNearestSensorKratos(service *grpcsensor.SensorService, helper *log.Helper) kratoshttp.HandlerFunc {
 	return func(ctx kratoshttp.Context) error {
-		helper.Infow("HTTP GET request received for nearest sensor",
-			"method", http.MethodGet)
+		helper.Infow("HTTP GET request received for nearest sensor", "method", http.MethodGet)
 
-		// Parse query parameters
-		queryParams := ctx.Query()
-		latStr := queryParams.Get("lat")
-		lngStr := queryParams.Get("lng")
-
-		if latStr == "" || lngStr == "" {
-			return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "lat and lng query parameters are required"})
-		}
-
-		lat, err := strconv.ParseFloat(latStr, 64)
+		lat, lng, err := parseCoordinatesFromQuery(ctx)
 		if err != nil {
-			return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid latitude value"})
+			return ctx.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
 		}
 
-		lng, err := strconv.ParseFloat(lngStr, 64)
-		if err != nil {
-			return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid longitude value"})
-		}
-
-		// Use a radius search to find nearby sensors, then find the nearest one
-		searchRadius := 100000.0 // 100km in meters
-
-		grpcReq := &pb.SearchSensorsRequest{
-			Query: &pb.SearchSensorsRequest_RadiusSearch{
-				RadiusSearch: &pb.RadiusSearch{
-					Center: &pb.Coordinates{
-						Latitude:  lat,
-						Longitude: lng,
-					},
-					RadiusMeters: searchRadius,
-				},
-			},
-		}
+		grpcReq := createRadiusSearchRequest(lat, lng)
 
 		resp, err := service.SearchSensors(ctx, grpcReq)
 		if err != nil {
 			return err
 		}
 
-		// Handle potential error response
-		switch result := resp.Result.(type) {
-		case *pb.SearchSensorsResponse_Error:
-			return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": result.Error.Errors[0].Message})
-		case *pb.SearchSensorsResponse_Sensors:
-			sensors := result.Sensors.Sensors
-			if len(sensors) == 0 {
-				return ctx.JSON(http.StatusNotFound, map[string]string{"error": "No sensors found"})
-			}
+		return handleNearestSensorResponse(ctx, resp, lat, lng)
+	}
+}
 
-			// Find the nearest sensor by calculating distances
-			var nearestSensor *pb.Sensor
-			minDistance := float64(^uint(0) >> 1) // Max float64
+// parseCoordinatesFromQuery parses latitude and longitude from query parameters
+func parseCoordinatesFromQuery(ctx kratoshttp.Context) (float64, float64, error) {
+	queryParams := ctx.Query()
+	latStr := queryParams.Get("lat")
+	lngStr := queryParams.Get("lng")
 
-			for _, sensor := range sensors {
-				if sensor.Location == nil {
-					continue
-				}
+	if latStr == "" || lngStr == "" {
+		return 0, 0, fmt.Errorf("lat and lng query parameters are required")
+	}
 
-				// Simple distance calculation (not accounting for Earth's curvature)
-				deltaLat := sensor.Location.Latitude - lat
-				deltaLng := sensor.Location.Longitude - lng
-				distance := deltaLat*deltaLat + deltaLng*deltaLng
+	lat, err := strconv.ParseFloat(latStr, 64)
+	if err != nil {
+		return 0, 0, fmt.Errorf("invalid latitude value")
+	}
 
-				if distance < minDistance {
-					minDistance = distance
-					nearestSensor = sensor
-				}
-			}
+	lng, err := strconv.ParseFloat(lngStr, 64)
+	if err != nil {
+		return 0, 0, fmt.Errorf("invalid longitude value")
+	}
 
-			if nearestSensor == nil {
-				return ctx.JSON(http.StatusNotFound, map[string]string{"error": "No valid sensors found"})
-			}
+	return lat, lng, nil
+}
 
-			// Convert protobuf sensor to HTTP response format
-			httpResponse := convertSensorToHTTPResponse(nearestSensor)
-			return ctx.JSON(http.StatusOK, httpResponse)
+// createRadiusSearchRequest creates a gRPC request for radius search
+func createRadiusSearchRequest(lat, lng float64) *pb.SearchSensorsRequest {
+	return &pb.SearchSensorsRequest{
+		Query: &pb.SearchSensorsRequest_RadiusSearch{
+			RadiusSearch: &pb.RadiusSearch{
+				Center: &pb.Coordinates{
+					Latitude:  lat,
+					Longitude: lng,
+				},
+				RadiusMeters: 100000.0, // 100km in meters
+			},
+		},
+	}
+}
+
+// handleNearestSensorResponse processes the search response to find the nearest sensor
+func handleNearestSensorResponse(ctx kratoshttp.Context, resp *pb.SearchSensorsResponse, lat, lng float64) error {
+	switch result := resp.Result.(type) {
+	case *pb.SearchSensorsResponse_Error:
+		return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": result.Error.Errors[0].Message})
+	case *pb.SearchSensorsResponse_Sensors:
+		sensors := result.Sensors.Sensors
+		if len(sensors) == 0 {
+			return ctx.JSON(http.StatusNotFound, map[string]string{"error": "No sensors found"})
 		}
 
+		nearestSensor := findNearestSensor(sensors, lat, lng)
+		if nearestSensor == nil {
+			return ctx.JSON(http.StatusNotFound, map[string]string{"error": "No valid sensors found"})
+		}
+
+		httpResponse := convertSensorToHTTPResponse(nearestSensor)
+		return ctx.JSON(http.StatusOK, httpResponse)
+	default:
 		return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": "Unexpected response type"})
 	}
+}
+
+// findNearestSensor finds the sensor with the minimum distance from the given coordinates
+func findNearestSensor(sensors []*pb.Sensor, lat, lng float64) *pb.Sensor {
+	var nearestSensor *pb.Sensor
+	minDistance := float64(^uint(0) >> 1) // Max float64
+
+	for _, sensor := range sensors {
+		if sensor.Location == nil {
+			continue
+		}
+
+		distance := calculateSquaredDistance(sensor.Location.Latitude, sensor.Location.Longitude, lat, lng)
+		if distance < minDistance {
+			minDistance = distance
+			nearestSensor = sensor
+		}
+	}
+
+	return nearestSensor
+}
+
+// calculateSquaredDistance calculates squared Euclidean distance between two points
+func calculateSquaredDistance(lat1, lng1, lat2, lng2 float64) float64 {
+	deltaLat := lat1 - lat2
+	deltaLng := lng1 - lng2
+	return deltaLat*deltaLat + deltaLng*deltaLng
 }
 
 // getHTTPStatusFromError converts protobuf error to HTTP status code

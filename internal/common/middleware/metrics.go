@@ -19,7 +19,8 @@ import (
 )
 
 const (
-	unknownValue = "unknown"
+	unknownValue  = "unknown"
+	unknownMethod = "UNKNOWN"
 )
 
 // MetricsMiddleware creates middleware for collecting HTTP and gRPC metrics
@@ -40,69 +41,79 @@ func NewMetricsMiddleware(m metrics.Metrics, logger log.Logger) *MetricsMiddlewa
 func (mm *MetricsMiddleware) Server() middleware.Middleware {
 	return func(handler middleware.Handler) middleware.Handler {
 		return func(ctx context.Context, req interface{}) (interface{}, error) {
-			var (
-				method   string
-				endpoint string
-			)
-
 			startTime := time.Now()
 
-			// Extract transport information
-			if info, ok := transport.FromServerContext(ctx); ok {
-				switch info.Kind() {
-				case transport.KindHTTP:
-					// For HTTP requests, extract method and route
-					if httpInfo, ok := info.(kratoshttp.Transporter); ok {
-						method = httpInfo.Request().Method
-						endpoint = httpInfo.Request().URL.Path
-
-						// Try to get the route pattern if available
-						if route := extractHTTPRoute(ctx); route != "" {
-							endpoint = route
-						}
-					}
-				case transport.KindGRPC:
-					// For gRPC requests, extract service and method
-					method = "POST" // gRPC always uses POST
-					endpoint = info.Operation()
-
-					// Convert /package.Service/Method to service.method format
-					if service, methodName := metrics.ExtractGRPCMethod(endpoint); service != unknownValue {
-						endpoint = service + "." + methodName
-					}
-				}
-			}
-
-			// Default values if extraction fails
-			if method == "" {
-				method = "UNKNOWN"
-			}
-			if endpoint == "" {
-				endpoint = "unknown"
-			}
+			method, endpoint := mm.extractServerTransportInfo(ctx)
 
 			// Execute the handler
 			reply, err := handler(ctx, req)
 
-			// Calculate duration
-			duration := time.Since(startTime).Seconds()
-
-			// Collect metrics
-			statusCode := getStatusCode(err)
-			mm.metrics.IncrementRequests(method, endpoint, statusCode)
-
-			if err != nil {
-				// Error occurred
-				errorType := getErrorType(err)
-				mm.metrics.IncrementErrors(method, endpoint, errorType)
-			}
-
-			// Always record duration
-			mm.metrics.ObserveRequestDuration(method, endpoint, duration)
+			// Record metrics
+			mm.recordServerMetrics(method, endpoint, time.Since(startTime).Seconds(), err)
 
 			return reply, err
 		}
 	}
+}
+
+// extractServerTransportInfo extracts method and endpoint from server context
+func (mm *MetricsMiddleware) extractServerTransportInfo(ctx context.Context) (string, string) {
+	info, ok := transport.FromServerContext(ctx)
+	if !ok {
+		return unknownMethod, unknownValue
+	}
+
+	switch info.Kind() {
+	case transport.KindHTTP:
+		return mm.extractHTTPInfo(ctx, info)
+	case transport.KindGRPC:
+		return mm.extractGRPCInfo(info)
+	default:
+		return unknownMethod, unknownValue
+	}
+}
+
+// extractHTTPInfo extracts HTTP method and endpoint
+func (mm *MetricsMiddleware) extractHTTPInfo(ctx context.Context, info transport.Transporter) (string, string) {
+	httpInfo, ok := info.(kratoshttp.Transporter)
+	if !ok {
+		return unknownMethod, unknownValue
+	}
+
+	method := httpInfo.Request().Method
+	endpoint := httpInfo.Request().URL.Path
+
+	// Try to get the route pattern if available
+	if route := extractHTTPRoute(ctx); route != "" {
+		endpoint = route
+	}
+
+	return method, endpoint
+}
+
+// extractGRPCInfo extracts gRPC method and endpoint
+func (mm *MetricsMiddleware) extractGRPCInfo(info transport.Transporter) (string, string) {
+	endpoint := info.Operation()
+
+	// Convert /package.Service/Method to service.method format
+	if service, methodName := metrics.ExtractGRPCMethod(endpoint); service != unknownValue {
+		endpoint = service + "." + methodName
+	}
+
+	return "POST", endpoint
+}
+
+// recordServerMetrics records all server-side metrics
+func (mm *MetricsMiddleware) recordServerMetrics(method, endpoint string, duration float64, err error) {
+	statusCode := getStatusCode(err)
+	mm.metrics.IncrementRequests(method, endpoint, statusCode)
+
+	if err != nil {
+		errorType := getErrorType(err)
+		mm.metrics.IncrementErrors(method, endpoint, errorType)
+	}
+
+	mm.metrics.ObserveRequestDuration(method, endpoint, duration)
 }
 
 // extractHTTPRoute attempts to extract the route template from HTTP context
@@ -173,58 +184,48 @@ func getErrorType(err error) string {
 func (mm *MetricsMiddleware) Client() middleware.Middleware {
 	return func(handler middleware.Handler) middleware.Handler {
 		return func(ctx context.Context, req interface{}) (interface{}, error) {
-			var (
-				method   string
-				endpoint string
-			)
-
 			startTime := time.Now()
 
-			// Extract transport information for outgoing requests
-			if info, ok := transport.FromClientContext(ctx); ok {
-				switch info.Kind() {
-				case transport.KindHTTP:
-					if httpInfo, ok := info.(kratoshttp.Transporter); ok {
-						method = httpInfo.Request().Method
-						endpoint = httpInfo.Request().URL.Path
-					}
-				case transport.KindGRPC:
-					method = "POST"
-					endpoint = info.Operation()
-
-					if service, methodName := metrics.ExtractGRPCMethod(endpoint); service != unknownValue {
-						endpoint = service + "." + methodName
-					}
-				}
-			}
-
-			if method == "" {
-				method = "UNKNOWN"
-			}
-			if endpoint == "" {
-				endpoint = "unknown"
-			}
+			method, endpoint := mm.extractClientTransportInfo(ctx)
 
 			// Execute the handler
 			reply, err := handler(ctx, req)
 
-			// Calculate duration
-			duration := time.Since(startTime).Seconds()
-
-			// Collect client metrics (prefix with 'client_' to distinguish)
+			// Record client metrics with prefix
 			clientEndpoint := "client_" + endpoint
-
-			statusCode := getStatusCode(err)
-			mm.metrics.IncrementRequests(method, clientEndpoint, statusCode)
-
-			if err != nil {
-				errorType := getErrorType(err)
-				mm.metrics.IncrementErrors(method, clientEndpoint, errorType)
-			}
-
-			mm.metrics.ObserveRequestDuration(method, clientEndpoint, duration)
+			mm.recordServerMetrics(method, clientEndpoint, time.Since(startTime).Seconds(), err)
 
 			return reply, err
 		}
 	}
+}
+
+// extractClientTransportInfo extracts method and endpoint from client context
+func (mm *MetricsMiddleware) extractClientTransportInfo(ctx context.Context) (string, string) {
+	info, ok := transport.FromClientContext(ctx)
+	if !ok {
+		return unknownMethod, unknownValue
+	}
+
+	switch info.Kind() {
+	case transport.KindHTTP:
+		return mm.extractClientHTTPInfo(info)
+	case transport.KindGRPC:
+		return mm.extractGRPCInfo(info)
+	default:
+		return unknownMethod, unknownValue
+	}
+}
+
+// extractClientHTTPInfo extracts HTTP method and endpoint for client requests
+func (mm *MetricsMiddleware) extractClientHTTPInfo(info transport.Transporter) (string, string) {
+	httpInfo, ok := info.(kratoshttp.Transporter)
+	if !ok {
+		return unknownMethod, unknownValue
+	}
+
+	method := httpInfo.Request().Method
+	endpoint := httpInfo.Request().URL.Path
+
+	return method, endpoint
 }

@@ -49,14 +49,7 @@ func TestNewLogger(t *testing.T) {
 		cfg := &Config{
 			Level:  "info",
 			Format: "json",
-			Outputs: []struct {
-				Type        string   `json:"type" yaml:"type"`
-				Brokers     []string `json:"brokers" yaml:"brokers"`
-				Topic       string   `json:"topic" yaml:"topic"`
-				Async       bool     `json:"async" yaml:"async"`
-				Compression string   `json:"compression" yaml:"compression"`
-				FilePath    string   `json:"file_path" yaml:"file_path"`
-			}{
+			Outputs: []OutputConfig{
 				{Type: "stdout"},
 			},
 		}
@@ -87,14 +80,7 @@ func TestNewLogger(t *testing.T) {
 		cfg := &Config{
 			Level:  "debug",
 			Format: "console",
-			Outputs: []struct {
-				Type        string   `json:"type" yaml:"type"`
-				Brokers     []string `json:"brokers" yaml:"brokers"`
-				Topic       string   `json:"topic" yaml:"topic"`
-				Async       bool     `json:"async" yaml:"async"`
-				Compression string   `json:"compression" yaml:"compression"`
-				FilePath    string   `json:"file_path" yaml:"file_path"`
-			}{
+			Outputs: []OutputConfig{
 				{Type: "stdout"},
 			},
 		}
@@ -353,14 +339,7 @@ func TestLoggerIntegration(t *testing.T) {
 		cfg := &Config{
 			Level:  "info",
 			Format: "json",
-			Outputs: []struct {
-				Type        string   `json:"type" yaml:"type"`
-				Brokers     []string `json:"brokers" yaml:"brokers"`
-				Topic       string   `json:"topic" yaml:"topic"`
-				Async       bool     `json:"async" yaml:"async"`
-				Compression string   `json:"compression" yaml:"compression"`
-				FilePath    string   `json:"file_path" yaml:"file_path"`
-			}{
+			Outputs: []OutputConfig{
 				{Type: "stdout"},
 			},
 		}

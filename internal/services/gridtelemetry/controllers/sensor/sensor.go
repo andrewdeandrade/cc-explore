@@ -185,42 +185,75 @@ func (uc *SensorController) validateCoordinates(coords *sensor.Coordinates) erro
 
 // validateSpatialQuery validates spatial query parameters
 func (uc *SensorController) validateSpatialQuery(query *sensor.SpatialQuery) error {
-	if query.BoundingBox == nil && query.RadiusSearch == nil && query.PolygonSearch == nil {
+	if !hasSpatialQueryType(query) {
 		return errors.NewValidationError("at least one spatial query type must be specified")
 	}
 
-	if query.BoundingBox != nil {
-		if err := uc.validateCoordinates(query.BoundingBox.Southwest); err != nil {
-			return err
-		}
-		if err := uc.validateCoordinates(query.BoundingBox.Northeast); err != nil {
-			return err
-		}
-		if err := uc.validateBoundingBox(query.BoundingBox); err != nil {
+	validators := []func() error{
+		func() error { return uc.validateBoundingBoxQuery(query.BoundingBox) },
+		func() error { return uc.validateRadiusQuery(query.RadiusSearch) },
+		func() error { return uc.validatePolygonQuery(query.PolygonSearch) },
+	}
+
+	for _, validator := range validators {
+		if err := validator(); err != nil {
 			return err
 		}
 	}
 
-	if query.RadiusSearch != nil {
-		if err := uc.validateCoordinates(query.RadiusSearch.Center); err != nil {
+	return nil
+}
+
+// hasSpatialQueryType checks if at least one spatial query type is specified
+func hasSpatialQueryType(query *sensor.SpatialQuery) bool {
+	return query.BoundingBox != nil || query.RadiusSearch != nil || query.PolygonSearch != nil
+}
+
+// validateBoundingBoxQuery validates bounding box query parameters
+func (uc *SensorController) validateBoundingBoxQuery(bbox *sensor.BoundingBox) error {
+	if bbox == nil {
+		return nil
+	}
+
+	if err := uc.validateCoordinates(bbox.Southwest); err != nil {
+		return err
+	}
+	if err := uc.validateCoordinates(bbox.Northeast); err != nil {
+		return err
+	}
+	return uc.validateBoundingBox(bbox)
+}
+
+// validateRadiusQuery validates radius search query parameters
+func (uc *SensorController) validateRadiusQuery(radiusSearch *sensor.RadiusSearch) error {
+	if radiusSearch == nil {
+		return nil
+	}
+
+	if err := uc.validateCoordinates(radiusSearch.Center); err != nil {
+		return err
+	}
+	if radiusSearch.RadiusMeters <= 0 {
+		return errors.NewValidationError("radius must be greater than 0")
+	}
+	return nil
+}
+
+// validatePolygonQuery validates polygon search query parameters
+func (uc *SensorController) validatePolygonQuery(polygonSearch *sensor.PolygonSearch) error {
+	if polygonSearch == nil {
+		return nil
+	}
+
+	if len(polygonSearch.Vertices) < 3 {
+		return errors.NewValidationError("polygon must have at least 3 vertices")
+	}
+
+	for _, vertex := range polygonSearch.Vertices {
+		if err := uc.validateCoordinates(vertex); err != nil {
 			return err
 		}
-		if query.RadiusSearch.RadiusMeters <= 0 {
-			return errors.NewValidationError("radius must be greater than 0")
-		}
 	}
-
-	if query.PolygonSearch != nil {
-		if len(query.PolygonSearch.Vertices) < 3 {
-			return errors.NewValidationError("polygon must have at least 3 vertices")
-		}
-		for _, vertex := range query.PolygonSearch.Vertices {
-			if err := uc.validateCoordinates(vertex); err != nil {
-				return err
-			}
-		}
-	}
-
 	return nil
 }
 

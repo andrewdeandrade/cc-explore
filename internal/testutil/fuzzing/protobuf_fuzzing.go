@@ -91,38 +91,66 @@ func FuzzRadiusSearch() *pb.RadiusSearch {
 
 // FuzzPolygonSearch generates a valid polygon search for spatial searches
 func FuzzPolygonSearch() *pb.PolygonSearch {
-	// Generate 3-6 vertices for a simple polygon
 	numVertices := 3 + fuzzRand.Intn(4)
 	vertices := make([]*pb.Coordinates, numVertices)
 
-	// Generate vertices roughly in a circle to ensure valid polygon
-	centerLat := -45.0 + fuzzRand.Float64()*90.0
-	centerLng := -90.0 + fuzzRand.Float64()*180.0
-	radius := 0.5 + fuzzRand.Float64()*5.0 // Small radius to keep it valid
+	polygonCenter := generatePolygonCenter()
+	radius := 0.5 + fuzzRand.Float64()*5.0
 
 	for i := 0; i < numVertices; i++ {
-		angle := float64(i) * 2.0 * 3.14159 / float64(numVertices)
-		lat := centerLat + radius*0.8*fuzzRand.Float64()*0.5 + 0.1*radius*math.Cos(angle) // Add some controlled randomness
-		lng := centerLng + radius*0.8*fuzzRand.Float64()*0.5 + 0.1*radius*math.Sin(angle)
-
-		// Ensure we stay within valid bounds
-		if lat > 89.0 {
-			lat = 89.0
-		}
-		if lat < -89.0 {
-			lat = -89.0
-		}
-		if lng > 179.0 {
-			lng = 179.0
-		}
-		if lng < -179.0 {
-			lng = -179.0
-		}
-
-		vertices[i] = &pb.Coordinates{Latitude: lat, Longitude: lng}
+		vertex := generatePolygonVertex(i, numVertices, polygonCenter, radius)
+		vertices[i] = vertex
 	}
 
 	return &pb.PolygonSearch{Vertices: vertices}
+}
+
+// polygonCenter represents the center point of a polygon
+type polygonCenter struct {
+	lat, lng float64
+}
+
+// generatePolygonCenter creates a random center point for the polygon
+func generatePolygonCenter() polygonCenter {
+	return polygonCenter{
+		lat: -45.0 + fuzzRand.Float64()*90.0,
+		lng: -90.0 + fuzzRand.Float64()*180.0,
+	}
+}
+
+// generatePolygonVertex generates a single vertex for the polygon
+func generatePolygonVertex(index, totalVertices int, center polygonCenter, radius float64) *pb.Coordinates {
+	angle := float64(index) * 2.0 * math.Pi / float64(totalVertices)
+
+	lat := center.lat + radius*0.8*fuzzRand.Float64()*0.5 + 0.1*radius*math.Cos(angle)
+	lng := center.lng + radius*0.8*fuzzRand.Float64()*0.5 + 0.1*radius*math.Sin(angle)
+
+	return &pb.Coordinates{
+		Latitude:  clampLatitude(lat),
+		Longitude: clampLongitude(lng),
+	}
+}
+
+// clampLatitude ensures latitude stays within valid bounds [-89, 89]
+func clampLatitude(lat float64) float64 {
+	if lat > 89.0 {
+		return 89.0
+	}
+	if lat < -89.0 {
+		return -89.0
+	}
+	return lat
+}
+
+// clampLongitude ensures longitude stays within valid bounds [-179, 179]
+func clampLongitude(lng float64) float64 {
+	if lng > 179.0 {
+		return 179.0
+	}
+	if lng < -179.0 {
+		return -179.0
+	}
+	return lng
 }
 
 // FuzzCreateSensorRequest generates a complete CreateSensorRequest for testing

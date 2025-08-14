@@ -82,31 +82,46 @@ func init() {
 }
 
 // setGlobalLogger atomically sets the global logger and configures kratos
-func setGlobalLogger(newLogger *zap.Logger, bootstrapLogger *zap.Logger) error {
+func setGlobalLogger(newLogger, bootstrapLogger *zap.Logger) error {
 	if newLogger == nil {
 		return fmt.Errorf("new logger cannot be nil")
 	}
 
-	// Sync old logger if it exists
-	if oldPtr := atomic.LoadPointer(&loggerPtr); oldPtr != nil {
-		if err := (*zap.Logger)(oldPtr).Sync(); err != nil && bootstrapLogger != nil {
-			// Only log sync errors that aren't common environment issues
-			if err.Error() != "sync /dev/stdout: bad file descriptor" &&
-				err.Error() != "sync /dev/stderr: bad file descriptor" {
-				bootstrapLogger.Error("Failed to sync old logger", zap.Error(err))
-			}
-		}
-	}
-
-	// Atomically store the new logger
-	atomic.StorePointer(&loggerPtr, unsafe.Pointer(newLogger))
-	Logger = newLogger // For compatibility
-
-	// Configure kratos to use the new logger
-	kratosLogger := logger.NewKratosZapLogger(newLogger)
-	log.SetLogger(kratosLogger)
+	syncOldLoggerSafely(bootstrapLogger)
+	setNewLoggerGlobally(newLogger)
 
 	return nil
+}
+
+// syncOldLoggerSafely synchronizes the old logger if it exists, ignoring common test errors
+func syncOldLoggerSafely(bootstrapLogger *zap.Logger) {
+	oldPtr := atomic.LoadPointer(&loggerPtr)
+	if oldPtr == nil {
+		return
+	}
+
+	oldLogger := (*zap.Logger)(oldPtr)
+	if err := oldLogger.Sync(); err != nil && bootstrapLogger != nil {
+		if !isCommonSyncError(err) {
+			bootstrapLogger.Error("Failed to sync old logger", zap.Error(err))
+		}
+	}
+}
+
+// isCommonSyncError checks if the error is a common test environment sync error
+func isCommonSyncError(err error) bool {
+	errStr := err.Error()
+	return errStr == "sync /dev/stdout: bad file descriptor" ||
+		errStr == "sync /dev/stderr: bad file descriptor"
+}
+
+// setNewLoggerGlobally atomically sets the new logger and configures kratos
+func setNewLoggerGlobally(newLogger *zap.Logger) {
+	atomic.StorePointer(&loggerPtr, unsafe.Pointer(newLogger))
+	Logger = newLogger
+
+	kratosLogger := logger.NewKratosZapLogger(newLogger)
+	log.SetLogger(kratosLogger)
 }
 
 func newApp(logger log.Logger, gs *grpc.Server, hs *http.Server) *kratos.App {
@@ -126,8 +141,7 @@ func newApp(logger log.Logger, gs *grpc.Server, hs *http.Server) *kratos.App {
 func main() {
 	flag.Parse()
 
-	// Step 1: Create bootstrap logger for early application startup
-	bootstrapLogger, err := logger.NewBootstrapLogger()
+	bootstrapLogger, err := initializeBootstrapLogger()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to create bootstrap logger: %v\n", err)
 		os.Exit(1)
@@ -139,7 +153,51 @@ func main() {
 		zap.String("service.version", Version),
 		zap.String("service.id", id))
 
-	// Step 2: Load configuration using Kratos config
+	if err := loadConfiguration(bootstrapLogger); err != nil {
+		bootstrapLogger.Fatal("Configuration loading failed", zap.Error(err))
+	}
+
+	prodLogger, kratosLogger, err := setupLoggers(bootstrapLogger)
+	if err != nil {
+		bootstrapLogger.Fatal("Logger setup failed", zap.Error(err))
+	}
+
+	clock, metricsCollector, metricsMiddleware, err := initializeInfrastructure(prodLogger, kratosLogger)
+	if err != nil {
+		prodLogger.Fatal("Infrastructure initialization failed", zap.Error(err))
+	}
+
+	sensorGateway, cleanup, err := initializeDataLayer(clock, kratosLogger, metricsCollector, prodLogger)
+	if err != nil {
+		prodLogger.Fatal("Data layer initialization failed", zap.Error(err))
+	}
+	defer cleanup()
+
+	sensorService, healthService := initializeServices(sensorGateway, clock, kratosLogger, prodLogger)
+
+	grpcServer, httpServer := initializeServers(metricsMiddleware, prodLogger)
+
+	handlers.RegisterServices(grpcServer, httpServer, sensorService, healthService, metricsCollector, kratosLogger)
+
+	app := newApp(kratosLogger, grpcServer, httpServer)
+	prodLogger.Info("Application created successfully",
+		zap.String("service_name", Name),
+		zap.String("version", Version),
+		zap.String("id", id))
+
+	prodLogger.Info("Starting GridTelemetry service...")
+	if err := app.Run(); err != nil {
+		prodLogger.Fatal("Service failed to run", zap.Error(err))
+	}
+}
+
+// initializeBootstrapLogger creates the bootstrap logger for early application startup
+func initializeBootstrapLogger() (*zap.Logger, error) {
+	return logger.NewBootstrapLogger()
+}
+
+// loadConfiguration loads and validates the application configuration
+func loadConfiguration(bootstrapLogger *zap.Logger) error {
 	configLoader := config.New(
 		config.WithSource(
 			file.NewSource("internal/services/gridtelemetry/config/config.yaml"),
@@ -149,49 +207,63 @@ func main() {
 	defer configLoader.Close()
 
 	if err := configLoader.Load(); err != nil {
-		bootstrapLogger.Fatal("Failed to load configuration",
-			zap.Error(err),
-			zap.String("config_path", flagconf))
+		return fmt.Errorf("failed to load configuration: %w", err)
 	}
 
 	if err := configLoader.Scan(&conf); err != nil {
-		bootstrapLogger.Fatal("Failed to scan configuration",
-			zap.Error(err))
+		return fmt.Errorf("failed to scan configuration: %w", err)
 	}
 
 	bootstrapLogger.Info("Configuration loaded successfully", zap.String("config_path", flagconf))
+	return nil
+}
 
-	// Step 3: Create production logger with configuration (without metrics for now)
+// setupLoggers initializes production logger and kratos logger
+func setupLoggers(bootstrapLogger *zap.Logger) (*zap.Logger, log.Logger, error) {
 	prodLogger, err := logger.NewLogger(logger.LoggerParams{
 		Config:  &conf.Telemetry.Logging,
-		Metrics: nil, // Metrics will be added later after initialization
+		Metrics: nil,
 	})
 	if err != nil {
-		bootstrapLogger.Fatal("Failed to create production logger", zap.Error(err))
+		return nil, nil, fmt.Errorf("failed to create production logger: %w", err)
 	}
 
-	// Step 4: Set global logger and configure kratos
 	if err := setGlobalLogger(prodLogger, bootstrapLogger); err != nil {
-		bootstrapLogger.Fatal("Failed to set global logger", zap.Error(err))
+		return nil, nil, fmt.Errorf("failed to set global logger: %w", err)
 	}
 
-	// From this point forward, use the production logger
-	prodLogger.Info("Production logger initialized successfully")
-
-	// Create kratos logger for dependency injection
 	kratosLogger := logger.NewKratosZapLogger(prodLogger)
-
-	// Log successful server configuration parsing with non-sensitive details
+	prodLogger.Info("Production logger initialized successfully")
 	prodLogger.Info("Server configuration loaded successfully",
 		zap.String("http_addr", conf.Server.HTTP.Addr),
 		zap.String("grpc_addr", conf.Server.GRPC.Addr))
 
-	// Initialize clock
+	return prodLogger, kratosLogger, nil
+}
+
+// initializeInfrastructure sets up clock, metrics, and middleware
+func initializeInfrastructure(prodLogger *zap.Logger, kratosLogger log.Logger) (clockwork.Clock, metrics.Metrics, *middleware.MetricsMiddleware, error) {
 	clock := clockwork.NewRealClock()
 	prodLogger.Info("Clock initialized successfully")
 
-	// Initialize metrics
-	metricsConfig := &metrics.Config{
+	metricsConfig := createMetricsConfig()
+	metricsCollector, err := metrics.NewPrometheus(metrics.PrometheusParams{
+		Config: metricsConfig,
+		Logger: kratosLogger,
+	})
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("failed to initialize metrics: %w", err)
+	}
+	prodLogger.Info("Metrics initialized successfully")
+
+	metricsMiddleware := middleware.NewMetricsMiddleware(metricsCollector, kratosLogger)
+
+	return clock, metricsCollector, metricsMiddleware, nil
+}
+
+// createMetricsConfig creates metrics configuration from loaded config
+func createMetricsConfig() *metrics.Config {
+	return &metrics.Config{
 		Enabled:   conf.Telemetry.Metrics.Enabled,
 		Namespace: conf.Telemetry.Metrics.Namespace,
 		Subsystem: conf.Telemetry.Metrics.Subsystem,
@@ -207,38 +279,10 @@ func main() {
 		},
 		LatencyBuckets: []float64{0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0},
 	}
+}
 
-	metricsCollector, err := metrics.NewPrometheus(metrics.PrometheusParams{
-		Config: metricsConfig,
-		Logger: kratosLogger,
-	})
-	if err != nil {
-		prodLogger.Fatal("Failed to initialize metrics", zap.Error(err))
-	}
-	prodLogger.Info("Metrics initialized successfully")
-
-	// Step 5: Recreate logger with Kafka metrics support
-	prodLoggerWithKafka, err := logger.NewLogger(logger.LoggerParams{
-		Config:  &conf.Telemetry.Logging,
-		Metrics: metricsCollector, // Now we have metrics available
-	})
-	if err != nil {
-		prodLogger.Warn("Failed to create logger with Kafka support, continuing with basic logger", zap.Error(err))
-		// Continue with the basic logger if Kafka setup fails
-	} else {
-		// Replace the logger with the Kafka-enabled version
-		if err := setGlobalLogger(prodLoggerWithKafka, prodLogger); err != nil {
-			prodLogger.Warn("Failed to upgrade to Kafka-enabled logger", zap.Error(err))
-		} else {
-			prodLogger = prodLoggerWithKafka
-			prodLogger.Info("Logger upgraded with Kafka support")
-		}
-	}
-
-	// Initialize metrics middleware
-	metricsMiddleware := middleware.NewMetricsMiddleware(metricsCollector, kratosLogger)
-
-	// Initialize sensor gateway (data layer)
+// initializeDataLayer initializes the sensor gateway
+func initializeDataLayer(clock clockwork.Clock, kratosLogger log.Logger, metricsCollector metrics.Metrics, prodLogger *zap.Logger) (sensorcontroller.SensorGateway, func(), error) {
 	sensorGateway, cleanup, err := gateways.NewSensorGateway(gateways.SensorGatewayParams{
 		Config:  &conf.Data,
 		Clock:   clock,
@@ -246,12 +290,15 @@ func main() {
 		Metrics: metricsCollector,
 	})
 	if err != nil {
-		prodLogger.Fatal("Failed to initialize sensor gateway", zap.Error(err))
+		return nil, nil, fmt.Errorf("failed to initialize sensor gateway: %w", err)
 	}
-	defer cleanup()
-	prodLogger.Info("Sensor gateway initialized successfully")
 
-	// Initialize business layer (controllers)
+	prodLogger.Info("Sensor gateway initialized successfully")
+	return sensorGateway, cleanup, nil
+}
+
+// initializeServices initializes business and service layers
+func initializeServices(sensorGateway sensorcontroller.SensorGateway, clock clockwork.Clock, kratosLogger log.Logger, prodLogger *zap.Logger) (*sensor.SensorService, *health.HealthService) {
 	sensorController := sensorcontroller.NewSensorController(sensorcontroller.SensorControllerParams{
 		Gateway: sensorGateway,
 		Clock:   clock,
@@ -259,7 +306,6 @@ func main() {
 	})
 	prodLogger.Info("Business layer initialized successfully")
 
-	// Initialize service layer
 	sensorService := sensor.NewSensorService(sensor.SensorServiceParams{
 		Controller: sensorController,
 		Clock:      clock,
@@ -272,7 +318,11 @@ func main() {
 	})
 	prodLogger.Info("Service layer initialized successfully")
 
-	// Initialize servers with metrics middleware
+	return sensorService, healthService
+}
+
+// initializeServers sets up gRPC and HTTP servers
+func initializeServers(metricsMiddleware *middleware.MetricsMiddleware, prodLogger *zap.Logger) (*grpc.Server, *http.Server) {
 	grpcServer := grpc.NewServer(
 		grpc.Address(conf.Server.GRPC.Addr),
 		grpc.Middleware(
@@ -293,18 +343,5 @@ func main() {
 	)
 	prodLogger.Info("HTTP server initialized", zap.String("address", conf.Server.HTTP.Addr))
 
-	// Register services with metrics endpoint
-	handlers.RegisterServices(grpcServer, httpServer, sensorService, healthService, metricsCollector, kratosLogger)
-
-	app := newApp(kratosLogger, grpcServer, httpServer)
-	prodLogger.Info("Application created successfully",
-		zap.String("service_name", Name),
-		zap.String("version", Version),
-		zap.String("id", id))
-
-	// Start and wait for stop signal
-	prodLogger.Info("Starting GridTelemetry service...")
-	if err := app.Run(); err != nil {
-		prodLogger.Fatal("Service failed to run", zap.Error(err))
-	}
+	return grpcServer, httpServer
 }

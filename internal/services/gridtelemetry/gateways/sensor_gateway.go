@@ -64,60 +64,106 @@ type SensorGatewayParams struct {
 
 // NewSensorGateway creates a new sensor gateway with database connection
 func NewSensorGateway(params SensorGatewayParams) (sensorcontroller.SensorGateway, func(), error) {
-	config := params.Config
-	clock := params.Clock
-	logger := params.Logger
-	metricsCollector := params.Metrics
-	helper := log.NewHelper(logger)
+	helper := log.NewHelper(params.Logger)
 
-	// Log database configuration details with non-sensitive information
-	if config != nil {
-		// Sanitize the database source for logging
-		sanitizedSource := "[EMPTY]"
-		if config.Database.Source != "" {
-			// Show just the length and schema for debugging
-			prefix := config.Database.Source
-			if len(prefix) > 20 {
-				prefix = prefix[:20] + "..."
-			}
-			sanitizedSource = fmt.Sprintf("[LENGTH:%d,STARTS_WITH:%s]",
-				len(config.Database.Source),
-				prefix)
-		}
-
-		helper.Infow("Database configuration loaded successfully",
-			"driver", config.Database.Driver,
-			"source", sanitizedSource,
-			"max_idle_conns", config.Database.MaxIdleConns,
-			"max_open_conns", config.Database.MaxOpenConns)
+	if err := validateDatabaseConfig(params.Config, helper); err != nil {
+		return nil, nil, err
 	}
 
-	// Validate database configuration
+	logDatabaseConfiguration(params.Config, helper)
+
+	db, err := establishDatabaseConnection(params.Config, helper)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	gateway := &SensorGateway{
+		db:      db,
+		clock:   params.Clock,
+		log:     helper,
+		metrics: params.Metrics,
+	}
+
+	cleanup := createCleanupFunction(gateway, helper)
+	helper.Info("Sensor gateway initialized successfully")
+
+	return gateway, cleanup, nil
+}
+
+// validateDatabaseConfig validates the database configuration
+func validateDatabaseConfig(config *Config, helper *log.Helper) error {
 	if config.Database.Source == "" {
 		helper.Errorf("Database source is empty - MUST be provided via environment variables")
 		helper.Errorf("Set DATA_DATABASE_SOURCE environment variable")
-		return nil, nil, fmt.Errorf("database source is required but not provided - check environment variables")
+		return fmt.Errorf("database source is required but not provided - check environment variables")
+	}
+	return nil
+}
+
+// logDatabaseConfiguration logs database configuration with sanitized source
+func logDatabaseConfiguration(config *Config, helper *log.Helper) {
+	if config == nil {
+		return
 	}
 
-	// Debug: Log the exact database configuration being used
+	sanitizedSource := sanitizeDatabaseSource(config.Database.Source)
+
+	helper.Infow("Database configuration loaded successfully",
+		"driver", config.Database.Driver,
+		"source", sanitizedSource,
+		"max_idle_conns", config.Database.MaxIdleConns,
+		"max_open_conns", config.Database.MaxOpenConns)
+
 	helper.Errorw("DEBUG: NewSensorGateway called with configuration",
 		"driver", config.Database.Driver,
 		"source_length", len(config.Database.Source),
 		"source_empty", config.Database.Source == "",
 		"source_starts_with_postgres", strings.HasPrefix(config.Database.Source, "postgres://"),
 		"source_preview", truncateString(config.Database.Source, dbSourcePreviewLength))
+}
 
-	// Debug: Log right before sql.Open
-	helper.Errorf("DEBUG: About to call sql.Open with source: %s", truncateString(config.Database.Source, dbSourceDebugPreviewLength))
+// sanitizeDatabaseSource creates a sanitized version of the database source for logging
+func sanitizeDatabaseSource(source string) string {
+	if source == "" {
+		return "[EMPTY]"
+	}
 
-	// Open database connection
+	prefix := source
+	if len(prefix) > 20 {
+		prefix = prefix[:20] + "..."
+	}
+
+	return fmt.Sprintf("[LENGTH:%d,STARTS_WITH:%s]", len(source), prefix)
+}
+
+// establishDatabaseConnection opens and configures the database connection
+func establishDatabaseConnection(config *Config, helper *log.Helper) (*sql.DB, error) {
+	helper.Errorf("DEBUG: About to call sql.Open with source: %s",
+		truncateString(config.Database.Source, dbSourceDebugPreviewLength))
+
 	db, err := sql.Open(config.Database.Driver, config.Database.Source)
 	if err != nil {
 		helper.Errorf("failed to open database: %v", err)
-		return nil, nil, err
+		return nil, err
 	}
 
-	// Configure connection pool
+	configureConnectionPool(db, config)
+
+	if err := testConnection(db, helper); err != nil {
+		return nil, err
+	}
+
+	helper.Infow("Database connection established successfully",
+		"driver", config.Database.Driver,
+		"max_idle_conns", config.Database.MaxIdleConns,
+		"max_open_conns", config.Database.MaxOpenConns,
+		"max_lifetime_seconds", config.Database.MaxLifetime)
+
+	return db, nil
+}
+
+// configureConnectionPool sets up the database connection pool parameters
+func configureConnectionPool(db *sql.DB, config *Config) {
 	if config.Database.MaxIdleConns > 0 {
 		db.SetMaxIdleConns(int(config.Database.MaxIdleConns))
 	}
@@ -127,34 +173,23 @@ func NewSensorGateway(params SensorGatewayParams) (sensorcontroller.SensorGatewa
 	if config.Database.MaxLifetime > 0 {
 		db.SetConnMaxLifetime(time.Duration(config.Database.MaxLifetime) * time.Second)
 	}
+}
 
-	// Test the connection
+// testConnection tests the database connection and handles errors
+func testConnection(db *sql.DB, helper *log.Helper) error {
 	if err := db.Ping(); err != nil {
 		helper.Errorf("failed to ping database: %v", err)
 		if closeErr := db.Close(); closeErr != nil {
 			helper.Errorf("failed to close database after ping failure: %v", closeErr)
 		}
-		return nil, nil, err
+		return err
 	}
+	return nil
+}
 
-	helper.Infow("Database connection established successfully",
-		"driver", config.Database.Driver,
-		"max_idle_conns", config.Database.MaxIdleConns,
-		"max_open_conns", config.Database.MaxOpenConns,
-		"max_lifetime_seconds", config.Database.MaxLifetime)
-
-	// Create sensor gateway
-	gateway := &SensorGateway{
-		db:      db,
-		clock:   clock,
-		log:     helper,
-		metrics: metricsCollector,
-	}
-
-	helper.Info("Sensor gateway initialized successfully")
-
-	// Cleanup function
-	cleanup := func() {
+// createCleanupFunction creates the cleanup function for the sensor gateway
+func createCleanupFunction(gateway *SensorGateway, helper *log.Helper) func() {
+	return func() {
 		helper.Info("closing sensor gateway resources")
 		if gateway.db != nil {
 			if err := gateway.db.Close(); err != nil {
@@ -164,8 +199,6 @@ func NewSensorGateway(params SensorGatewayParams) (sensorcontroller.SensorGatewa
 			}
 		}
 	}
-
-	return gateway, cleanup, nil
 }
 
 // CreateSensor creates a new sensor in the database
@@ -276,83 +309,116 @@ func (g *SensorGateway) GetSensor(ctx context.Context, id string) (*sensorentity
 
 // UpdateSensor updates an existing sensor
 func (g *SensorGateway) UpdateSensor(ctx context.Context, updates *sensorentity.SensorUpdates) (*sensorentity.Sensor, error) {
-	setParts := []string{}
-	args := []interface{}{}
-	argIndex := 1
+	updateBuilder := newUpdateQueryBuilder()
 
-	if updates.Name != nil {
-		setParts = append(setParts, fmt.Sprintf("name = $%d", argIndex))
-		args = append(args, *updates.Name)
-		argIndex++
-	}
+	buildUpdateFields(updates, updateBuilder, g)
 
-	if updates.Description != nil {
-		setParts = append(setParts, fmt.Sprintf("description = $%d", argIndex))
-		args = append(args, *updates.Description)
-		argIndex++
-	}
-
-	if updates.Status != nil {
-		setParts = append(setParts, fmt.Sprintf("status = $%d", argIndex))
-		args = append(args, sensorStatusToString(*updates.Status))
-		argIndex++
-	}
-
-	if updates.Location != nil {
-		setParts = append(setParts, fmt.Sprintf("latitude = $%d, longitude = $%d, altitude = $%d", argIndex, argIndex+1, argIndex+2))
-		args = append(args, updates.Location.Latitude, updates.Location.Longitude, updates.Location.Altitude)
-		argIndex += 3
-	}
-
-	if updates.BatteryLevel != nil {
-		setParts = append(setParts, fmt.Sprintf("battery_level = $%d", argIndex))
-		args = append(args, *updates.BatteryLevel)
-		argIndex++
-	}
-
-	if updates.FirmwareVersion != nil {
-		setParts = append(setParts, fmt.Sprintf("firmware_version = $%d", argIndex))
-		args = append(args, *updates.FirmwareVersion)
-		argIndex++
-	}
-
-	if updates.Metadata != nil {
-		metadataJSON := g.marshalMetadata(updates.Metadata)
-		setParts = append(setParts, fmt.Sprintf("metadata = $%d", argIndex))
-		args = append(args, metadataJSON)
-		argIndex++
-	}
-
-	if len(setParts) == 0 {
+	if len(updateBuilder.setParts) == 0 {
 		return g.GetSensor(ctx, updates.ID)
 	}
 
-	setParts = append(setParts, fmt.Sprintf("updated_at = $%d", argIndex))
-	args = append(args, g.clock.Now())
-	argIndex++
+	addTimestampField(updateBuilder, g.clock.Now())
+	query, args := buildFinalUpdateQuery(updateBuilder, updates.ID)
 
-	// Add WHERE condition
-	args = append(args, updates.ID)
-
-	// Build the query with safe string concatenation (setParts are controlled values)
-	query := "UPDATE sensors SET " + strings.Join(setParts, ", ") + " WHERE id = $" + fmt.Sprintf("%d", argIndex) + " AND deleted_at IS NULL"
-
-	result, err := g.db.ExecContext(ctx, query, args...)
-	if err != nil {
-		g.log.WithContext(ctx).Errorf("failed to update sensor: %v", err)
+	if err := executeUpdate(ctx, g.db, g.log, query, args); err != nil {
 		return nil, err
+	}
+
+	return g.GetSensor(ctx, updates.ID)
+}
+
+// updateQueryBuilder helps build UPDATE queries safely
+type updateQueryBuilder struct {
+	setParts []string
+	args     []interface{}
+	argIndex int
+}
+
+// newUpdateQueryBuilder creates a new query builder
+func newUpdateQueryBuilder() *updateQueryBuilder {
+	return &updateQueryBuilder{
+		setParts: []string{},
+		args:     []interface{}{},
+		argIndex: 1,
+	}
+}
+
+// addField adds a field to the update query
+func (b *updateQueryBuilder) addField(fieldName string, value interface{}) {
+	b.setParts = append(b.setParts, fmt.Sprintf("%s = $%d", fieldName, b.argIndex))
+	b.args = append(b.args, value)
+	b.argIndex++
+}
+
+// addLocationFields adds location fields to the update query
+func (b *updateQueryBuilder) addLocationFields(location *sensorentity.Coordinates) {
+	b.setParts = append(b.setParts, fmt.Sprintf("latitude = $%d, longitude = $%d, altitude = $%d",
+		b.argIndex, b.argIndex+1, b.argIndex+2))
+	b.args = append(b.args, location.Latitude, location.Longitude, location.Altitude)
+	b.argIndex += 3
+}
+
+// buildUpdateFields processes all update fields
+func buildUpdateFields(updates *sensorentity.SensorUpdates, builder *updateQueryBuilder, gateway *SensorGateway) {
+	if updates.Name != nil {
+		builder.addField("name", *updates.Name)
+	}
+	if updates.Description != nil {
+		builder.addField("description", *updates.Description)
+	}
+	if updates.Status != nil {
+		builder.addField("status", sensorStatusToString(*updates.Status))
+	}
+	if updates.Location != nil {
+		builder.addLocationFields(updates.Location)
+	}
+	if updates.BatteryLevel != nil {
+		builder.addField("battery_level", *updates.BatteryLevel)
+	}
+	if updates.FirmwareVersion != nil {
+		builder.addField("firmware_version", *updates.FirmwareVersion)
+	}
+	if updates.Metadata != nil {
+		metadataJSON := gateway.marshalMetadata(updates.Metadata)
+		builder.addField("metadata", metadataJSON)
+	}
+}
+
+// addTimestampField adds the updated_at timestamp
+func addTimestampField(builder *updateQueryBuilder, timestamp time.Time) {
+	builder.addField("updated_at", timestamp)
+}
+
+// buildFinalUpdateQuery constructs the final safe UPDATE query using parameterized queries
+func buildFinalUpdateQuery(builder *updateQueryBuilder, id string) (string, []interface{}) {
+	// Use fmt.Sprintf only for the parameterized placeholder index, not for user input
+	whereClause := fmt.Sprintf("WHERE id = $%d AND deleted_at IS NULL", builder.argIndex)
+
+	// Build query using controlled setParts (no user input concatenation)
+	query := "UPDATE sensors SET " + strings.Join(builder.setParts, ", ") + " " + whereClause
+
+	builder.args = append(builder.args, id)
+	return query, builder.args
+}
+
+// executeUpdate executes the update query and validates the result
+func executeUpdate(ctx context.Context, db *sql.DB, logger *log.Helper, query string, args []interface{}) error {
+	result, err := db.ExecContext(ctx, query, args...)
+	if err != nil {
+		logger.WithContext(ctx).Errorf("failed to update sensor: %v", err)
+		return err
 	}
 
 	rowsAffected, err := result.RowsAffected()
 	if err != nil {
-		return nil, err
+		return err
 	}
 
 	if rowsAffected == 0 {
-		return nil, errors.ErrSensorNotFound
+		return errors.ErrSensorNotFound
 	}
 
-	return g.GetSensor(ctx, updates.ID)
+	return nil
 }
 
 // DeleteSensor marks a sensor as deleted

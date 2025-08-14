@@ -134,17 +134,25 @@ func (s *HealthService) Watch(req *pb.HealthRequest, stream pb.HealthService_Wat
 			s.log.Infow("Health watch stream closed")
 			return nil
 		case <-ticker.Chan():
-			// Reuse the Check logic for consistency
-			response, err := s.Check(stream.Context(), req)
-			if err != nil {
-				s.log.Errorw("Health check failed in watch", "error", err)
-				return err
-			}
-
-			if err := stream.Send(response); err != nil {
-				s.log.Errorw("Failed to send health status", "error", err)
+			if err := s.sendHealthUpdate(req, stream); err != nil {
 				return err
 			}
 		}
 	}
+}
+
+// sendHealthUpdate performs a health check and sends the result to the stream
+func (s *HealthService) sendHealthUpdate(req *pb.HealthRequest, stream pb.HealthService_WatchServer) error {
+	response, err := s.Check(stream.Context(), req)
+	if err != nil {
+		s.log.Errorw("Health check failed in watch", "error", err)
+		return err
+	}
+
+	if err := stream.Send(response); err != nil {
+		s.log.Errorw("Failed to send health status", "error", err)
+		return err
+	}
+
+	return nil
 }
