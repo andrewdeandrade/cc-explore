@@ -174,9 +174,8 @@ services:
       - gridtelemetry
 
   gridtelemetry-service:
-    build:
-      context: ..
-      dockerfile: docker/Dockerfile
+    image: gridtelemetry-service:latest
+    platform: linux/amd64
     container_name: gridtelemetry-service
     env_file:
       - ../.env.gridtelemetry

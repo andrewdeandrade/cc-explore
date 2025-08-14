@@ -234,7 +234,13 @@ run_test_suite() {
         bazel_args+=("--test_arg=-v")
     fi
     
-    if bazel test "$bazel_target" "${bazel_args[@]}"; then
+    if [ ${#bazel_args[@]} -gt 0 ]; then
+        bazel test "$bazel_target" "${bazel_args[@]}"
+    else
+        bazel test "$bazel_target"
+    fi
+    
+    if [ $? -eq 0 ]; then
         print_success "$test_name tests passed"
         return 0
     else

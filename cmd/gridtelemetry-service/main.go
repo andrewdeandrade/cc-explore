@@ -141,6 +141,7 @@ func newApp(logger log.Logger, gs *grpc.Server, hs *http.Server) *kratos.App {
 func main() {
 	flag.Parse()
 
+
 	bootstrapLogger, err := initializeBootstrapLogger()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to create bootstrap logger: %v\n", err)
@@ -175,7 +176,7 @@ func main() {
 
 	sensorService, healthService := initializeServices(sensorGateway, clock, kratosLogger, prodLogger)
 
-	grpcServer, httpServer := initializeServers(metricsMiddleware, prodLogger)
+	grpcServer, httpServer := initializeServers(metricsMiddleware, prodLogger, kratosLogger)
 
 	handlers.RegisterServices(grpcServer, httpServer, sensorService, healthService, metricsCollector, kratosLogger)
 
@@ -322,26 +323,31 @@ func initializeServices(sensorGateway sensorcontroller.SensorGateway, clock cloc
 }
 
 // initializeServers sets up gRPC and HTTP servers
-func initializeServers(metricsMiddleware *middleware.MetricsMiddleware, prodLogger *zap.Logger) (*grpc.Server, *http.Server) {
+func initializeServers(metricsMiddleware *middleware.MetricsMiddleware, prodLogger *zap.Logger, kratosLogger log.Logger) (*grpc.Server, *http.Server) {
+	// Create tenancy middleware for request isolation
+	tenancyMiddleware := middleware.TenancyMiddleware(kratosLogger)
+
 	grpcServer := grpc.NewServer(
 		grpc.Address(conf.Server.GRPC.Addr),
 		grpc.Middleware(
 			recovery.Recovery(),
+			tenancyMiddleware, // Add tenancy middleware early in the chain
 			tracing.Server(),
 			metricsMiddleware.Server(),
 		),
 	)
-	prodLogger.Info("gRPC server initialized", zap.String("address", conf.Server.GRPC.Addr))
+	prodLogger.Info("gRPC server initialized with tenancy middleware", zap.String("address", conf.Server.GRPC.Addr))
 
 	httpServer := http.NewServer(
 		http.Address(conf.Server.HTTP.Addr),
 		http.Middleware(
 			recovery.Recovery(),
+			tenancyMiddleware, // Add tenancy middleware early in the chain
 			tracing.Server(),
 			metricsMiddleware.Server(),
 		),
 	)
-	prodLogger.Info("HTTP server initialized", zap.String("address", conf.Server.HTTP.Addr))
+	prodLogger.Info("HTTP server initialized with tenancy middleware", zap.String("address", conf.Server.HTTP.Addr))
 
 	return grpcServer, httpServer
 }

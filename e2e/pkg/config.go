@@ -3,6 +3,7 @@ package pkg
 import (
 	"fmt"
 	"os"
+	"testing"
 
 	"go.uber.org/zap"
 )
@@ -123,4 +124,26 @@ func (e *E2ETestEndpoints) NewFakeSensorClientForTest(logger interface{}) (*Fake
 	}
 
 	return NewFakeSensorClient(zapLogger, e.HTTPUrl, e.GRPCUrl)
+}
+
+// NewTenancyAwareFakeSensorClientForTest creates a tenancy-aware FakeSensorClient for E2E tests
+// This provides automatic tenancy isolation for each test
+func (e *E2ETestEndpoints) NewTenancyAwareFakeSensorClientForTest(t *testing.T, logger interface{}) (*TenancyAwareFakeSensorClient, error) {
+	// Handle different logger types (zap.Logger, log.Logger, or noopLogger)
+	var zapLogger *zap.Logger
+
+	switch l := logger.(type) {
+	case *zap.Logger:
+		zapLogger = l
+	case interface {
+		Log(level interface{}, keyvals ...interface{}) error
+	}:
+		// For noopLogger or other test loggers, create a minimal zap logger
+		zapLogger = zap.NewNop()
+	default:
+		// Default to no-op logger for tests
+		zapLogger = zap.NewNop()
+	}
+
+	return NewTenancyAwareFakeSensorClient(t, zapLogger, e.HTTPUrl, e.GRPCUrl)
 }

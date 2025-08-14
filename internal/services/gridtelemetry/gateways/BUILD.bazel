@@ -9,6 +9,7 @@ go_library(
         "//internal/services/gridtelemetry:__subpackages__",
     ],
     deps = [
+        "//internal/common/data",
         "//internal/common/metrics",
         "//internal/services/gridtelemetry/controllers/sensor",
         "//internal/services/gridtelemetry/entities/sensor",

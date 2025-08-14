@@ -45,17 +45,28 @@ pkg_tar(
     package_dir = "/usr/local/bin",
 )
 
+# Create a tar layer with config files
+pkg_tar(
+    name = "gridtelemetry-config-layer", 
+    srcs = ["//internal/services/gridtelemetry/config:config.yaml"],
+    package_dir = "/app/internal/services/gridtelemetry/config",
+)
+
 # Docker image using OCI rules with distroless base
 oci_image(
     name = "gridtelemetry-service-image",
-    base = "@distroless_base_linux_amd64",  # Use platform-specific base
+    base = "@distroless_base",  # Use multi-platform base
+    workdir = "/app",
     entrypoint = ["/usr/local/bin/gridtelemetry-service"],
     # Set environment variables for the container
     env = {
         "PORT": "8080",
         "GRPC_PORT": "9090",
     },
-    tars = [":gridtelemetry-service-layer"],
+    tars = [
+        ":gridtelemetry-service-layer",
+        ":gridtelemetry-config-layer",
+    ],
     visibility = ["//visibility:public"],
 )
 

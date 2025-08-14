@@ -2,11 +2,15 @@ load("@rules_go//go:def.bzl", "go_library")
 
 go_library(
     name = "middleware",
-    srcs = ["metrics.go"],
+    srcs = [
+        "metrics.go",
+        "tenancy_middleware.go",
+    ],
     importpath = "github.com/andrewdeandrade/gridtelemetry/internal/common/middleware",
     visibility = ["//visibility:public"],
     deps = [
         "//internal/common/metrics",
+        "//internal/common/tenancy",
         "//internal/services/gridtelemetry/errors",
         "@com_github_go_kratos_kratos_v2//errors",
         "@com_github_go_kratos_kratos_v2//log",

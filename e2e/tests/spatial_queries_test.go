@@ -29,15 +29,20 @@ func TestSpatialQueries(t *testing.T) {
 	logger.Info("This test validates spatial query functionality for nearest neighbor searches")
 
 	// Setup test environment using dependency injection (following internal/biz/sensor_test.go patterns)
+	// Using tenancy-aware client for data isolation between test runs
 	endpoints := pkg.NewDefaultE2ETestEndpoints()
 
-	client, err := endpoints.NewFakeSensorClientForTest(logger)
+	client, err := endpoints.NewTenancyAwareFakeSensorClientForTest(t, logger)
 	require.NoError(t, err)
 	defer func() {
 		if err := client.Close(); err != nil {
 			t.Errorf("Failed to close client: %v", err)
 		}
 	}()
+
+	logger.Info("Initialized tenancy-aware client",
+		zap.String("tenancy", client.GetTenancy()),
+		zap.String("test_name", client.GetTestName()))
 
 	t.Run("NearestNeighborSearch", func(t *testing.T) {
 		logger.Info("--- SUBTEST: Nearest Neighbor Search ---")

@@ -19,6 +19,7 @@ type Sensor struct {
 	BatteryLevel    float64
 	FirmwareVersion string
 	OwnerID         string
+	Tenancy         string
 }
 
 // SensorType represents the type of sensor

@@ -1,0 +1,20 @@
+load("@rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "tenancy",
+    srcs = [
+        "constants.go",
+        "errors.go",
+        "propagation.go",
+        "tenancy_context.go",
+        "test_name_validation.go",
+    ],
+    importpath = "github.com/andrewdeandrade/gridtelemetry/internal/common/tenancy",
+    visibility = ["//visibility:public"],
+    deps = [
+        "@com_github_go_playground_validator_v10//:validator",
+        "@io_opentelemetry_go_otel//baggage",
+        "@io_opentelemetry_go_otel//propagation",
+        "@org_golang_google_grpc//metadata",
+    ],
+)

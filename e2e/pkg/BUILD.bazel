@@ -7,14 +7,18 @@ go_library(
         "fake_sensor.go",
         "fake_sensor_client.go",
         "fake_sensor_state.go",
+        "tenancy_sensor_client.go",
     ],
     importpath = "github.com/andrewdeandrade/gridtelemetry/e2e/pkg",
     visibility = ["//visibility:public"],
     deps = [
         "//api/v1/proto",
+        "//internal/common/tenancy",
         "//internal/testutil/fuzzing",
+        "//internal/testutil/tenancyclient",
         "@org_golang_google_grpc//:grpc",
         "@org_golang_google_grpc//credentials/insecure",
+        "@org_golang_google_grpc//metadata",
         "@org_uber_go_zap//:zap",
     ],
 )

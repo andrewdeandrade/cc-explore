@@ -12,6 +12,7 @@ import (
 	"github.com/jonboulle/clockwork"
 	_ "github.com/lib/pq"
 
+	"github.com/andrewdeandrade/gridtelemetry/internal/common/data"
 	"github.com/andrewdeandrade/gridtelemetry/internal/common/metrics"
 	sensorcontroller "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/controllers/sensor"
 	sensorentity "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/entities/sensor"
@@ -46,9 +47,9 @@ func truncateString(s string, maxLen int) string {
 	return s[:maxLen] + "..."
 }
 
-// SensorGateway implements the sensor repository interface with direct database access
+// SensorGateway implements the sensor repository interface with tenancy-aware database access
 type SensorGateway struct {
-	db      *sql.DB
+	db      *data.TenancyDatabase
 	clock   clockwork.Clock
 	log     *log.Helper
 	metrics metrics.Metrics
@@ -72,13 +73,16 @@ func NewSensorGateway(params SensorGatewayParams) (sensorcontroller.SensorGatewa
 
 	logDatabaseConfiguration(params.Config, helper)
 
-	db, err := establishDatabaseConnection(params.Config, helper)
+	rawDB, err := establishDatabaseConnection(params.Config, helper)
 	if err != nil {
 		return nil, nil, err
 	}
 
+	// Wrap with tenancy support
+	tenancyDB := data.NewTenancyDatabase(rawDB)
+
 	gateway := &SensorGateway{
-		db:      db,
+		db:      tenancyDB,
 		clock:   params.Clock,
 		log:     helper,
 		metrics: params.Metrics,
@@ -224,6 +228,7 @@ func (g *SensorGateway) CreateSensor(ctx context.Context, sensor *sensorentity.S
 
 	metadataJSON := g.marshalMetadata(sensor.Metadata)
 
+	// Note: tenancy column is automatically set by the database trigger based on session context
 	err := g.db.QueryRowContext(ctx, query,
 		sensor.ID, sensor.Name, sensor.Description, sensorTypeToString(sensor.Type), sensorStatusToString(sensor.Status),
 		sensor.Location.Latitude, sensor.Location.Longitude, sensor.Location.Altitude,
@@ -256,7 +261,7 @@ func (g *SensorGateway) GetSensor(ctx context.Context, id string) (*sensorentity
 		SELECT id, name, description, type, status,
 			   latitude, longitude, altitude,
 			   created_at, updated_at, last_seen,
-			   metadata, battery_level, firmware_version, owner_id
+			   metadata, battery_level, firmware_version, owner_id, tenancy
 		FROM sensors 
 		WHERE id = $1 AND deleted_at IS NULL
 	`
@@ -272,7 +277,7 @@ func (g *SensorGateway) GetSensor(ctx context.Context, id string) (*sensorentity
 		&sensor.ID, &sensor.Name, &sensor.Description, &typeStr, &statusStr,
 		&sensor.Location.Latitude, &sensor.Location.Longitude, &sensor.Location.Altitude,
 		&sensor.CreatedAt, &sensor.UpdatedAt, &sensor.LastSeen,
-		&metadataJSON, &sensor.BatteryLevel, &firmwareVersion, &sensor.OwnerID,
+		&metadataJSON, &sensor.BatteryLevel, &firmwareVersion, &sensor.OwnerID, &sensor.Tenancy,
 	)
 
 	// Record metrics
@@ -402,7 +407,7 @@ func buildFinalUpdateQuery(builder *updateQueryBuilder, id string) (string, []in
 }
 
 // executeUpdate executes the update query and validates the result
-func executeUpdate(ctx context.Context, db *sql.DB, logger *log.Helper, query string, args []interface{}) error {
+func executeUpdate(ctx context.Context, db *data.TenancyDatabase, logger *log.Helper, query string, args []interface{}) error {
 	result, err := db.ExecContext(ctx, query, args...)
 	if err != nil {
 		logger.WithContext(ctx).Errorf("failed to update sensor: %v", err)

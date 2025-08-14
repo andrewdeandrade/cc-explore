@@ -189,6 +189,45 @@ docker-compose -f docker/docker-compose.yaml logs -f gridtelemetry-service
 - ✅ **Health Checks**: Service connectivity verified before tests
 - ✅ **Credential Display**: All passwords shown in terminal output
 
+## 🏢 Multi-Tenancy E2E Testing System
+
+GridTelemetry includes a comprehensive multi-tenancy system that provides **complete data isolation** between E2E test runs, eliminating test interference and flakiness.
+
+### **🚀 Quick Migration**
+
+Update your existing tests with one line change for complete data isolation:
+
+```go
+// Before: Tests could see data from other test runs
+client, err := endpoints.NewFakeSensorClientForTest(logger)
+
+// After: Complete data isolation per test run  
+client, err := endpoints.NewTenancyAwareFakeSensorClientForTest(t, logger)
+```
+
+### **✅ Benefits**
+- **Zero Test Interference**: Each test runs in complete isolation
+- **Enhanced Debugging**: Automatic tenancy context in all logs  
+- **Parallel Execution**: Tests can run safely in parallel
+- **Transparent Integration**: No changes to existing test logic needed
+
+### **🛠️ How It Works**
+- **🔑 Unique Tenancy IDs**: Each test gets cryptographically unique tenant ID
+- **📡 W3C Baggage Propagation**: Standard context flow across HTTP/gRPC
+- **🛡️ PostgreSQL RLS**: Database-level row security for mandatory isolation
+- **📊 Enhanced Monitoring**: Built-in tenancy classification for metrics/logs
+
+### **📚 Complete Documentation**
+| Guide | Purpose |
+|-------|---------|
+| **[🚀 Quick Start](docs/TENANCY_README.md)** | Get started in 5 minutes |
+| **[📋 Migration Guide](docs/TENANCY_MIGRATION_GUIDE.md)** | Step-by-step test updates |
+| **[🔧 Technical Design](docs/TENANCY_TECHNICAL_DESIGN.md)** | Implementation deep-dive |
+| **[📖 API Reference](docs/TENANCY_API_REFERENCE.md)** | Complete API docs |
+| **[🐛 Troubleshooting](docs/TENANCY_TROUBLESHOOTING.md)** | Common issues & solutions |
+
+**Problem Solved**: Before tenancy, `TestSpatialQueries` expected 0 sensors but found 10 from previous test runs. After tenancy, each test operates in complete isolation with guaranteed 0 initial state.
+
 ## =3 Local Development
 
 ### Security Configuration

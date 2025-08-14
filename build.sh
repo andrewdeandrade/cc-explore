@@ -456,16 +456,20 @@ clean_build() {
 # Build Docker image
 build_docker() {
     print_status "Building Docker image..."
-    bazel build //cmd/gridtelemetry-service:gridtelemetry-service-image
+    bazel build //cmd/gridtelemetry-service:gridtelemetry-service-image --platforms=@rules_go//go/toolchain:linux_amd64_cgo
     
     # Load image into local Docker using the tarball target
-    bazel run //cmd/gridtelemetry-service:gridtelemetry-service-tarball
+    bazel run //cmd/gridtelemetry-service:gridtelemetry-service-tarball --platforms=@rules_go//go/toolchain:linux_amd64_cgo
     print_success "Docker image built and loaded"
 }
 
 # Start Docker Compose services
 docker_up() {
     print_status "Starting services with Docker Compose..."
+    
+    # Ensure we have the latest Bazel-built image
+    print_status "Building latest GridTelemetry service image with Bazel..."
+    build_docker
     
     # Generate SSL certificates if they don't exist
     if [[ ! -d "docker/postgres/ssl" ]] || [[ ! -f "docker/postgres/ssl/server-cert.pem" ]]; then

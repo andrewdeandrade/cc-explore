@@ -11,15 +11,28 @@ import (
 	"go.uber.org/zap"
 )
 
+// SensorClient defines the interface that both FakeSensorClient and TenancyAwareFakeSensorClient implement
+type SensorClient interface {
+	CreateSensorHTTP(ctx context.Context, req HTTPSensorRequest) (*HTTPSensorResponse, error)
+	GetSensorHTTP(ctx context.Context, uuid string) (*HTTPSensorResponse, error)
+	UpdateSensorHTTP(ctx context.Context, uuid string, req HTTPSensorRequest) (*HTTPSensorResponse, error)
+	CreateSensorGRPC(ctx context.Context, req *pb.CreateSensorRequest) (*pb.CreateSensorResponse, error)
+	GetSensorGRPC(ctx context.Context, req *pb.GetSensorRequest) (*pb.GetSensorResponse, error)
+	UpdateSensorGRPC(ctx context.Context, req *pb.UpdateSensorRequest) (*pb.UpdateSensorResponse, error)
+	SearchSensorsGRPC(ctx context.Context, req *pb.SearchSensorsRequest) (*pb.SearchSensorsResponse, error)
+	GetNearestSensorHTTP(ctx context.Context, lat, lng float64) (*HTTPSensorResponse, error)
+	Close() error
+}
+
 // FakeSensor simulates a sensor device for end-to-end testing
 type FakeSensor struct {
 	logger *zap.Logger
 	state  *FakeSensorState
-	client *FakeSensorClient
+	client SensorClient
 }
 
 // NewFakeSensor creates a new fake sensor for testing
-func NewFakeSensor(logger *zap.Logger, name string, location *pb.Coordinates, tags []string, client *FakeSensorClient) *FakeSensor {
+func NewFakeSensor(logger *zap.Logger, name string, location *pb.Coordinates, tags []string, client SensorClient) *FakeSensor {
 	return &FakeSensor{
 		logger: logger.With(zap.String("sensor", name)),
 		state:  NewFakeSensorState(name, location, tags),
@@ -28,7 +41,7 @@ func NewFakeSensor(logger *zap.Logger, name string, location *pb.Coordinates, ta
 }
 
 // NewRandomFakeSensor creates a sensor with fuzzed data
-func NewRandomFakeSensor(logger *zap.Logger, client *FakeSensorClient) *FakeSensor {
+func NewRandomFakeSensor(logger *zap.Logger, client SensorClient) *FakeSensor {
 	name := testfuzz.FuzzSensorName()
 	location := testfuzz.FuzzProtobufCoordinates()
 	tags := testfuzz.FuzzTags()

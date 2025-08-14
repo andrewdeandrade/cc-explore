@@ -17,7 +17,7 @@ server:
 data:
   database:
     driver: postgres
-    source: postgres://gridtelemetry_service:W3DPrudeD3aWvIE4PWotOVWv@postgres:5432/gridtelemetry?sslmode=require
+    source: "${DATA_DATABASE_SOURCE}"
     max_idle_conns: 10
     max_open_conns: 100
     max_lifetime: 3600

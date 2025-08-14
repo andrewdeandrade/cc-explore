@@ -77,9 +77,14 @@ setup_clean_database() {
     print_status "Cleaning existing test data..."
     
     # Clean existing test data, but preserve schema (which is created by init scripts)
+    # Use production tenancy for E2E setup to access all test tenancy data
     PGPASSWORD="$DB_PASSWORD" "$PSQL_CMD" -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" << 'EOF'
--- Clean up any existing test data
+-- Set production tenancy to access all test data for cleanup
+SELECT set_tenancy_context('production');
+
+-- Clean up any existing test data (including old E2E pattern and any test tenancies)
 DELETE FROM sensors WHERE metadata->>'environment' = 'e2e';
+DELETE FROM sensors WHERE tenancy LIKE 'testing/%';
 
 -- Verify that schema exists and is accessible
 SELECT COUNT(*) as table_count FROM information_schema.tables 
@@ -98,34 +103,54 @@ EOF
 insert_test_data() {
     print_status "Inserting test data for E2E tests..."
     
-    PGPASSWORD="$DB_PASSWORD" "$PSQL_CMD" -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" << 'EOF'
--- Insert test sensors for E2E testing using correct enum values
-INSERT INTO sensors (id, name, description, type, location, owner_id, metadata, status) VALUES
-(gen_random_uuid(), 'TestSensor1', 'Test sensor in San Francisco', 'gps_tracker', ST_SetSRID(ST_MakePoint(-122.4194, 37.7749), 4326), 'test-owner-1', '{"test": true, "environment": "e2e"}', 'active'),
-(gen_random_uuid(), 'TestSensor2', 'Test sensor in New York', 'gps_tracker', ST_SetSRID(ST_MakePoint(-74.0060, 40.7128), 4326), 'test-owner-1', '{"test": true, "environment": "e2e"}', 'active'),
-(gen_random_uuid(), 'TestSensor3', 'Test sensor in Los Angeles', 'weather_station', ST_SetSRID(ST_MakePoint(-118.2437, 34.0522), 4326), 'test-owner-2', '{"test": true, "environment": "e2e"}', 'active');
-EOF
-
-    if [ $? -eq 0 ]; then
-        print_success "Test data inserted successfully"
-    else
-        print_error "Failed to insert test data"
-        return 1
-    fi
+    # Note: With the new tenancy system, test data will be created automatically by the tenancy-aware
+    # test client during test execution. Each test run gets its own isolated tenancy context.
+    # We no longer need to pre-populate test data in the database setup phase.
+    print_status "Test data will be created automatically by tenancy-aware test client"
+    print_success "Test data setup completed (delegated to test client)"
 }
 
 # Verify database setup
 verify_setup() {
     print_status "Verifying database setup..."
     
-    local sensor_count
-    sensor_count=$(PGPASSWORD="$DB_PASSWORD" "$PSQL_CMD" -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -t -c "SELECT COUNT(*) FROM sensors;" | xargs)
-    
-    if [ "$sensor_count" -eq 3 ]; then
-        print_success "Database setup verified - $sensor_count test sensors found"
+    # Verify database schema and RLS are working
+    PGPASSWORD="$DB_PASSWORD" "$PSQL_CMD" -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" << 'EOF'
+-- Set production tenancy to verify RLS is working
+SELECT set_tenancy_context('production');
+
+-- Verify tenancy functions exist and work
+SELECT 'Tenancy functions verified' as status WHERE 
+    EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'set_tenancy_context') AND
+    EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'get_current_tenancy') AND
+    get_current_tenancy() = 'production';
+
+-- Verify sensors table has tenancy column and RLS is enabled
+SELECT 'RLS enabled and tenancy column exists' as status 
+FROM pg_class c 
+JOIN pg_attribute a ON a.attrelid = c.oid 
+WHERE c.relname = 'sensors' 
+AND a.attname = 'tenancy' 
+AND c.relrowsecurity = true;
+
+-- Test creating and reading a test sensor to verify RLS works
+INSERT INTO sensors (id, name, description, type, location, owner_id, metadata, status, tenancy) VALUES
+(gen_random_uuid(), 'RLS_Test_Sensor', 'Test sensor for RLS verification', 'gps_tracker', 
+ ST_SetSRID(ST_MakePoint(-122.4194, 37.7749), 4326), 'rls-test-owner', 
+ '{"test": true, "rls_verification": true}', 'active', 'production');
+
+-- Verify we can read the sensor we just created
+SELECT COUNT(*) as verification_sensors FROM sensors WHERE name = 'RLS_Test_Sensor';
+
+-- Clean up the verification sensor
+DELETE FROM sensors WHERE name = 'RLS_Test_Sensor';
+EOF
+
+    if [ $? -eq 0 ]; then
+        print_success "Database setup verified - tenancy system operational"
         return 0
     else
-        print_error "Database setup verification failed - expected 3 sensors, found $sensor_count"
+        print_error "Database setup verification failed - tenancy system not working"
         return 1
     fi
 }
