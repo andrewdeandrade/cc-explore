@@ -1,4 +1,4 @@
-load("@rules_go//go:def.bzl", "go_library")
+load("@rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
     name = "shared",
@@ -11,5 +11,17 @@ go_library(
         "//api/v1/proto",
         "//internal/services/gridtelemetry/errors",
         "@com_github_jonboulle_clockwork//:clockwork",
+    ],
+)
+
+go_test(
+    name = "shared_test",
+    srcs = ["converter_test.go"],
+    embed = [":shared"],
+    deps = [
+        "//api/v1/proto",
+        "//internal/services/gridtelemetry/errors",
+        "@com_github_jonboulle_clockwork//:clockwork",
+        "@com_github_stretchr_testify//assert",
     ],
 )
