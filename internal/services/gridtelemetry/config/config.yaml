@@ -1,0 +1,44 @@
+# GridTelemetry Service Configuration
+# This file contains sensible defaults that can be overridden by:
+# - Environment variables (using Kratos env source)
+# - Kubernetes ConfigMaps
+# - Docker Compose environment files
+
+environment: development
+
+server:
+  http:
+    addr: 0.0.0.0:18080
+    timeout: 1
+  grpc:
+    addr: 0.0.0.0:19090
+    timeout: 1
+
+data:
+  database:
+    driver: postgres
+    # source: # Should be provided via DATA_DATABASE_SOURCE environment variable
+    max_idle_conns: 10
+    max_open_conns: 100
+    max_lifetime: 3600
+
+telemetry:
+  logging:
+    level: info
+    format: json
+    outputs:
+      - type: stdout
+      - type: kafka
+        brokers: 
+          - localhost:9092
+        topic: gridtelemetry-logs
+        async: true
+        compression: gzip
+
+health:
+  checks:
+    - name: database
+      addr: localhost:5432
+      timeout_seconds: 5
+      interval_seconds: 30
+      retries: 3

@@ -5,8 +5,6 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/config"
-	"github.com/andrewdeandrade/gridtelemetry/internal/testutil/fakeconfigloader"
 	kratoslog "github.com/go-kratos/kratos/v2/log"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -47,19 +45,21 @@ func TestNewBootstrapLogger(t *testing.T) {
 }
 
 func TestNewLogger(t *testing.T) {
-	t.Run("fails with nil config loader", func(t *testing.T) {
-		cfg := LoggerConfig{ConfigLoader: nil}
-		logger, err := NewLogger(cfg)
-		assert.Error(t, err)
-		assert.Nil(t, logger)
-		assert.Contains(t, err.Error(), "config loader is required")
-	})
-
 	t.Run("creates logger with minimal config", func(t *testing.T) {
-		// Create a fake config loader
-		configLoader := fakeconfigloader.NewFakeConfigLoader(t)
-
-		cfg := LoggerConfig{ConfigLoader: configLoader}
+		cfg := &Config{
+			Level:  "info",
+			Format: "json",
+			Outputs: []struct {
+				Type        string   `json:"type" yaml:"type"`
+				Brokers     []string `json:"brokers" yaml:"brokers"`
+				Topic       string   `json:"topic" yaml:"topic"`
+				Async       bool     `json:"async" yaml:"async"`
+				Compression string   `json:"compression" yaml:"compression"`
+				FilePath    string   `json:"file_path" yaml:"file_path"`
+			}{
+				{Type: "stdout"},
+			},
+		}
 		logger, err := NewLogger(cfg)
 		require.NoError(t, err)
 		assert.NotNil(t, logger)
@@ -71,9 +71,43 @@ func TestNewLogger(t *testing.T) {
 		_ = logger.Sync()
 	})
 
+	t.Run("creates logger with nil config", func(t *testing.T) {
+		logger, err := NewLogger(nil)
+		require.NoError(t, err)
+		assert.NotNil(t, logger)
+
+		// Test logging
+		logger.Info("test with default config", zap.String("test", "value"))
+
+		// Clean up
+		_ = logger.Sync()
+	})
+
 	t.Run("respects log level configuration", func(t *testing.T) {
-		// This test would require a more sophisticated fake config loader
-		// For now, we'll test the parseLogLevel function separately
+		cfg := &Config{
+			Level:  "debug",
+			Format: "console",
+			Outputs: []struct {
+				Type        string   `json:"type" yaml:"type"`
+				Brokers     []string `json:"brokers" yaml:"brokers"`
+				Topic       string   `json:"topic" yaml:"topic"`
+				Async       bool     `json:"async" yaml:"async"`
+				Compression string   `json:"compression" yaml:"compression"`
+				FilePath    string   `json:"file_path" yaml:"file_path"`
+			}{
+				{Type: "stdout"},
+			},
+		}
+		logger, err := NewLogger(cfg)
+		require.NoError(t, err)
+		assert.NotNil(t, logger)
+
+		// Test logging at debug level
+		logger.Debug("debug message should appear")
+		logger.Info("info message")
+
+		// Clean up
+		_ = logger.Sync()
 	})
 }
 
@@ -212,7 +246,14 @@ func TestConfigureOutputPaths(t *testing.T) {
 	})
 
 	t.Run("stdout output type", func(t *testing.T) {
-		outputs := []*config.Telemetry_LogOutput{
+		outputs := []struct {
+			Type        string   `json:"type" yaml:"type"`
+			Brokers     []string `json:"brokers" yaml:"brokers"`
+			Topic       string   `json:"topic" yaml:"topic"`
+			Async       bool     `json:"async" yaml:"async"`
+			Compression string   `json:"compression" yaml:"compression"`
+			FilePath    string   `json:"file_path" yaml:"file_path"`
+		}{
 			{Type: "stdout"},
 		}
 		outputPaths, errorOutputPaths := configureOutputPaths(outputs)
@@ -221,7 +262,14 @@ func TestConfigureOutputPaths(t *testing.T) {
 	})
 
 	t.Run("empty output type defaults to stdout", func(t *testing.T) {
-		outputs := []*config.Telemetry_LogOutput{
+		outputs := []struct {
+			Type        string   `json:"type" yaml:"type"`
+			Brokers     []string `json:"brokers" yaml:"brokers"`
+			Topic       string   `json:"topic" yaml:"topic"`
+			Async       bool     `json:"async" yaml:"async"`
+			Compression string   `json:"compression" yaml:"compression"`
+			FilePath    string   `json:"file_path" yaml:"file_path"`
+		}{
 			{Type: ""},
 		}
 		outputPaths, errorOutputPaths := configureOutputPaths(outputs)
@@ -230,7 +278,14 @@ func TestConfigureOutputPaths(t *testing.T) {
 	})
 
 	t.Run("file output type", func(t *testing.T) {
-		outputs := []*config.Telemetry_LogOutput{
+		outputs := []struct {
+			Type        string   `json:"type" yaml:"type"`
+			Brokers     []string `json:"brokers" yaml:"brokers"`
+			Topic       string   `json:"topic" yaml:"topic"`
+			Async       bool     `json:"async" yaml:"async"`
+			Compression string   `json:"compression" yaml:"compression"`
+			FilePath    string   `json:"file_path" yaml:"file_path"`
+		}{
 			{Type: "file", FilePath: "/tmp/test.log"},
 		}
 		outputPaths, errorOutputPaths := configureOutputPaths(outputs)
@@ -239,7 +294,14 @@ func TestConfigureOutputPaths(t *testing.T) {
 	})
 
 	t.Run("file output without path ignored", func(t *testing.T) {
-		outputs := []*config.Telemetry_LogOutput{
+		outputs := []struct {
+			Type        string   `json:"type" yaml:"type"`
+			Brokers     []string `json:"brokers" yaml:"brokers"`
+			Topic       string   `json:"topic" yaml:"topic"`
+			Async       bool     `json:"async" yaml:"async"`
+			Compression string   `json:"compression" yaml:"compression"`
+			FilePath    string   `json:"file_path" yaml:"file_path"`
+		}{
 			{Type: "file", FilePath: ""},
 		}
 		outputPaths, errorOutputPaths := configureOutputPaths(outputs)
@@ -249,7 +311,14 @@ func TestConfigureOutputPaths(t *testing.T) {
 	})
 
 	t.Run("kafka output falls back to stdout", func(t *testing.T) {
-		outputs := []*config.Telemetry_LogOutput{
+		outputs := []struct {
+			Type        string   `json:"type" yaml:"type"`
+			Brokers     []string `json:"brokers" yaml:"brokers"`
+			Topic       string   `json:"topic" yaml:"topic"`
+			Async       bool     `json:"async" yaml:"async"`
+			Compression string   `json:"compression" yaml:"compression"`
+			FilePath    string   `json:"file_path" yaml:"file_path"`
+		}{
 			{
 				Type:        "kafka",
 				Brokers:     []string{"localhost:9092"},
@@ -265,7 +334,14 @@ func TestConfigureOutputPaths(t *testing.T) {
 	})
 
 	t.Run("multiple outputs", func(t *testing.T) {
-		outputs := []*config.Telemetry_LogOutput{
+		outputs := []struct {
+			Type        string   `json:"type" yaml:"type"`
+			Brokers     []string `json:"brokers" yaml:"brokers"`
+			Topic       string   `json:"topic" yaml:"topic"`
+			Async       bool     `json:"async" yaml:"async"`
+			Compression string   `json:"compression" yaml:"compression"`
+			FilePath    string   `json:"file_path" yaml:"file_path"`
+		}{
 			{Type: "stdout"},
 			{Type: "file", FilePath: "/tmp/app.log"},
 		}
@@ -377,24 +453,34 @@ func TestLoggerIntegration(t *testing.T) {
 
 		bootstrapLogger.Info("Starting logger integration test")
 
-		// 2. Create fake config loader
-		configLoader := fakeconfigloader.NewFakeConfigLoader(t)
-
-		// 3. Create production logger
-		cfg := LoggerConfig{ConfigLoader: configLoader}
+		// 2. Create production logger with config
+		cfg := &Config{
+			Level:  "info",
+			Format: "json",
+			Outputs: []struct {
+				Type        string   `json:"type" yaml:"type"`
+				Brokers     []string `json:"brokers" yaml:"brokers"`
+				Topic       string   `json:"topic" yaml:"topic"`
+				Async       bool     `json:"async" yaml:"async"`
+				Compression string   `json:"compression" yaml:"compression"`
+				FilePath    string   `json:"file_path" yaml:"file_path"`
+			}{
+				{Type: "stdout"},
+			},
+		}
 		prodLogger, err := NewLogger(cfg)
 		require.NoError(t, err)
 		defer func() { _ = prodLogger.Sync() }()
 
-		// 4. Set global logger
+		// 3. Set global logger
 		err = SetGlobalLogger(prodLogger, bootstrapLogger)
 		require.NoError(t, err)
 
-		// 5. Verify global logger is set
+		// 4. Verify global logger is set
 		globalLogger := GetGlobalLogger()
 		assert.Equal(t, prodLogger, globalLogger)
 
-		// 6. Test logging through global logger
+		// 5. Test logging through global logger
 		globalLogger.Info("Integration test completed successfully",
 			zap.String("test", "integration"),
 			zap.Bool("success", true))

@@ -8,6 +8,9 @@ import (
 	"unsafe"
 
 	"github.com/go-kratos/kratos/v2"
+	"github.com/go-kratos/kratos/v2/config"
+	"github.com/go-kratos/kratos/v2/config/env"
+	"github.com/go-kratos/kratos/v2/config/file"
 	"github.com/go-kratos/kratos/v2/log"
 	"github.com/go-kratos/kratos/v2/middleware/recovery"
 	"github.com/go-kratos/kratos/v2/middleware/tracing"
@@ -17,7 +20,6 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/andrewdeandrade/gridtelemetry/internal/common/logger"
-	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/config"
 	sensorcontroller "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/controllers/sensor"
 	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/gateways"
 	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/handlers"
@@ -41,6 +43,26 @@ var (
 	// Global logger for compatibility
 	Logger *zap.Logger
 )
+
+// Configuration structure for GridTelemetry service
+var conf struct {
+	Environment string `json:"environment" yaml:"environment"`
+	Server      struct {
+		HTTP struct {
+			Addr    string `json:"addr" yaml:"addr"`
+			Timeout int32  `json:"timeout" yaml:"timeout"`
+		} `json:"http" yaml:"http"`
+		GRPC struct {
+			Addr    string `json:"addr" yaml:"addr"`
+			Timeout int32  `json:"timeout" yaml:"timeout"`
+		} `json:"grpc" yaml:"grpc"`
+	} `json:"server" yaml:"server"`
+	Data      gateways.Config `json:"data" yaml:"data"`
+	Telemetry struct {
+		Logging logger.Config `json:"logging" yaml:"logging"`
+	} `json:"telemetry" yaml:"telemetry"`
+	Health health.Config `json:"health" yaml:"health"`
+}
 
 func init() {
 	flag.StringVar(&flagconf, "conf", "configs", "config path, eg: -conf configs or -conf config.yaml")
@@ -104,32 +126,35 @@ func main() {
 		zap.String("service.version", Version),
 		zap.String("service.id", id))
 
-	// Step 2: Create config loader with bootstrap logger
-	configLoader := config.NewConfigLoader()
-	defer func() {
-		if err := configLoader.Close(); err != nil {
-			bootstrapLogger.Error("Failed to close config loader", zap.Error(err))
-		}
-	}()
+	// Step 2: Load configuration using Kratos config
+	c := config.New(
+		config.WithSource(
+			file.NewSource("internal/services/gridtelemetry/config/config.yaml"),
+			env.NewSource(),
+		),
+	)
+	defer c.Close()
 
-	// Step 3: Load configuration using config loader
-	bc, err := configLoader.LoadConfig(flagconf)
-	if err != nil {
+	if err := c.Load(); err != nil {
 		bootstrapLogger.Fatal("Failed to load configuration",
 			zap.Error(err),
 			zap.String("config_path", flagconf))
 	}
 
+	if err := c.Scan(&conf); err != nil {
+		bootstrapLogger.Fatal("Failed to scan configuration",
+			zap.Error(err))
+	}
+
 	bootstrapLogger.Info("Configuration loaded successfully", zap.String("config_path", flagconf))
 
-	// Step 4: Create production logger with configuration
-	cfg := logger.LoggerConfig{ConfigLoader: configLoader}
-	prodLogger, err := logger.NewLogger(cfg)
+	// Step 3: Create production logger with configuration
+	prodLogger, err := logger.NewLogger(&conf.Telemetry.Logging)
 	if err != nil {
 		bootstrapLogger.Fatal("Failed to create production logger", zap.Error(err))
 	}
 
-	// Step 5: Set global logger and configure kratos
+	// Step 4: Set global logger and configure kratos
 	if err := setGlobalLogger(prodLogger, bootstrapLogger); err != nil {
 		bootstrapLogger.Fatal("Failed to set global logger", zap.Error(err))
 	}
@@ -137,23 +162,20 @@ func main() {
 	// From this point forward, use the production logger
 	prodLogger.Info("Production logger initialized successfully")
 
-	// Update config loader to use the production logger (kratos integration already handled globally)
+	// Create kratos logger for dependency injection
 	kratosLogger := logger.NewKratosZapLogger(prodLogger)
-	configLoader.SetLogger(kratosLogger)
 
 	// Log successful server configuration parsing with non-sensitive details
-	if bc.Server != nil {
-		prodLogger.Info("Server configuration loaded successfully",
-			zap.String("http_addr", bc.Server.Http.Addr),
-			zap.String("grpc_addr", bc.Server.Grpc.Addr))
-	}
+	prodLogger.Info("Server configuration loaded successfully",
+		zap.String("http_addr", conf.Server.HTTP.Addr),
+		zap.String("grpc_addr", conf.Server.GRPC.Addr))
 
 	// Initialize clock
 	clock := clockwork.NewRealClock()
 	prodLogger.Info("Clock initialized successfully")
 
 	// Initialize sensor gateway (data layer)
-	sensorGateway, cleanup, err := gateways.NewSensorGateway(bc.Data, clock, kratosLogger)
+	sensorGateway, cleanup, err := gateways.NewSensorGateway(&conf.Data, clock, kratosLogger)
 	if err != nil {
 		prodLogger.Fatal("Failed to initialize sensor gateway", zap.Error(err))
 	}
@@ -166,27 +188,27 @@ func main() {
 
 	// Initialize service layer
 	sensorService := sensor.NewSensorService(sensorController, clock, kratosLogger)
-	healthService := health.NewHealthService(bc.Health, clock, kratosLogger)
+	healthService := health.NewHealthService(&conf.Health, clock, kratosLogger)
 	prodLogger.Info("Service layer initialized successfully")
 
 	// Initialize servers
 	grpcServer := grpc.NewServer(
-		grpc.Address(bc.Server.Grpc.Addr),
+		grpc.Address(conf.Server.GRPC.Addr),
 		grpc.Middleware(
 			recovery.Recovery(),
 			tracing.Server(),
 		),
 	)
-	prodLogger.Info("gRPC server initialized", zap.String("address", bc.Server.Grpc.Addr))
+	prodLogger.Info("gRPC server initialized", zap.String("address", conf.Server.GRPC.Addr))
 
 	httpServer := http.NewServer(
-		http.Address(bc.Server.Http.Addr),
+		http.Address(conf.Server.HTTP.Addr),
 		http.Middleware(
 			recovery.Recovery(),
 			tracing.Server(),
 		),
 	)
-	prodLogger.Info("HTTP server initialized", zap.String("address", bc.Server.Http.Addr))
+	prodLogger.Info("HTTP server initialized", zap.String("address", conf.Server.HTTP.Addr))
 
 	// Register services
 	handlers.RegisterServices(grpcServer, httpServer, sensorService, healthService, kratosLogger)

@@ -8,7 +8,6 @@ import (
 	"sync/atomic"
 	"unsafe"
 
-	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/config"
 	kratoslog "github.com/go-kratos/kratos/v2/log"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
@@ -23,14 +22,18 @@ var Logger *zap.Logger
 // loggerMutex protects logger initialization
 var loggerMutex sync.RWMutex
 
-// LoggerConfig contains configuration for creating a production logger
-type LoggerConfig struct {
-	ConfigLoader ConfigLoaderInterface
-}
-
-// ConfigLoaderInterface defines the methods we need from a config loader
-type ConfigLoaderInterface interface {
-	LoadConfig(configPath string) (*config.Bootstrap, error)
+// Config represents the configuration for logger
+type Config struct {
+	Level   string `json:"level" yaml:"level"`     // info, debug, warn, error
+	Format  string `json:"format" yaml:"format"`   // json, console
+	Outputs []struct {
+		Type        string   `json:"type" yaml:"type"`                 // stdout, kafka, file  
+		Brokers     []string `json:"brokers" yaml:"brokers"`           // For kafka output type
+		Topic       string   `json:"topic" yaml:"topic"`               // For kafka output type
+		Async       bool     `json:"async" yaml:"async"`               // For kafka output type
+		Compression string   `json:"compression" yaml:"compression"`   // For kafka output type
+		FilePath    string   `json:"file_path" yaml:"file_path"`       // For file output type
+	} `json:"outputs" yaml:"outputs"`
 }
 
 // NewBootstrapLogger creates a minimal bootstrap logger for early application startup.
@@ -53,38 +56,26 @@ func NewBootstrapLogger() (*zap.Logger, error) {
 	return logger, nil
 }
 
-// NewLogger creates a production logger with configuration from the provided ConfigLoader.
+// NewLogger creates a production logger with the provided configuration.
 // It supports multiple output destinations including stdout and Kafka based on configuration.
-func NewLogger(cfg LoggerConfig) (*zap.Logger, error) {
-	if cfg.ConfigLoader == nil {
-		return nil, fmt.Errorf("config loader is required")
-	}
-
-	// Load the bootstrap configuration to get logging settings
-	bootstrap, err := cfg.ConfigLoader.LoadConfig("configs/docker.yaml")
-	if err != nil {
-		return nil, fmt.Errorf("failed to load configuration: %w", err)
-	}
-
-	if bootstrap.Telemetry == nil || bootstrap.Telemetry.Logging == nil {
-		// Return a default production logger if no telemetry config
+func NewLogger(cfg *Config) (*zap.Logger, error) {
+	if cfg == nil {
+		// Return a default production logger if no config provided
 		return zap.NewProduction()
 	}
-
-	telemetryLogging := bootstrap.Telemetry.Logging
 
 	// Start with production config as base
 	prodCfg := zap.NewProductionConfig()
 
 	// Set log level from configuration
-	level, err := parseLogLevel(telemetryLogging.Level)
+	level, err := parseLogLevel(cfg.Level)
 	if err != nil {
-		return nil, fmt.Errorf("invalid log level %q: %w", telemetryLogging.Level, err)
+		return nil, fmt.Errorf("invalid log level %q: %w", cfg.Level, err)
 	}
 	prodCfg.Level = zap.NewAtomicLevelAt(level)
 
 	// Configure encoder based on format
-	if telemetryLogging.Format == "console" {
+	if cfg.Format == "console" {
 		prodCfg.Encoding = "console"
 		prodCfg.EncoderConfig = zap.NewDevelopmentEncoderConfig()
 	} else {
@@ -93,7 +84,7 @@ func NewLogger(cfg LoggerConfig) (*zap.Logger, error) {
 	}
 
 	// Configure output paths based on configured outputs
-	outputPaths, errorOutputPaths := configureOutputPaths(telemetryLogging.Outputs)
+	outputPaths, errorOutputPaths := configureOutputPaths(cfg.Outputs)
 	prodCfg.OutputPaths = outputPaths
 	prodCfg.ErrorOutputPaths = errorOutputPaths
 
@@ -166,9 +157,16 @@ func parseLogLevel(level string) (zapcore.Level, error) {
 	}
 }
 
-// configureOutputPaths converts telemetry log outputs to zap output paths
+// configureOutputPaths converts log outputs to zap output paths
 // For now, we support stdout and defer Kafka integration to future implementation
-func configureOutputPaths(outputs []*config.Telemetry_LogOutput) ([]string, []string) {
+func configureOutputPaths(outputs []struct {
+	Type        string   `json:"type" yaml:"type"`
+	Brokers     []string `json:"brokers" yaml:"brokers"`
+	Topic       string   `json:"topic" yaml:"topic"`
+	Async       bool     `json:"async" yaml:"async"`
+	Compression string   `json:"compression" yaml:"compression"`
+	FilePath    string   `json:"file_path" yaml:"file_path"`
+}) ([]string, []string) {
 	if len(outputs) == 0 {
 		return []string{"stdout"}, []string{"stderr"}
 	}

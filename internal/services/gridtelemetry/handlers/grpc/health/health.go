@@ -10,7 +10,6 @@ import (
 	"github.com/jonboulle/clockwork"
 
 	pb "github.com/andrewdeandrade/gridtelemetry/api/v1/proto"
-	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/config"
 )
 
 const (
@@ -20,6 +19,17 @@ const (
 	HealthStatusUnhealthy = "unhealthy"
 )
 
+// Config represents the configuration for the health service
+type Config struct {
+	Checks []struct {
+		Name            string `json:"name" yaml:"name"`
+		Addr            string `json:"addr" yaml:"addr"`
+		TimeoutSeconds  int32  `json:"timeout_seconds" yaml:"timeout_seconds"`
+		IntervalSeconds int32  `json:"interval_seconds" yaml:"interval_seconds"`
+		Retries         int32  `json:"retries" yaml:"retries"`
+	} `json:"checks" yaml:"checks"`
+}
+
 type HealthService struct {
 	pb.UnimplementedHealthServiceServer
 
@@ -27,13 +37,13 @@ type HealthService struct {
 	clock     clockwork.Clock
 	startTime time.Time
 	version   string
-	config    *config.Health // Health configuration from kratos config
+	config    *Config // Health configuration
 
 	// Dependencies for health checks (optional - can be nil for basic health)
 	db *sql.DB // Database connection for health checks
 }
 
-func NewHealthService(config *config.Health, clock clockwork.Clock, logger log.Logger) *HealthService {
+func NewHealthService(config *Config, clock clockwork.Clock, logger log.Logger) *HealthService {
 	helper := log.NewHelper(logger)
 	service := &HealthService{
 		log:       helper,

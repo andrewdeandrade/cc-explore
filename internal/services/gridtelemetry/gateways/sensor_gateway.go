@@ -12,7 +12,6 @@ import (
 	"github.com/jonboulle/clockwork"
 	_ "github.com/lib/pq"
 
-	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/config"
 	sensorcontroller "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/controllers/sensor"
 	sensorentity "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/entities/sensor"
 	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/errors"
@@ -22,6 +21,17 @@ const (
 	dbSourcePreviewLength      = 50
 	dbSourceDebugPreviewLength = 60
 )
+
+// Config represents the configuration for the sensor gateway
+type Config struct {
+	Database struct {
+		Driver       string `json:"driver" yaml:"driver"`
+		Source       string `json:"source" yaml:"source"`
+		MaxIdleConns int32  `json:"max_idle_conns" yaml:"max_idle_conns"`
+		MaxOpenConns int32  `json:"max_open_conns" yaml:"max_open_conns"`
+		MaxLifetime  int32  `json:"max_lifetime" yaml:"max_lifetime"`
+	} `json:"database" yaml:"database"`
+}
 
 // truncateString truncates a string to a maximum length with ellipsis
 func truncateString(s string, maxLen int) string {
@@ -39,11 +49,11 @@ type SensorGateway struct {
 }
 
 // NewSensorGateway creates a new sensor gateway with database connection
-func NewSensorGateway(c *config.Data, clock clockwork.Clock, logger log.Logger) (sensorcontroller.SensorGateway, func(), error) {
+func NewSensorGateway(c *Config, clock clockwork.Clock, logger log.Logger) (sensorcontroller.SensorGateway, func(), error) {
 	helper := log.NewHelper(logger)
 
 	// Log database configuration details with non-sensitive information
-	if c != nil && c.Database != nil {
+	if c != nil {
 		// Sanitize the database source for logging
 		sanitizedSource := "[EMPTY]"
 		if c.Database.Source != "" {

@@ -10,7 +10,6 @@ go_library(
     ],
     deps = [
         "//api/v1/proto",
-        "//internal/services/gridtelemetry/config",
         "@com_github_go_kratos_kratos_v2//log",
         "@com_github_jonboulle_clockwork//:clockwork",
     ],
