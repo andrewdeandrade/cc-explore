@@ -19,7 +19,7 @@ func TenancyMiddleware(logger log.Logger) middleware.Middleware {
 		return func(ctx context.Context, req interface{}) (interface{}, error) {
 			// Skip tenancy validation for health checks and system endpoints
 			if isSystemEndpoint(ctx) {
-				helper.Debugw("Skipping tenancy validation for system endpoint", 
+				helper.Debugw("Skipping tenancy validation for system endpoint",
 					"endpoint", getEndpointInfo(ctx), "reason", "system endpoint exempt from authentication")
 				return handler(ctx, req)
 			}
@@ -198,7 +198,7 @@ func TenancyHTTPFilter(logger log.Logger) func(http.Handler) http.Handler {
 			// Check if this is a system endpoint that doesn't require tenancy
 			if isSystemEndpointHTTP(req.URL.Path) {
 				// Debug level: system endpoints bypass tenancy validation by design
-				logger.Log(log.LevelDebug, "msg", "Skipping tenancy validation for system endpoint", 
+				_ = logger.Log(log.LevelDebug, "msg", "Skipping tenancy validation for system endpoint",
 					"endpoint", req.URL.Path, "reason", "system endpoint exempt from authentication")
 				next.ServeHTTP(writer, req)
 				return
@@ -211,7 +211,7 @@ func TenancyHTTPFilter(logger log.Logger) func(http.Handler) http.Handler {
 			// Validate tenancy
 			tenancyID, err := tenancy.RequiredTenancyFromContext(ctx)
 			if err != nil {
-				logger.Log(log.LevelWarn, "msg", "HTTP request rejected due to missing or invalid tenant authentication",
+				_ = logger.Log(log.LevelWarn, "msg", "HTTP request rejected due to missing or invalid tenant authentication",
 					"error", err.Error(),
 					"method", req.Method,
 					"path", req.URL.Path,
@@ -226,7 +226,7 @@ func TenancyHTTPFilter(logger log.Logger) func(http.Handler) http.Handler {
 			}
 
 			// Debug level: successful validation details
-			logger.Log(log.LevelDebug, "msg", "HTTP request authorized with valid tenant", 
+			_ = logger.Log(log.LevelDebug, "msg", "HTTP request authorized with valid tenant",
 				"tenant_id", tenancyID,
 				"tenant_type", tenancy.GetTenancyType(tenancyID),
 				"method", req.Method,
