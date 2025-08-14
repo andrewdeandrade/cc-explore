@@ -199,13 +199,10 @@ func getHTTPHeadersFromTransport(tr transport.Transporter) http.Header {
 func TenancyHTTPFilter(logger log.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(writer http.ResponseWriter, req *http.Request) {
-			log.Context(req.Context()).Infow("tenancy_http_filter_started",
-				"method", req.Method,
-				"path", req.URL.Path)
-
 			// Check if this is a system endpoint that doesn't require tenancy
 			if isSystemEndpointHTTP(req.URL.Path) {
-				log.Context(req.Context()).Infow("system_endpoint_skipped_http", "path", req.URL.Path)
+				// Use a simpler log message for system endpoints  
+				logger.Log(log.LevelInfo, "msg", "system_endpoint_skipped_http", "path", req.URL.Path, "method", req.Method)
 				next.ServeHTTP(writer, req)
 				return
 			}
@@ -217,7 +214,7 @@ func TenancyHTTPFilter(logger log.Logger) func(http.Handler) http.Handler {
 			// Validate tenancy
 			tenancyID, err := tenancy.RequiredTenancyFromContext(ctx)
 			if err != nil {
-				log.Context(ctx).Errorw("tenancy_http_filter_validation_failed",
+				logger.Log(log.LevelError, "msg", "tenancy_http_filter_validation_failed",
 					"error", err.Error(),
 					"method", req.Method,
 					"path", req.URL.Path,
@@ -231,7 +228,7 @@ func TenancyHTTPFilter(logger log.Logger) func(http.Handler) http.Handler {
 			}
 
 			// Log successful validation
-			log.Context(ctx).Infow("tenancy_http_filter_validated",
+			logger.Log(log.LevelInfo, "msg", "tenancy_http_filter_validated",
 				"tenancy", tenancyID,
 				"tenancy_type", tenancy.GetTenancyType(tenancyID),
 				"method", req.Method,
