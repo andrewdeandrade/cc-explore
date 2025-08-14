@@ -1,0 +1,23 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "data",
+    srcs = ["tenancy_database.go"],
+    importpath = "github.com/andrewdeandrade/gridtelemetry/internal/common/data",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//internal/common/tenancy",
+        "@com_github_lib_pq//:pq",
+    ],
+)
+
+go_test(
+    name = "tenancy_database_test",
+    srcs = ["tenancy_database_test.go"],
+    embed = [":data"],
+    deps = [
+        "//internal/common/tenancy",
+        "@com_github_lib_pq//:pq",
+        "@com_github_stretchr_testify//assert",
+    ],
+)
