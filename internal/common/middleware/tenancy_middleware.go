@@ -153,8 +153,9 @@ func getGRPCEndpointInfo(ctx context.Context) string {
 
 // getOperationFromContext attempts to get the gRPC operation name from context
 func getOperationFromContext(ctx context.Context) string {
-	// This is a helper that would need to be implemented based on how
-	// your gRPC server sets operation names in context
-	// For now, return empty string
-	return ""
+	info, ok := transport.FromServerContext(ctx)
+	if !ok {
+		return ""
+	}
+	return info.Operation()
 }

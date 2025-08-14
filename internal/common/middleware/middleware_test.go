@@ -1018,7 +1018,7 @@ func TestGetEndpointInfo(t *testing.T) {
 					operation: "/gridtelemetry.SensorService/CreateSensor",
 				},
 			),
-			expectedEndpoint: "gRPC unknown",
+			expectedEndpoint: "gRPC /gridtelemetry.SensorService/CreateSensor",
 		},
 		{
 			name:             "context without transport",
