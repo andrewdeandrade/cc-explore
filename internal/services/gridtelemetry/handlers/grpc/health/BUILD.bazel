@@ -1,4 +1,4 @@
-load("@rules_go//go:def.bzl", "go_library")
+load("@rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
     name = "health",
@@ -12,5 +12,18 @@ go_library(
         "//api/v1/proto",
         "@com_github_go_kratos_kratos_v2//log",
         "@com_github_jonboulle_clockwork//:clockwork",
+    ],
+)
+
+go_test(
+    name = "health_test",
+    srcs = ["health_test.go"],
+    embed = [":health"],
+    deps = [
+        "//api/v1/proto",
+        "@com_github_go_kratos_kratos_v2//log",
+        "@com_github_jonboulle_clockwork//:clockwork",
+        "@com_github_stretchr_testify//assert",
+        "@org_golang_google_grpc//metadata",
     ],
 )
