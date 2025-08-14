@@ -14,9 +14,10 @@ import (
 )
 
 // TestSensorLifecycleHTTP validates the complete sensor lifecycle using HTTP REST calls only
-// TEMPORARILY DISABLED - Focus on gRPC E2E tests first
+// CURRENTLY SKIPPED: HTTP tenancy middleware is not being invoked (framework integration issue)
+// TODO: Fix HTTP middleware integration - tenancy extraction works for gRPC but not HTTP routes
 func TestSensorLifecycleHTTP(t *testing.T) {
-	t.Skip("Temporarily disabled - focusing on gRPC E2E tests first")
+	t.Skip("HTTP tenancy middleware not properly integrated with Kratos HTTP routes - requires framework debugging")
 	logger, _ := zap.NewProduction()
 	defer func() {
 		if err := logger.Sync(); err != nil {
@@ -24,7 +25,9 @@ func TestSensorLifecycleHTTP(t *testing.T) {
 		}
 	}()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	// Create tenancy-aware context for this test
+	ctx := pkg.NewTenancyAwareContext(t)
+	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
 
 	logger.Info("=== STARTING SENSOR LIFECYCLE HTTP E2E TEST ===")

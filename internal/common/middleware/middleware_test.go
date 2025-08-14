@@ -862,9 +862,7 @@ func TestExtractAndValidateTenancy(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			logger := log.NewStdLogger(os.Stdout)
-
-			ctx, err := extractAndValidateTenancy(tt.ctx, logger)
+			ctx, err := extractAndValidateTenancy(tt.ctx)
 
 			if tt.expectError {
 				assert.Error(t, err)

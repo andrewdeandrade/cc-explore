@@ -16,13 +16,16 @@ import (
 func TenancyMiddleware(logger log.Logger) middleware.Middleware {
 	return func(handler middleware.Handler) middleware.Handler {
 		return func(ctx context.Context, req interface{}) (interface{}, error) {
+			log.Context(ctx).Infow("tenancy_middleware_started")
+
 			// Skip tenancy validation for health checks and system endpoints
 			if isSystemEndpoint(ctx) {
+				log.Context(ctx).Infow("system_endpoint_skipped", "endpoint", getEndpointInfo(ctx))
 				return handler(ctx, req)
 			}
 
 			// Extract and validate tenancy from context
-			ctx, err := extractAndValidateTenancy(ctx, logger)
+			ctx, err := extractAndValidateTenancy(ctx)
 			if err != nil {
 				log.Context(ctx).Errorw(
 					"tenancy_validation_failed",
@@ -38,21 +41,29 @@ func TenancyMiddleware(logger log.Logger) middleware.Middleware {
 }
 
 // extractAndValidateTenancy extracts tenancy from transport context and validates it
-func extractAndValidateTenancy(ctx context.Context, _ log.Logger) (context.Context, error) {
+func extractAndValidateTenancy(ctx context.Context) (context.Context, error) {
 	// Get transport info
 	tr, ok := transport.FromServerContext(ctx)
 	if !ok {
+		log.Context(ctx).Errorw("transport_context_missing")
 		return ctx, kratoserrors.InternalServer("TRANSPORT_ERROR", "Transport context not found")
 	}
+
+	log.Context(ctx).Infow("tenancy_middleware_processing",
+		"transport_kind", tr.Kind().String(),
+		"endpoint", getEndpointInfo(ctx))
 
 	var extractedCtx context.Context
 
 	// Handle different transport types
 	switch tr.Kind() {
 	case transport.KindHTTP:
-		// For HTTP, try to extract from the transport context directly
-		// This works with the Kratos HTTP server implementation
-		extractedCtx = extractTenancyFromHTTP(ctx, nil)
+		// Extract HTTP headers from transport and use them for tenancy extraction
+		headers := getHTTPHeadersFromTransport(tr)
+		log.Context(ctx).Infow("http_headers_extracted",
+			"baggage_header", headers.Get("baggage"),
+			"headers_count", len(headers))
+		extractedCtx = extractTenancyFromHTTP(ctx, headers)
 	case transport.KindGRPC:
 		// Extract from gRPC metadata
 		extractedCtx = extractTenancyFromGRPC(ctx)
@@ -63,6 +74,10 @@ func extractAndValidateTenancy(ctx context.Context, _ log.Logger) (context.Conte
 	// Validate that tenancy is present and valid
 	tenancyID, err := tenancy.RequiredTenancyFromContext(extractedCtx)
 	if err != nil {
+		log.Context(ctx).Errorw("tenancy_validation_failed",
+			"error", err.Error(),
+			"transport_kind", tr.Kind().String(),
+			"endpoint", getEndpointInfo(ctx))
 		// Return a proper HTTP 400 BadRequest error with descriptive message
 		return ctx, kratoserrors.BadRequest("TENANCY_REQUIRED", "Tenancy context is required for this endpoint. Please provide valid tenancy information in the request headers.")
 	}
@@ -158,4 +173,23 @@ func getOperationFromContext(ctx context.Context) string {
 		return ""
 	}
 	return info.Operation()
+}
+
+// getHTTPHeadersFromTransport extracts HTTP headers from the Kratos HTTP transport
+func getHTTPHeadersFromTransport(tr transport.Transporter) http.Header {
+	// Use type assertion to get the HTTP request from the transport
+	httpTransport, ok := tr.(interface {
+		Request() *http.Request
+	})
+	if !ok {
+		// Return empty headers if we can't access the request
+		return http.Header{}
+	}
+
+	req := httpTransport.Request()
+	if req == nil {
+		return http.Header{}
+	}
+
+	return req.Header
 }
