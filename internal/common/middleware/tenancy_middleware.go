@@ -14,21 +14,20 @@ import (
 
 // TenancyMiddleware ensures all requests have valid tenancy context
 func TenancyMiddleware(logger log.Logger) middleware.Middleware {
+	helper := log.NewHelper(logger)
 	return func(handler middleware.Handler) middleware.Handler {
 		return func(ctx context.Context, req interface{}) (interface{}, error) {
-			log.Context(ctx).Infow("tenancy_middleware_started")
-
 			// Skip tenancy validation for health checks and system endpoints
 			if isSystemEndpoint(ctx) {
-				log.Context(ctx).Infow("system_endpoint_skipped", "endpoint", getEndpointInfo(ctx))
+				helper.Debugw("Skipping tenancy validation for system endpoint", 
+					"endpoint", getEndpointInfo(ctx), "reason", "system endpoint exempt from authentication")
 				return handler(ctx, req)
 			}
 
 			// Extract and validate tenancy from context
 			ctx, err := extractAndValidateTenancy(ctx)
 			if err != nil {
-				log.Context(ctx).Errorw(
-					"tenancy_validation_failed",
+				helper.Warnw("gRPC request rejected due to missing or invalid tenant authentication",
 					"error", err,
 					"endpoint", getEndpointInfo(ctx),
 				)
@@ -49,8 +48,9 @@ func extractAndValidateTenancy(ctx context.Context) (context.Context, error) {
 		return ctx, kratoserrors.InternalServer("TRANSPORT_ERROR", "Transport context not found")
 	}
 
-	log.Context(ctx).Infow("tenancy_middleware_processing",
-		"transport_kind", tr.Kind().String(),
+	// Debug level: processing details
+	log.Context(ctx).Debugw("Processing tenancy validation",
+		"transport", tr.Kind().String(),
 		"endpoint", getEndpointInfo(ctx))
 
 	var extractedCtx context.Context
@@ -60,9 +60,6 @@ func extractAndValidateTenancy(ctx context.Context) (context.Context, error) {
 	case transport.KindHTTP:
 		// Extract HTTP headers from transport and use them for tenancy extraction
 		headers := getHTTPHeadersFromTransport(tr)
-		log.Context(ctx).Infow("http_headers_extracted",
-			"baggage_header", headers.Get("baggage"),
-			"headers_count", len(headers))
 		extractedCtx = extractTenancyFromHTTP(ctx, headers)
 	case transport.KindGRPC:
 		// Extract from gRPC metadata
@@ -74,19 +71,18 @@ func extractAndValidateTenancy(ctx context.Context) (context.Context, error) {
 	// Validate that tenancy is present and valid
 	tenancyID, err := tenancy.RequiredTenancyFromContext(extractedCtx)
 	if err != nil {
-		log.Context(ctx).Errorw("tenancy_validation_failed",
+		log.Context(ctx).Warnw("gRPC request rejected due to missing or invalid tenant authentication",
 			"error", err.Error(),
-			"transport_kind", tr.Kind().String(),
+			"transport", tr.Kind().String(),
 			"endpoint", getEndpointInfo(ctx))
 		// Return a proper HTTP 400 BadRequest error with descriptive message
 		return ctx, kratoserrors.BadRequest("TENANCY_REQUIRED", "Tenancy context is required for this endpoint. Please provide valid tenancy information in the request headers.")
 	}
 
-	// Log tenancy information for observability
-	log.Context(extractedCtx).Infow(
-		"request_tenancy_validated",
-		"tenancy", tenancyID,
-		"tenancy_type", tenancy.GetTenancyType(tenancyID),
+	// Log tenancy validation success at debug level
+	log.Context(extractedCtx).Debugw("gRPC request authorized with valid tenant",
+		"tenant_id", tenancyID,
+		"tenant_type", tenancy.GetTenancyType(tenancyID),
 		"transport", tr.Kind().String(),
 		"endpoint", getEndpointInfo(extractedCtx),
 	)
@@ -201,8 +197,9 @@ func TenancyHTTPFilter(logger log.Logger) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(writer http.ResponseWriter, req *http.Request) {
 			// Check if this is a system endpoint that doesn't require tenancy
 			if isSystemEndpointHTTP(req.URL.Path) {
-				// Use a simpler log message for system endpoints  
-				logger.Log(log.LevelInfo, "msg", "system_endpoint_skipped_http", "path", req.URL.Path, "method", req.Method)
+				// Debug level: system endpoints bypass tenancy validation by design
+				logger.Log(log.LevelDebug, "msg", "Skipping tenancy validation for system endpoint", 
+					"endpoint", req.URL.Path, "reason", "system endpoint exempt from authentication")
 				next.ServeHTTP(writer, req)
 				return
 			}
@@ -214,11 +211,12 @@ func TenancyHTTPFilter(logger log.Logger) func(http.Handler) http.Handler {
 			// Validate tenancy
 			tenancyID, err := tenancy.RequiredTenancyFromContext(ctx)
 			if err != nil {
-				logger.Log(log.LevelError, "msg", "tenancy_http_filter_validation_failed",
+				logger.Log(log.LevelWarn, "msg", "HTTP request rejected due to missing or invalid tenant authentication",
 					"error", err.Error(),
 					"method", req.Method,
 					"path", req.URL.Path,
-					"baggage_header", req.Header.Get("baggage"))
+					"client_ip", req.RemoteAddr,
+					"user_agent", req.Header.Get("User-Agent"))
 
 				// Return HTTP 400 error
 				writer.Header().Set("Content-Type", "application/json")
@@ -227,10 +225,10 @@ func TenancyHTTPFilter(logger log.Logger) func(http.Handler) http.Handler {
 				return
 			}
 
-			// Log successful validation
-			logger.Log(log.LevelInfo, "msg", "tenancy_http_filter_validated",
-				"tenancy", tenancyID,
-				"tenancy_type", tenancy.GetTenancyType(tenancyID),
+			// Debug level: successful validation details
+			logger.Log(log.LevelDebug, "msg", "HTTP request authorized with valid tenant", 
+				"tenant_id", tenancyID,
+				"tenant_type", tenancy.GetTenancyType(tenancyID),
 				"method", req.Method,
 				"path", req.URL.Path)
 
