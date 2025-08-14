@@ -14,7 +14,7 @@ go_test(
         "//api/v1/proto",
         "//e2e/pkg",
         "@com_github_stretchr_testify//require",
-        "@org_uber_go_zap//:go_default_library",
+        "@org_uber_go_zap//:zap",
     ],
 )
 
@@ -33,7 +33,7 @@ go_test(
         "//e2e/pkg",
         "//internal/testutil/fuzzing",
         "@com_github_stretchr_testify//require",
-        "@org_uber_go_zap//:go_default_library",
+        "@org_uber_go_zap//:zap",
     ],
 )
 
@@ -48,7 +48,7 @@ go_test(
         "//e2e/pkg",
         "//internal/testutil/fuzzing",
         "@com_github_stretchr_testify//require",
-        "@org_uber_go_zap//:go_default_library",
+        "@org_uber_go_zap//:zap",
     ],
 )
 
@@ -62,7 +62,7 @@ go_test(
         "//api/v1/proto",
         "//e2e/pkg",
         "@com_github_stretchr_testify//require",
-        "@org_uber_go_zap//:go_default_library",
+        "@org_uber_go_zap//:zap",
     ],
 )
 

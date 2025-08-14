@@ -252,9 +252,13 @@ run_all_tests() {
     
     local failed_tests=()
     
-    # Run sensor lifecycle tests
-    if ! run_test_suite "Sensor Lifecycle" "//e2e/tests:sensor_lifecycle_test" "$verbose"; then
-        failed_tests+=("lifecycle")
+    # Run sensor lifecycle tests (both gRPC and HTTP)
+    if ! run_test_suite "Sensor Lifecycle gRPC" "//e2e/tests:sensor_lifecycle_grpc_test" "$verbose"; then
+        failed_tests+=("lifecycle-grpc")
+    fi
+    
+    if ! run_test_suite "Sensor Lifecycle HTTP" "//e2e/tests:sensor_lifecycle_http_test" "$verbose"; then
+        failed_tests+=("lifecycle-http")
     fi
     
     # Run spatial query tests
@@ -570,8 +574,9 @@ case "$COMMAND" in
             fi
         fi
         
-        # Run lifecycle tests
-        run_test_suite "Sensor Lifecycle" "//e2e/tests:sensor_lifecycle_test" "$VERBOSE"
+        # Run lifecycle tests (both gRPC and HTTP)
+        run_test_suite "Sensor Lifecycle gRPC" "//e2e/tests:sensor_lifecycle_grpc_test" "$VERBOSE"
+        run_test_suite "Sensor Lifecycle HTTP" "//e2e/tests:sensor_lifecycle_http_test" "$VERBOSE"
         TEST_RESULT=$?
         
         # Cleanup environment unless skipped
