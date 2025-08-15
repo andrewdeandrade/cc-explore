@@ -1,0 +1,877 @@
+# GridTelemetry Performance Testing & Monitoring
+#
+# This workflow handles:
+# - Load testing with k6 for API endpoints
+# - Database performance testing
+# - Memory and CPU profiling
+# - Performance regression detection
+# - Baseline performance establishment
+#
+# Triggers:
+# - Weekly performance baseline runs
+# - Performance tests on main branch changes
+# - Manual performance testing with custom parameters
+# - Before production deployments
+
+name: Performance Testing
+
+on:
+  schedule:
+    # Weekly performance baseline on Sundays at 4 AM UTC
+    - cron: '0 4 * * 0'
+  push:
+    branches: [main]
+    paths:
+      - 'internal/**'
+      - 'cmd/**'
+      - 'api/**'
+      - 'docker/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'internal/**'
+      - 'cmd/**'
+      - 'api/**'
+  workflow_dispatch:
+    inputs:
+      test_type:
+        description: 'Type of performance test'
+        type: choice
+        options:
+          - load-test
+          - stress-test
+          - endurance-test
+          - spike-test
+          - baseline-establishment
+        default: load-test
+      duration:
+        description: 'Test duration (e.g., 5m, 30s)'
+        required: true
+        default: '2m'
+      virtual_users:
+        description: 'Number of virtual users'
+        required: true
+        default: '50'
+      target_rps:
+        description: 'Target requests per second'
+        required: false
+        default: '100'
+
+env:
+  GO_VERSION: '1.22'
+  K6_VERSION: 'v0.47.0'
+  
+jobs:
+  # Setup and build for performance testing
+  setup-performance-env:
+    name: Setup Performance Environment
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    
+    outputs:
+      test-config: ${{ steps.config.outputs.config }}
+      
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: ${{ env.GO_VERSION }}
+        
+    - name: Set up Bazel
+      uses: bazel-contrib/setup-bazel@0.8.1
+      with:
+        bazelisk-version: '1.19.0'
+        
+    - name: Cache Bazel artifacts
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cache/bazel
+          ~/.cache/bazelisk
+        key: ${{ runner.os }}-bazel-perf-${{ hashFiles('**/*.bzl', '**/*.bazel', 'MODULE.bazel') }}
+        restore-keys: |
+          ${{ runner.os }}-bazel-perf-
+          
+    - name: Install performance tools
+      run: |
+        # Install k6 for load testing
+        curl -L https://github.com/grafana/k6/releases/download/${{ env.K6_VERSION }}/k6-${{ env.K6_VERSION }}-linux-amd64.tar.gz | tar xz
+        sudo mv k6-${{ env.K6_VERSION }}-linux-amd64/k6 /usr/local/bin/
+        
+        # Install additional profiling tools
+        go install github.com/google/pprof@latest
+        go install golang.org/x/perf/cmd/benchstat@latest
+        
+    - name: Configure test parameters
+      id: config
+      run: |
+        if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          TEST_TYPE="${{ github.event.inputs.test_type }}"
+          DURATION="${{ github.event.inputs.duration }}"
+          VUS="${{ github.event.inputs.virtual_users }}"
+          RPS="${{ github.event.inputs.target_rps }}"
+        elif [ "${{ github.event_name }}" = "schedule" ]; then
+          TEST_TYPE="baseline-establishment"
+          DURATION="5m"
+          VUS="100"
+          RPS="200"
+        else
+          TEST_TYPE="load-test"
+          DURATION="1m"
+          VUS="20"
+          RPS="50"
+        fi
+        
+        CONFIG="{\"type\":\"$TEST_TYPE\",\"duration\":\"$DURATION\",\"vus\":\"$VUS\",\"rps\":\"$RPS\"}"
+        echo "config=$CONFIG" >> $GITHUB_OUTPUT
+        echo "Test configuration: $CONFIG"
+        
+    - name: Build service for testing
+      run: |
+        ./tools/install-tools.sh
+        ./build.sh generate
+        ./build.sh build
+        ./build.sh docker-build
+        
+    - name: Generate test credentials
+      run: |
+        ./scripts/generate-all-credentials.sh --force
+
+  # API Load Testing
+  api-load-testing:
+    name: API Load Testing
+    runs-on: ubuntu-latest
+    needs: setup-performance-env
+    timeout-minutes: 20
+    
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: gridtelemetry
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Set up test environment
+      run: |
+        # Install k6
+        curl -L https://github.com/grafana/k6/releases/download/${{ env.K6_VERSION }}/k6-${{ env.K6_VERSION }}-linux-amd64.tar.gz | tar xz
+        sudo mv k6-${{ env.K6_VERSION }}-linux-amd64/k6 /usr/local/bin/
+        
+        # Restore credentials
+        ./scripts/generate-all-credentials.sh --force
+        
+    - name: Start GridTelemetry service
+      run: |
+        source ./scripts/source-credentials.sh
+        docker-compose -f docker/docker-compose.yaml up -d gridtelemetry-service postgres
+        
+        # Wait for service to be ready
+        echo "Waiting for service to start..."
+        for i in {1..30}; do
+          if curl -f http://localhost:8000/health >/dev/null 2>&1; then
+            echo "Service is ready"
+            break
+          fi
+          sleep 5
+        done
+        
+    - name: Create k6 test script
+      run: |
+        TEST_CONFIG='${{ needs.setup-performance-env.outputs.test-config }}'
+        DURATION=$(echo $TEST_CONFIG | jq -r '.duration')
+        VUS=$(echo $TEST_CONFIG | jq -r '.vus')
+        RPS=$(echo $TEST_CONFIG | jq -r '.rps')
+        
+        cat > performance-test.js << 'EOF'
+        import http from 'k6/http';
+        import { check, sleep } from 'k6';
+        import { Rate, Trend, Counter } from 'k6/metrics';
+        
+        // Custom metrics
+        const errorRate = new Rate('error_rate');
+        const responseTime = new Trend('response_time');
+        const successCounter = new Counter('success_requests');
+        const errorCounter = new Counter('error_requests');
+        
+        // Test configuration
+        export const options = {
+          vus: parseInt(__ENV.VUS || '20'),
+          duration: __ENV.DURATION || '1m',
+          thresholds: {
+            http_req_duration: ['p(95)<500', 'p(99)<1000'], // 95% under 500ms, 99% under 1s
+            error_rate: ['rate<0.01'], // Error rate under 1%
+            http_req_failed: ['rate<0.01'],
+          },
+        };
+        
+        const BASE_URL = __ENV.BASE_URL || 'http://localhost:8000';
+        
+        // Test scenarios
+        const scenarios = {
+          // Health check - lightweight endpoint
+          health_check: {
+            weight: 20,
+            exec: 'testHealthCheck',
+          },
+          // API health - slightly heavier
+          api_health: {
+            weight: 15, 
+            exec: 'testApiHealth',
+          },
+          // Sensor creation - database write
+          create_sensor: {
+            weight: 25,
+            exec: 'testCreateSensor',
+          },
+          // Sensor retrieval - database read
+          get_sensor: {
+            weight: 30,
+            exec: 'testGetSensor',
+          },
+          // Sensor listing - database query
+          list_sensors: {
+            weight: 10,
+            exec: 'testListSensors',
+          },
+        };
+        
+        let sensorIds = [];
+        
+        export function testHealthCheck() {
+          const response = http.get(`${BASE_URL}/health`);
+          const success = check(response, {
+            'health check status 200': (r) => r.status === 200,
+            'health check response time < 100ms': (r) => r.timings.duration < 100,
+          });
+          
+          if (success) {
+            successCounter.add(1);
+          } else {
+            errorCounter.add(1);
+            errorRate.add(1);
+          }
+          
+          responseTime.add(response.timings.duration);
+        }
+        
+        export function testApiHealth() {
+          const response = http.get(`${BASE_URL}/api/v1/health`);
+          const success = check(response, {
+            'api health status 200': (r) => r.status === 200,
+            'api health response time < 200ms': (r) => r.timings.duration < 200,
+          });
+          
+          if (success) successCounter.add(1);
+          else { errorCounter.add(1); errorRate.add(1); }
+          
+          responseTime.add(response.timings.duration);
+        }
+        
+        export function testCreateSensor() {
+          const sensorData = {
+            name: `TestSensor_${Date.now()}_${Math.random()}`,
+            description: 'Performance test sensor',
+            type: 'TEMPERATURE',
+            location: {
+              latitude: Math.random() * 180 - 90,
+              longitude: Math.random() * 360 - 180,
+              altitude: 100
+            },
+            metadata: {
+              test: 'performance',
+              created_by: 'k6'
+            },
+            owner_id: 'perf-test-user'
+          };
+          
+          const response = http.post(
+            `${BASE_URL}/api/v1/sensors`,
+            JSON.stringify(sensorData),
+            { headers: { 'Content-Type': 'application/json' } }
+          );
+          
+          const success = check(response, {
+            'create sensor status 201': (r) => r.status === 201,
+            'create sensor response time < 1000ms': (r) => r.timings.duration < 1000,
+            'create sensor has id': (r) => r.json('id') !== '',
+          });
+          
+          if (success) {
+            successCounter.add(1);
+            const responseData = response.json();
+            if (responseData && responseData.id) {
+              sensorIds.push(responseData.id);
+            }
+          } else {
+            errorCounter.add(1);
+            errorRate.add(1);
+          }
+          
+          responseTime.add(response.timings.duration);
+        }
+        
+        export function testGetSensor() {
+          if (sensorIds.length === 0) {
+            // If no sensors created yet, try a dummy ID (should return 404)
+            const response = http.get(`${BASE_URL}/api/v1/sensors/dummy-id`);
+            check(response, {
+              'get sensor handles missing sensor': (r) => r.status === 404,
+            });
+            return;
+          }
+          
+          const sensorId = sensorIds[Math.floor(Math.random() * sensorIds.length)];
+          const response = http.get(`${BASE_URL}/api/v1/sensors/${sensorId}`);
+          
+          const success = check(response, {
+            'get sensor status 200': (r) => r.status === 200,
+            'get sensor response time < 300ms': (r) => r.timings.duration < 300,
+            'get sensor has data': (r) => r.json('name') !== '',
+          });
+          
+          if (success) successCounter.add(1);
+          else { errorCounter.add(1); errorRate.add(1); }
+          
+          responseTime.add(response.timings.duration);
+        }
+        
+        export function testListSensors() {
+          const response = http.get(`${BASE_URL}/api/v1/sensors`);
+          
+          const success = check(response, {
+            'list sensors status 200': (r) => r.status === 200,
+            'list sensors response time < 500ms': (r) => r.timings.duration < 500,
+            'list sensors has array': (r) => Array.isArray(r.json('sensors')),
+          });
+          
+          if (success) successCounter.add(1);
+          else { errorCounter.add(1); errorRate.add(1); }
+          
+          responseTime.add(response.timings.duration);
+        }
+        
+        export default function() {
+          const scenario = scenarios[Object.keys(scenarios)[Math.floor(Math.random() * Object.keys(scenarios).length)]];
+          scenario.exec();
+          sleep(Math.random() * 2); // Random sleep 0-2 seconds
+        }
+        
+        export function handleSummary(data) {
+          return {
+            'performance-report.json': JSON.stringify(data, null, 2),
+          };
+        }
+        EOF
+        
+    - name: Run performance tests
+      run: |
+        TEST_CONFIG='${{ needs.setup-performance-env.outputs.test-config }}'
+        DURATION=$(echo $TEST_CONFIG | jq -r '.duration')
+        VUS=$(echo $TEST_CONFIG | jq -r '.vus')
+        TEST_TYPE=$(echo $TEST_CONFIG | jq -r '.type')
+        
+        echo "Running $TEST_TYPE with $VUS virtual users for $DURATION"
+        
+        # Set environment variables for k6
+        export VUS=$VUS
+        export DURATION=$DURATION
+        export BASE_URL=http://localhost:8000
+        
+        # Run the performance test
+        k6 run performance-test.js --out json=performance-results.json
+        
+    - name: Analyze performance results
+      run: |
+        echo "=== Performance Test Results ==="
+        
+        # Extract key metrics from results
+        if [ -f performance-report.json ]; then
+          cat performance-report.json | jq '
+            {
+              "test_summary": {
+                "duration": .state.testRunDurationMs,
+                "total_requests": .metrics.http_reqs.values.count,
+                "failed_requests": .metrics.http_req_failed.values.fails,
+                "success_rate": (1 - .metrics.http_req_failed.values.rate) * 100,
+                "avg_response_time": .metrics.http_req_duration.values.avg,
+                "p95_response_time": .metrics.http_req_duration.values["p(95)"],
+                "p99_response_time": .metrics.http_req_duration.values["p(99)"],
+                "max_response_time": .metrics.http_req_duration.values.max,
+                "requests_per_second": .metrics.http_reqs.values.rate,
+                "data_received": .metrics.data_received.values.count,
+                "data_sent": .metrics.data_sent.values.count
+              }
+            }
+          ' > performance-summary.json
+          
+          echo "Performance Summary:"
+          cat performance-summary.json | jq '.test_summary'
+        fi
+        
+    - name: Performance regression check
+      if: github.event_name == 'pull_request'
+      run: |
+        echo "Checking for performance regressions..."
+        
+        # This would compare against baseline metrics stored elsewhere
+        # For now, just validate against basic thresholds
+        
+        P95_THRESHOLD=500  # 500ms
+        SUCCESS_RATE_THRESHOLD=99  # 99%
+        
+        if [ -f performance-summary.json ]; then
+          P95=$(cat performance-summary.json | jq -r '.test_summary.p95_response_time')
+          SUCCESS_RATE=$(cat performance-summary.json | jq -r '.test_summary.success_rate')
+          
+          echo "P95 Response Time: ${P95}ms (threshold: ${P95_THRESHOLD}ms)"
+          echo "Success Rate: ${SUCCESS_RATE}% (threshold: ${SUCCESS_RATE_THRESHOLD}%)"
+          
+          if (( $(echo "$P95 > $P95_THRESHOLD" | bc -l) )); then
+            echo "❌ Performance regression: P95 response time exceeds threshold"
+            exit 1
+          fi
+          
+          if (( $(echo "$SUCCESS_RATE < $SUCCESS_RATE_THRESHOLD" | bc -l) )); then
+            echo "❌ Performance regression: Success rate below threshold"
+            exit 1
+          fi
+          
+          echo "✅ Performance checks passed"
+        fi
+        
+    - name: Upload performance artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: performance-results-${{ github.run_number }}
+        path: |
+          performance-*.json
+          performance-test.js
+        retention-days: 30
+        
+    - name: Stop services
+      if: always()
+      run: |
+        docker-compose -f docker/docker-compose.yaml down
+
+  # Database Performance Testing
+  database-performance:
+    name: Database Performance
+    runs-on: ubuntu-latest
+    needs: setup-performance-env
+    timeout-minutes: 15
+    
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: gridtelemetry
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: ${{ env.GO_VERSION }}
+        
+    - name: Install database performance tools
+      run: |
+        # Install pgbench for PostgreSQL benchmarking
+        sudo apt-get update
+        sudo apt-get install -y postgresql-client postgresql-contrib
+        
+    - name: Setup test database
+      run: |
+        ./scripts/generate-all-credentials.sh --force
+        
+        # Initialize database schema
+        PGPASSWORD=postgres psql -h localhost -p 5432 -U postgres -d gridtelemetry -f docker/postgres/init/01-init-database.sql || true
+        PGPASSWORD=postgres psql -h localhost -p 5432 -U postgres -d gridtelemetry -f docker/postgres/init/02-add-tenancy-rls.sql || true
+        PGPASSWORD=postgres psql -h localhost -p 5432 -U postgres -d gridtelemetry -f docker/postgres/init/03-add-optimistic-locking.sql || true
+        
+    - name: Generate test data
+      run: |
+        cat > generate-test-data.sql << 'EOF'
+        -- Generate test sensors for performance testing
+        INSERT INTO sensors (id, name, description, type, status, location, created_at, updated_at, last_seen, battery_level, firmware_version, owner_id, version)
+        SELECT 
+          gen_random_uuid(),
+          'PerfTestSensor_' || i,
+          'Performance test sensor ' || i,
+          (ARRAY['TEMPERATURE', 'HUMIDITY', 'PRESSURE', 'GPS'])[1 + (i % 4)],
+          'ACTIVE',
+          ST_MakePoint(
+            -180 + (random() * 360),  -- longitude
+            -90 + (random() * 180)    -- latitude
+          ),
+          NOW() - (random() * interval '30 days'),
+          NOW() - (random() * interval '1 day'),
+          NOW() - (random() * interval '1 hour'),
+          50 + (random() * 50),
+          '1.0.' || (1 + (i % 10)),
+          'perf-test-user',
+          1
+        FROM generate_series(1, 10000) AS i;
+        EOF
+        
+        echo "Generating test data..."
+        PGPASSWORD=postgres psql -h localhost -p 5432 -U postgres -d gridtelemetry -f generate-test-data.sql
+        
+    - name: Run database benchmarks
+      run: |
+        echo "Running database performance benchmarks..."
+        
+        # Test SELECT performance
+        echo "Testing SELECT queries..."
+        cat > test-selects.sql << 'EOF'
+        \timing on
+        
+        -- Test 1: Simple sensor lookup by ID
+        SELECT * FROM sensors WHERE id = (SELECT id FROM sensors LIMIT 1);
+        
+        -- Test 2: Location-based query (uses spatial index)
+        SELECT COUNT(*) FROM sensors WHERE ST_DWithin(location, ST_MakePoint(-122.4194, 37.7749), 10000);
+        
+        -- Test 3: Filter by status and type
+        SELECT COUNT(*) FROM sensors WHERE status = 'ACTIVE' AND type = 'TEMPERATURE';
+        
+        -- Test 4: Recent sensor activity
+        SELECT COUNT(*) FROM sensors WHERE last_seen > NOW() - interval '1 hour';
+        
+        -- Test 5: Complex query with joins and aggregation
+        SELECT type, status, COUNT(*), AVG(battery_level) 
+        FROM sensors 
+        WHERE created_at > NOW() - interval '7 days'
+        GROUP BY type, status;
+        EOF
+        
+        echo "SELECT query performance:"
+        PGPASSWORD=postgres psql -h localhost -p 5432 -U postgres -d gridtelemetry -f test-selects.sql
+        
+        # Test INSERT performance
+        echo ""
+        echo "Testing INSERT performance..."
+        cat > test-inserts.sql << 'EOF'
+        \timing on
+        
+        -- Test batch inserts
+        INSERT INTO sensors (id, name, description, type, status, location, created_at, updated_at, last_seen, battery_level, firmware_version, owner_id, version)
+        SELECT 
+          gen_random_uuid(),
+          'BatchTestSensor_' || i,
+          'Batch test sensor',
+          'TEMPERATURE',
+          'ACTIVE',
+          ST_MakePoint(-122.4194, 37.7749),
+          NOW(),
+          NOW(),
+          NOW(),
+          75.0,
+          '1.0.0',
+          'batch-test-user',
+          1
+        FROM generate_series(1, 1000) AS i;
+        EOF
+        
+        PGPASSWORD=postgres psql -h localhost -p 5432 -U postgres -d gridtelemetry -f test-inserts.sql
+        
+    - name: Analyze database statistics
+      run: |
+        echo "Database performance statistics:"
+        
+        cat > analyze-stats.sql << 'EOF'
+        -- Table statistics
+        SELECT schemaname, tablename, n_tup_ins, n_tup_upd, n_tup_del, n_live_tup, n_dead_tup
+        FROM pg_stat_user_tables 
+        WHERE tablename = 'sensors';
+        
+        -- Index usage statistics  
+        SELECT schemaname, tablename, indexname, idx_scan, idx_tup_read, idx_tup_fetch
+        FROM pg_stat_user_indexes 
+        WHERE tablename = 'sensors';
+        
+        -- Database size
+        SELECT pg_size_pretty(pg_database_size('gridtelemetry')) as database_size;
+        
+        -- Table sizes
+        SELECT schemaname, tablename, 
+               pg_size_pretty(pg_total_relation_size(schemaname||'.'||tablename)) as total_size,
+               pg_size_pretty(pg_relation_size(schemaname||'.'||tablename)) as table_size
+        FROM pg_tables 
+        WHERE schemaname = 'public';
+        EOF
+        
+        PGPASSWORD=postgres psql -h localhost -p 5432 -U postgres -d gridtelemetry -f analyze-stats.sql
+
+  # Memory and CPU profiling
+  profiling:
+    name: CPU & Memory Profiling  
+    runs-on: ubuntu-latest
+    needs: setup-performance-env
+    timeout-minutes: 20
+    
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: gridtelemetry
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: ${{ env.GO_VERSION }}
+        
+    - name: Install profiling tools
+      run: |
+        go install github.com/google/pprof@latest
+        sudo apt-get update
+        sudo apt-get install -y graphviz
+        
+    - name: Build service with profiling enabled
+      run: |
+        ./tools/install-tools.sh
+        ./build.sh generate
+        ./build.sh build
+        ./scripts/generate-all-credentials.sh --force
+        
+    - name: Start service for profiling
+      run: |
+        source ./scripts/source-credentials.sh
+        docker-compose -f docker/docker-compose.yaml up -d postgres
+        
+        # Wait for postgres
+        sleep 10
+        
+        # Start service in background with profiling enabled
+        ./bin/gridtelemetry-service --config configs/config.yaml &
+        SERVICE_PID=$!
+        echo $SERVICE_PID > service.pid
+        
+        # Wait for service to start
+        sleep 10
+        
+    - name: Generate load for profiling
+      run: |
+        echo "Generating load for profiling..."
+        
+        # Create a simple load generation script
+        cat > load-gen.sh << 'EOF'
+        #!/bin/bash
+        BASE_URL="http://localhost:8000"
+        
+        # Generate load for 60 seconds
+        for i in {1..60}; do
+          # Health checks
+          curl -s "$BASE_URL/health" > /dev/null &
+          curl -s "$BASE_URL/api/v1/health" > /dev/null &
+          
+          # Create sensors
+          curl -s -X POST "$BASE_URL/api/v1/sensors" \
+            -H "Content-Type: application/json" \
+            -d "{\"name\":\"ProfileSensor_$i\",\"type\":\"TEMPERATURE\",\"location\":{\"latitude\":37.7749,\"longitude\":-122.4194},\"owner_id\":\"profile-test\"}" > /dev/null &
+          
+          sleep 1
+        done
+        wait
+        EOF
+        
+        chmod +x load-gen.sh
+        ./load-gen.sh &
+        LOAD_PID=$!
+        
+        # Let it run for a bit then capture profiles
+        sleep 30
+        
+    - name: Capture CPU profile
+      run: |
+        echo "Capturing CPU profile..."
+        go tool pprof -http=:0 -seconds=30 http://localhost:8000/debug/pprof/profile > cpu-profile.txt 2>&1 &
+        PPROF_PID=$!
+        
+        sleep 35
+        kill $PPROF_PID || true
+        
+    - name: Capture memory profile
+      run: |
+        echo "Capturing memory profile..."
+        curl -o heap.prof http://localhost:8000/debug/pprof/heap
+        go tool pprof -text heap.prof > memory-profile.txt
+        
+    - name: Capture goroutine profile
+      run: |
+        echo "Capturing goroutine profile..."
+        curl -o goroutine.prof http://localhost:8000/debug/pprof/goroutine
+        go tool pprof -text goroutine.prof > goroutine-profile.txt
+        
+    - name: Generate profiling report
+      run: |
+        echo "=== Profiling Report ===" > profiling-report.txt
+        echo "" >> profiling-report.txt
+        
+        echo "Memory Usage:" >> profiling-report.txt
+        head -20 memory-profile.txt >> profiling-report.txt
+        echo "" >> profiling-report.txt
+        
+        echo "Goroutines:" >> profiling-report.txt
+        head -20 goroutine-profile.txt >> profiling-report.txt
+        echo "" >> profiling-report.txt
+        
+        # Get basic memory stats
+        echo "Memory Statistics:" >> profiling-report.txt
+        curl -s http://localhost:8000/debug/pprof/heap?debug=1 | head -10 >> profiling-report.txt
+        
+        cat profiling-report.txt
+        
+    - name: Stop services
+      if: always()
+      run: |
+        if [ -f service.pid ]; then
+          kill $(cat service.pid) || true
+        fi
+        docker-compose -f docker/docker-compose.yaml down
+        
+    - name: Upload profiling artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: profiling-results-${{ github.run_number }}
+        path: |
+          *-profile.txt
+          *.prof
+          profiling-report.txt
+        retention-days: 30
+
+  # Performance summary and baseline update
+  performance-summary:
+    name: Performance Summary
+    runs-on: ubuntu-latest
+    needs: [setup-performance-env, api-load-testing, database-performance, profiling]
+    if: always()
+    timeout-minutes: 10
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Download artifacts
+      uses: actions/download-artifact@v4
+      with:
+        pattern: "*-results-${{ github.run_number }}"
+        merge-multiple: true
+        
+    - name: Generate comprehensive performance report
+      run: |
+        echo "=== GridTelemetry Performance Test Summary ===" > performance-summary.md
+        echo "" >> performance-summary.md
+        echo "**Date:** $(date -u +%Y-%m-%dT%H:%M:%SZ)" >> performance-summary.md
+        echo "**Test Configuration:**" >> performance-summary.md
+        echo '${{ needs.setup-performance-env.outputs.test-config }}' | jq -r '. | to_entries | map("- \(.key): \(.value)") | .[]' >> performance-summary.md
+        echo "" >> performance-summary.md
+        
+        echo "**Test Results:**" >> performance-summary.md
+        echo "- API Load Testing: ${{ needs.api-load-testing.result }}" >> performance-summary.md
+        echo "- Database Performance: ${{ needs.database-performance.result }}" >> performance-summary.md
+        echo "- CPU/Memory Profiling: ${{ needs.profiling.result }}" >> performance-summary.md
+        echo "" >> performance-summary.md
+        
+        # Add detailed metrics if available
+        if [ -f performance-summary.json ]; then
+          echo "**API Performance Metrics:**" >> performance-summary.md
+          cat performance-summary.json | jq -r '.test_summary | to_entries | map("- \(.key): \(.value)") | .[]' >> performance-summary.md
+          echo "" >> performance-summary.md
+        fi
+        
+        # Overall assessment
+        if [ "${{ needs.api-load-testing.result }}" = "success" ] && 
+           [ "${{ needs.database-performance.result }}" = "success" ]; then
+          echo "**Overall Status:** ✅ PERFORMANCE TESTS PASSED" >> performance-summary.md
+          echo "" >> performance-summary.md
+          echo "All performance tests completed successfully. The system meets performance requirements." >> performance-summary.md
+        else
+          echo "**Overall Status:** ❌ PERFORMANCE ISSUES DETECTED" >> performance-summary.md
+          echo "" >> performance-summary.md
+          echo "Some performance tests failed. Review the detailed results and consider optimization." >> performance-summary.md
+        fi
+        
+        cat performance-summary.md
+        
+    - name: Update performance baseline
+      if: github.event.schedule == '0 4 * * 0' && needs.api-load-testing.result == 'success'
+      run: |
+        echo "Updating performance baseline..."
+        
+        # This would typically store baseline metrics in a database or file
+        # For this example, we'll create a baseline file
+        if [ -f performance-summary.json ]; then
+          cp performance-summary.json performance-baseline.json
+          echo "Performance baseline updated"
+        fi
+        
+    - name: Comment on PR with performance results
+      if: github.event_name == 'pull_request'
+      uses: actions/github-script@v7
+      with:
+        script: |
+          const fs = require('fs');
+          
+          try {
+            const summary = fs.readFileSync('performance-summary.md', 'utf8');
+            
+            const comment = `## 🚀 Performance Test Results
+            
+            ${summary}
+            
+            [View detailed results](${context.payload.repository.html_url}/actions/runs/${context.runId})`;
+            
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: comment
+            });
+          } catch (error) {
+            console.log('Could not post performance summary');
+          }
+        
+    - name: Upload final performance report
+      uses: actions/upload-artifact@v4
+      with:
+        name: performance-report-${{ github.run_number }}
+        path: |
+          performance-summary.md
+          performance-baseline.json
+        retention-days: 90

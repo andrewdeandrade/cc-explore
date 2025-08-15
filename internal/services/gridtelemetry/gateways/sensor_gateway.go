@@ -343,7 +343,7 @@ func (g *SensorGateway) CreateSensor(ctx context.Context, sensor *sensorentity.S
 	}
 
 	// TEMPORARY DEBUG: Log version returned from INSERT
-	g.log.WithContext(ctx).Infow("DEBUG: CreateSensor completed", 
+	g.log.WithContext(ctx).Infow("DEBUG: CreateSensor completed",
 		"sensor_id", sensor.ID,
 		"version_from_insert", sensor.Version)
 

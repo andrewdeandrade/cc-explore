@@ -1,0 +1,512 @@
+# GitTelemetry CI/CD Pipeline
+# 
+# This workflow implements comprehensive testing gates and quality checks
+# for production readiness. All steps must pass before deployment.
+#
+# Workflow triggers:
+# - All pushes to main branch
+# - All pull requests to main branch 
+# - Manual workflow dispatch for testing
+#
+# Testing Strategy:
+# - Fast feedback: unit tests and linting run first
+# - Comprehensive validation: integration and E2E tests run in parallel
+# - Security and compliance: security scans and audit checks
+# - Production readiness: Docker image build and deployment validation
+
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      skip_e2e:
+        description: 'Skip E2E tests (for faster testing)'
+        type: boolean
+        default: false
+      environment:
+        description: 'Target environment for deployment'
+        type: choice
+        options:
+          - staging
+          - production
+        default: staging
+
+env:
+  GO_VERSION: '1.22'
+  BAZEL_VERSION: '7.1.0'
+  REGISTRY: gcr.io
+  PROJECT_ID: gridtelemetry-prod
+  
+jobs:
+  # Fast feedback loop - runs first for immediate developer feedback
+  quick-validation:
+    name: Quick Validation (Unit Tests & Linting)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0  # Full history for version calculation
+        
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: ${{ env.GO_VERSION }}
+        
+    - name: Cache Go modules
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cache/go-build
+          ~/go/pkg/mod
+        key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+        restore-keys: |
+          ${{ runner.os }}-go-
+          
+    - name: Set up Bazel
+      uses: bazel-contrib/setup-bazel@0.8.1
+      with:
+        bazelisk-version: '1.19.0'
+        
+    - name: Cache Bazel artifacts
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cache/bazel
+          ~/.cache/bazelisk
+        key: ${{ runner.os }}-bazel-${{ hashFiles('**/*.bzl', '**/*.bazel', 'MODULE.bazel', 'WORKSPACE*') }}
+        restore-keys: |
+          ${{ runner.os }}-bazel-
+          
+    - name: Install tools
+      run: |
+        ./tools/install-tools.sh
+        
+    - name: Generate version
+      id: version
+      run: |
+        if [ "${{ github.event_name }}" = "pull_request" ]; then
+          VERSION="pr-${{ github.event.number }}-$(git rev-parse --short HEAD)"
+        elif [ "${{ github.ref }}" = "refs/heads/main" ]; then
+          VERSION="main-$(git rev-parse --short HEAD)"
+        else
+          VERSION="branch-$(echo ${GITHUB_REF#refs/heads/} | sed 's/[^a-zA-Z0-9.-]/-/g')-$(git rev-parse --short HEAD)"
+        fi
+        echo "version=$VERSION" >> $GITHUB_OUTPUT
+        echo "Generated version: $VERSION"
+        
+    - name: Code generation
+      run: ./build.sh generate
+      
+    - name: Unit tests
+      run: ./build.sh test-unit
+      
+    - name: Linting
+      run: ./build.sh lint
+      
+    - name: Security scanning
+      run: ./build.sh security
+      
+    - name: Build service
+      run: ./build.sh build
+
+  # Comprehensive testing - runs in parallel after quick validation
+  integration-tests:
+    name: Integration Tests
+    runs-on: ubuntu-latest
+    needs: quick-validation
+    timeout-minutes: 20
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: ${{ env.GO_VERSION }}
+        
+    - name: Cache Go modules
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cache/go-build
+          ~/go/pkg/mod
+        key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+        restore-keys: |
+          ${{ runner.os }}-go-
+          
+    - name: Set up Bazel
+      uses: bazel-contrib/setup-bazel@0.8.1
+      with:
+        bazelisk-version: '1.19.0'
+        
+    - name: Cache Bazel artifacts
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cache/bazel
+          ~/.cache/bazelisk
+        key: ${{ runner.os }}-bazel-${{ hashFiles('**/*.bzl', '**/*.bazel', 'MODULE.bazel', 'WORKSPACE*') }}
+        restore-keys: |
+          ${{ runner.os }}-bazel-
+          
+    - name: Install tools
+      run: ./tools/install-tools.sh
+      
+    - name: Code generation
+      run: ./build.sh generate
+      
+    - name: Run integration tests
+      run: ./build.sh test-integration
+
+  # End-to-end testing - most comprehensive but slowest
+  e2e-tests:
+    name: End-to-End Tests
+    runs-on: ubuntu-latest
+    needs: quick-validation
+    timeout-minutes: 30
+    if: github.event.inputs.skip_e2e != 'true'
+    
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: gridtelemetry
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: ${{ env.GO_VERSION }}
+        
+    - name: Cache Go modules
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cache/go-build
+          ~/go/pkg/mod
+        key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+        restore-keys: |
+          ${{ runner.os }}-go-
+          
+    - name: Set up Bazel
+      uses: bazel-contrib/setup-bazel@0.8.1
+      with:
+        bazelisk-version: '1.19.0'
+        
+    - name: Cache Bazel artifacts
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cache/bazel
+          ~/.cache/bazelisk
+        key: ${{ runner.os }}-bazel-${{ hashFiles('**/*.bzl', '**/*.bazel', 'MODULE.bazel', 'WORKSPACE*') }}
+        restore-keys: |
+          ${{ runner.os }}-bazel-
+          
+    - name: Install tools
+      run: ./tools/install-tools.sh
+      
+    - name: Code generation
+      run: ./build.sh generate
+      
+    - name: Generate credentials for E2E tests
+      run: ./scripts/generate-all-credentials.sh --force
+      
+    - name: Run E2E tests with clean state
+      run: ./build.sh test-e2e-clean
+      env:
+        # Override database connection for GitHub Actions postgres service
+        POSTGRES_HOST: localhost
+        POSTGRES_PORT: 5432
+        POSTGRES_DB: gridtelemetry
+        POSTGRES_USER: postgres
+        POSTGRES_PASSWORD: postgres
+
+  # Docker image build and registry push
+  docker-build:
+    name: Docker Build & Push
+    runs-on: ubuntu-latest
+    needs: [quick-validation, integration-tests]
+    timeout-minutes: 20
+    
+    outputs:
+      image-tag: ${{ steps.image.outputs.tag }}
+      
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: ${{ env.GO_VERSION }}
+        
+    - name: Set up Bazel
+      uses: bazel-contrib/setup-bazel@0.8.1
+      with:
+        bazelisk-version: '1.19.0'
+        
+    - name: Cache Bazel artifacts
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cache/bazel
+          ~/.cache/bazelisk
+        key: ${{ runner.os }}-bazel-${{ hashFiles('**/*.bzl', '**/*.bazel', 'MODULE.bazel', 'WORKSPACE*') }}
+        restore-keys: |
+          ${{ runner.os }}-bazel-
+          
+    - name: Install tools
+      run: ./tools/install-tools.sh
+      
+    - name: Code generation
+      run: ./build.sh generate
+      
+    - name: Build Docker image with Bazel
+      run: ./build.sh docker-build
+      
+    - name: Set up Google Cloud SDK
+      if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+      uses: google-github-actions/setup-gcloud@v2
+      with:
+        project_id: ${{ env.PROJECT_ID }}
+        
+    - name: Configure Docker for GCR
+      if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+      run: gcloud auth configure-docker
+      
+    - name: Tag and push Docker image
+      if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+      id: image
+      run: |
+        VERSION="${{ needs.quick-validation.outputs.version }}"
+        IMAGE_TAG="${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/gridtelemetry-service:$VERSION"
+        
+        # Tag the locally built image
+        docker tag gridtelemetry-service:latest $IMAGE_TAG
+        
+        # Push to registry
+        docker push $IMAGE_TAG
+        
+        # Also tag as latest if this is main branch
+        if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+          LATEST_TAG="${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/gridtelemetry-service:latest"
+          docker tag $IMAGE_TAG $LATEST_TAG
+          docker push $LATEST_TAG
+        fi
+        
+        echo "tag=$IMAGE_TAG" >> $GITHUB_OUTPUT
+        echo "Pushed image: $IMAGE_TAG"
+
+  # Security and compliance scanning
+  security-audit:
+    name: Security Audit
+    runs-on: ubuntu-latest
+    needs: quick-validation
+    timeout-minutes: 15
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: ${{ env.GO_VERSION }}
+        
+    - name: Install security tools
+      run: |
+        go install github.com/securecodewarrior/go-crypto-auditor@latest
+        go install honnef.co/go/tools/cmd/staticcheck@latest
+        
+    - name: Run Go vulnerability check
+      run: go list -json -m all | nancy sleuth
+      continue-on-error: true  # Don't fail build on vulnerability warnings
+      
+    - name: Run staticcheck
+      run: staticcheck ./...
+      
+    - name: Container security scan
+      if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+      uses: aquasecurity/trivy-action@master
+      with:
+        image-ref: 'gridtelemetry-service:latest'
+        format: 'sarif'
+        output: 'trivy-results.sarif'
+        
+    - name: Upload Trivy scan results to GitHub Security tab
+      if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: 'trivy-results.sarif'
+
+  # Deployment validation
+  deployment-validation:
+    name: Deployment Validation
+    runs-on: ubuntu-latest
+    needs: [e2e-tests, docker-build, security-audit]
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    timeout-minutes: 25
+    
+    environment: 
+      name: ${{ github.event.inputs.environment || 'staging' }}
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Validate Kubernetes manifests
+      run: |
+        # Install kubeval for manifest validation
+        curl -L https://github.com/instrumenta/kubeval/releases/latest/download/kubeval-linux-amd64.tar.gz | tar xz
+        sudo mv kubeval /usr/local/bin
+        
+        # Validate all k8s manifests
+        find k8s/ -name "*.yaml" -exec kubeval {} \;
+        
+    - name: Validate Helm charts
+      if: hashFiles('charts/**') != ''
+      run: |
+        # Install Helm
+        curl https://get.helm.sh/helm-v3.12.0-linux-amd64.tar.gz | tar xz
+        sudo mv linux-amd64/helm /usr/local/bin
+        
+        # Validate charts
+        helm lint charts/*
+        
+    - name: Dry-run deployment
+      run: |
+        echo "Would deploy image: ${{ needs.docker-build.outputs.image-tag }}"
+        echo "Target environment: ${{ github.event.inputs.environment || 'staging' }}"
+        echo "Deployment validation passed"
+
+  # Final quality gate and reporting
+  quality-gate:
+    name: Quality Gate & Reporting  
+    runs-on: ubuntu-latest
+    needs: [quick-validation, integration-tests, e2e-tests, docker-build, security-audit, deployment-validation]
+    if: always()
+    timeout-minutes: 10
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Quality gate evaluation
+      run: |
+        echo "=== GitTelemetry CI/CD Quality Gate ==="
+        echo ""
+        
+        # Check job results
+        QUICK_VALIDATION="${{ needs.quick-validation.result }}"
+        INTEGRATION_TESTS="${{ needs.integration-tests.result }}"
+        E2E_TESTS="${{ needs.e2e-tests.result }}"
+        DOCKER_BUILD="${{ needs.docker-build.result }}"
+        SECURITY_AUDIT="${{ needs.security-audit.result }}"
+        DEPLOYMENT_VALIDATION="${{ needs.deployment-validation.result }}"
+        
+        echo "Quick Validation (Unit Tests & Linting): $QUICK_VALIDATION"
+        echo "Integration Tests: $INTEGRATION_TESTS"
+        echo "End-to-End Tests: $E2E_TESTS"
+        echo "Docker Build: $DOCKER_BUILD"
+        echo "Security Audit: $SECURITY_AUDIT"
+        echo "Deployment Validation: $DEPLOYMENT_VALIDATION"
+        echo ""
+        
+        # Determine overall status
+        OVERALL_STATUS="success"
+        
+        if [ "$QUICK_VALIDATION" != "success" ]; then
+          echo "❌ FAILED: Quick validation failed - blocking deployment"
+          OVERALL_STATUS="failure"
+        fi
+        
+        if [ "$INTEGRATION_TESTS" != "success" ]; then
+          echo "❌ FAILED: Integration tests failed - blocking deployment"  
+          OVERALL_STATUS="failure"
+        fi
+        
+        if [ "$E2E_TESTS" != "success" ] && [ "$E2E_TESTS" != "skipped" ]; then
+          echo "❌ FAILED: E2E tests failed - blocking deployment"
+          OVERALL_STATUS="failure"
+        fi
+        
+        if [ "$DOCKER_BUILD" != "success" ]; then
+          echo "❌ FAILED: Docker build failed - blocking deployment"
+          OVERALL_STATUS="failure"
+        fi
+        
+        if [ "$SECURITY_AUDIT" != "success" ]; then
+          echo "⚠️  WARNING: Security audit issues detected - review required"
+          # Don't block on security warnings for now
+        fi
+        
+        if [ "$DEPLOYMENT_VALIDATION" != "success" ] && [ "$DEPLOYMENT_VALIDATION" != "skipped" ]; then
+          echo "❌ FAILED: Deployment validation failed - blocking deployment"
+          OVERALL_STATUS="failure"
+        fi
+        
+        echo ""
+        if [ "$OVERALL_STATUS" = "success" ]; then
+          echo "✅ QUALITY GATE PASSED: All critical tests passed"
+          echo "🚀 Ready for production deployment!"
+          echo ""
+          echo "Deployment Details:"
+          echo "- Version: ${{ needs.quick-validation.outputs.version }}"
+          echo "- Image: ${{ needs.docker-build.outputs.image-tag }}"
+          echo "- Environment: ${{ github.event.inputs.environment || 'staging' }}"
+        else
+          echo "❌ QUALITY GATE FAILED: Critical issues detected"
+          echo "🛑 Deployment blocked until issues are resolved"
+          exit 1
+        fi
+        
+    - name: Create deployment artifact
+      if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+      run: |
+        mkdir -p artifacts
+        cat > artifacts/deployment-info.json << EOF
+        {
+          "version": "${{ needs.quick-validation.outputs.version }}",
+          "image": "${{ needs.docker-build.outputs.image-tag }}",
+          "environment": "${{ github.event.inputs.environment || 'staging' }}",
+          "commit": "${{ github.sha }}",
+          "timestamp": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+          "tests_passed": {
+            "unit": true,
+            "integration": true,
+            "e2e": ${{ needs.e2e-tests.result == 'success' || needs.e2e-tests.result == 'skipped' }},
+            "security": ${{ needs.security-audit.result == 'success' }}
+          }
+        }
+        EOF
+        
+    - name: Upload deployment artifacts
+      if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+      uses: actions/upload-artifact@v4
+      with:
+        name: deployment-artifacts-${{ needs.quick-validation.outputs.version }}
+        path: artifacts/
+        retention-days: 30

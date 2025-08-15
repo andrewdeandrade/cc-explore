@@ -4,8 +4,6 @@
 package mappers
 
 import (
-	"fmt"
-	
 	pb "github.com/andrewdeandrade/gridtelemetry/api/v1/proto"
 	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/entities/sensor"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -29,10 +27,7 @@ func ProtoToEntity(req *pb.CreateSensorRequest) *sensor.Sensor {
 
 // EntityToProto converts entity Sensor to protobuf Sensor
 func EntityToProto(sensorEntity *sensor.Sensor) *pb.Sensor {
-	// TEMPORARY DEBUG: Print what we're converting
-	fmt.Printf("DEBUG EntityToProto: input entity version = %d\n", sensorEntity.Version)
-	
-	result := &pb.Sensor{
+	return &pb.Sensor{
 		Id:          sensorEntity.ID,
 		Name:        sensorEntity.Name,
 		Description: sensorEntity.Description,
@@ -52,11 +47,6 @@ func EntityToProto(sensorEntity *sensor.Sensor) *pb.Sensor {
 		OwnerId:         sensorEntity.OwnerID,
 		Version:         sensorEntity.Version, // Include version for optimistic locking
 	}
-	
-	// TEMPORARY DEBUG: Print what we created 
-	fmt.Printf("DEBUG EntityToProto: result proto version = %d\n", result.Version)
-	
-	return result
 }
 
 // ProtoUpdateToEntity converts protobuf UpdateSensorRequest to entity SensorUpdates
