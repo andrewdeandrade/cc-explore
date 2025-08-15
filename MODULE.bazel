@@ -71,6 +71,8 @@ use_repo(
     "io_opentelemetry_go_otel",  # REQUIRED: Direct dependency - used in tenancy baggage
     "org_golang_google_grpc",
     "org_golang_google_protobuf",
+    "org_golang_x_pkgsite",  # REQUIRED: Documentation generation tool
+    "org_golang_x_tools",  # REQUIRED: Go tools including godoc (already present but ensuring it's available)
     "org_uber_go_zap",
 )
 # Note: With proper Bzlmod config and latest rules versions, the circular

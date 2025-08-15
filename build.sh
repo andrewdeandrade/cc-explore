@@ -106,6 +106,11 @@ show_help() {
     echo "  view-coverage-html HTML coverage report in browser"
     echo "  security          Run security checks"
     echo "  validate-api-docs Validate OpenAPI/Swagger documentation"
+    echo "  docs-generate     Generate Go documentation to ./godocs/"
+    echo "  docs-serve        Start local documentation server (pkgsite)"
+    echo "  docs-serve-godoc  Start local documentation server (godoc)"
+    echo "  docs-open         Generate docs and open in browser"
+    echo "  docs-clean        Remove ./godocs/ directory"
     echo "  validate          Validate entire project"
     echo "  build-all         Complete build validation with E2E tests"
     echo "  ci                Alias for build-all (CI/CD simulation)"
@@ -236,7 +241,7 @@ run_e2e_tests() {
 
     # Function to cleanup Docker services
     cleanup_e2e() {
-        if [[ "$docker_started" == "true" ]]; then
+        if [[ "${docker_started:-false}" == "true" ]]; then
             print_status "Cleaning up Docker services..."
             docker_down
             print_status "Docker services stopped"
@@ -279,7 +284,7 @@ run_e2e_tests() {
 
     # Run the e2e tests
     print_status "Running e2e tests..."
-    bazel test //e2e/tests:e2e_tests --test_output=all
+    bazel test //e2e/tests:all_tests --test_output=all
 
     print_success "E2E tests completed"
 }
@@ -292,7 +297,7 @@ run_e2e_tests_clean() {
 
     # Function to cleanup Docker services
     cleanup_e2e_clean() {
-        if [[ "$docker_started" == "true" ]]; then
+        if [[ "${docker_started:-false}" == "true" ]]; then
             print_status "Cleaning up Docker services..."
             docker_down
             print_status "Docker services stopped"
@@ -349,7 +354,7 @@ run_e2e_tests_clean() {
 
     # Run the e2e tests
     print_status "Running E2E tests with clean state..."
-    bazel test //e2e/tests:e2e_tests --test_output=all
+    bazel test //e2e/tests:all_tests --test_output=all
 
     print_success "E2E tests completed successfully with clean state!"
 }
@@ -449,6 +454,10 @@ clean_artifacts() {
     print_status "Cleaning build artifacts..."
     bazel clean --expunge
     rm -rf bin/ coverage.* coverage_html/ go-carpet-coverage-out-*
+
+    # Clean generated documentation directory
+    print_status "Cleaning generated documentation..."
+    rm -rf godocs/
 
     # Clean generated credential files
     print_status "Cleaning generated credential files..."
@@ -894,6 +903,10 @@ build_all() {
     # Build Docker image
     build_docker
 
+    # Generate documentation
+    print_status "Generating Go documentation..."
+    generate_docs
+
     # Run E2E tests with clean state (last since they take longest and require Docker)
     run_e2e_tests_clean
 
@@ -905,6 +918,7 @@ build_all() {
     print_status "✅ All integration tests passed"
     print_status "✅ Security checks passed"
     print_status "✅ Docker build successful"
+    print_status "✅ Documentation generated"
     print_status "✅ All E2E tests passed"
     print_status ""
     print_success "Ready to commit! 🚀"
@@ -991,6 +1005,107 @@ generate_credentials() {
     else
         print_error "Credential generation script not found or not executable"
         exit 1
+    fi
+}
+
+# Documentation generation functions
+
+# Generate Go documentation
+generate_docs() {
+    print_status "Generating Go documentation..."
+    if [[ -x "./scripts/generate-docs.sh" ]]; then
+        ./scripts/generate-docs.sh "$@"
+    else
+        print_error "Documentation generation script not found or not executable"
+        exit 1
+    fi
+}
+
+# Serve documentation with pkgsite (preferred)
+serve_docs() {
+    print_status "Starting documentation server with pkgsite..."
+    if [[ -x "./scripts/serve-docs.sh" ]]; then
+        ./scripts/serve-docs.sh "$@"
+    else
+        print_error "Documentation server script not found or not executable"
+        exit 1
+    fi
+}
+
+# Serve documentation with godoc (fallback)
+serve_docs_godoc() {
+    print_status "Starting documentation server with godoc..."
+    if [[ -x "./scripts/serve-docs.sh" ]]; then
+        ./scripts/serve-docs.sh --godoc "$@"
+    else
+        print_error "Documentation server script not found or not executable"
+        exit 1
+    fi
+}
+
+# Generate docs and open in browser
+open_docs() {
+    print_status "Generating documentation and opening in browser..."
+
+    # Generate docs first
+    generate_docs
+
+    # Determine which browser opener to use
+    local opener=""
+    if command -v open &> /dev/null; then
+        opener="open"
+    elif command -v xdg-open &> /dev/null; then
+        opener="xdg-open"
+    elif command -v start &> /dev/null; then
+        opener="start"
+    fi
+
+    # Start server in background and open browser
+    print_status "Starting documentation server..."
+
+    # Use pkgsite if available, fallback to godoc
+    local port=8080
+    local url="http://localhost:$port"
+
+    if command -v pkgsite &> /dev/null || [[ -f "$(go env GOPATH)/bin/pkgsite" ]]; then
+        print_status "Using pkgsite server on port $port"
+        url="$url/github.com/andrewdeandrade/gridtelemetry"
+    else
+        port=6060
+        url="http://localhost:$port/pkg/github.com/andrewdeandrade/gridtelemetry/"
+        print_status "Using godoc server on port $port"
+    fi
+
+    # Check if port is already in use
+    if lsof -Pi ":$port" -sTCP:LISTEN -t >/dev/null 2>&1; then
+        print_status "Documentation server already running on port $port"
+    else
+        print_status "Starting documentation server in background..."
+        if [[ "$port" == "6060" ]]; then
+            ./scripts/serve-docs.sh --godoc --port "$port" > /dev/null 2>&1 &
+        else
+            ./scripts/serve-docs.sh --port "$port" > /dev/null 2>&1 &
+        fi
+        sleep 3  # Give server time to start
+    fi
+
+    if [[ -n "$opener" ]]; then
+        print_success "Opening documentation in browser: $url"
+        "$opener" "$url"
+    else
+        print_success "Documentation server started"
+        print_status "Open your browser and visit: $url"
+    fi
+}
+
+# Clean documentation directory
+clean_docs() {
+    print_status "Cleaning documentation directory..."
+    if [[ -d "./godocs" ]]; then
+        rm -rf "./godocs"
+        print_success "Documentation directory cleaned"
+    else
+        print_status "No documentation directory to clean"
     fi
 }
 
@@ -1105,6 +1220,21 @@ case "${1:-help}" in
     generate-creds)
         shift  # Remove 'generate-creds' from arguments
         generate_credentials "$@"
+        ;;
+    docs-generate)
+        generate_docs "${@:2}"
+        ;;
+    docs-serve)
+        serve_docs "${@:2}"
+        ;;
+    docs-serve-godoc)
+        serve_docs_godoc "${@:2}"
+        ;;
+    docs-open)
+        open_docs "${@:2}"
+        ;;
+    docs-clean)
+        clean_docs "${@:2}"
         ;;
     *)
         print_error "Unknown command: $1"

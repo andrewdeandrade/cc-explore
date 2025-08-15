@@ -1,0 +1,12 @@
+# Test suite for all E2E test packages
+test_suite(
+    name = "all_tests",
+    tags = ["e2e"],
+    tests = [
+        "//e2e/tests/error_scenarios:error_scenarios_test",
+        "//e2e/tests/sensor_lifecycle_grpc:sensor_lifecycle_grpc_test",
+        "//e2e/tests/sensor_lifecycle_http:sensor_lifecycle_http_test",
+        "//e2e/tests/spatial_queries:spatial_queries_test",
+    ],
+    visibility = ["//e2e:__pkg__"],
+)
