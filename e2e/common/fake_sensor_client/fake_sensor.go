@@ -1,4 +1,4 @@
-package pkg
+package fake_sensor_client
 
 import (
 	"context"

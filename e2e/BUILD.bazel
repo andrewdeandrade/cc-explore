@@ -1,0 +1,25 @@
+load("@bazel_skylib//rules:build_test.bzl", "build_test")
+
+# Test suite for all E2E tests - ensures all test packages build correctly
+test_suite(
+    name = "all_e2e_tests",
+    tags = ["e2e"],
+    tests = [
+        "//e2e/error_scenarios:error_scenarios_test",
+        "//e2e/sensor_lifecycle_grpc:sensor_lifecycle_grpc_test",
+        "//e2e/sensor_lifecycle_http:sensor_lifecycle_http_test",
+        "//e2e/spatial_queries:spatial_queries_test",
+    ],
+)
+
+# Build test to ensure all E2E packages compile correctly
+build_test(
+    name = "e2e_build_test",
+    targets = [
+        "//e2e/common",
+        "//e2e/sensor_lifecycle_grpc:sensor_lifecycle_grpc_test",
+        "//e2e/sensor_lifecycle_http:sensor_lifecycle_http_test",
+        "//e2e/spatial_queries:spatial_queries_test",
+        "//e2e/error_scenarios:error_scenarios_test",
+    ],
+)

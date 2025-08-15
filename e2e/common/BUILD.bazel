@@ -1,0 +1,14 @@
+load("@rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "common",
+    srcs = ["setup.go"],
+    importpath = "github.com/andrewdeandrade/gridtelemetry/e2e/common",
+    visibility = ["//e2e:__subpackages__"],
+    deps = [
+        "//e2e/common/config",
+        "//e2e/common/fake_sensor_client",
+        "@com_github_stretchr_testify//require",
+        "@org_uber_go_zap//:zap",
+    ],
+)

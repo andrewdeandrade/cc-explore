@@ -1,11 +1,8 @@
-package pkg
+package config
 
 import (
 	"fmt"
 	"os"
-	"testing"
-
-	"go.uber.org/zap"
 )
 
 // E2EConfig holds the configuration for E2E tests
@@ -102,26 +99,4 @@ func NewCustomE2ETestEndpoints(httpUrl, grpcUrl string) *E2ETestEndpoints {
 // GetEndpoints returns the configured endpoints
 func (e *E2ETestEndpoints) GetEndpoints() (httpUrl, grpcUrl string) {
 	return e.HTTPUrl, e.GRPCUrl
-}
-
-// NewFakeSensorClientForTest creates a FakeSensorClient for E2E tests
-// The client automatically handles tenancy context from the provided context
-func (e *E2ETestEndpoints) NewFakeSensorClientForTest(t *testing.T, logger interface{}) (*FakeSensorClient, error) {
-	// Handle different logger types (zap.Logger, log.Logger, or noopLogger)
-	var zapLogger *zap.Logger
-
-	switch l := logger.(type) {
-	case *zap.Logger:
-		zapLogger = l
-	case interface {
-		Log(level interface{}, keyvals ...interface{}) error
-	}:
-		// For noopLogger or other test loggers, create a minimal zap logger
-		zapLogger = zap.NewNop()
-	default:
-		// Default to no-op logger for tests
-		zapLogger = zap.NewNop()
-	}
-
-	return NewFakeSensorClient(zapLogger, e.HTTPUrl, e.GRPCUrl)
 }

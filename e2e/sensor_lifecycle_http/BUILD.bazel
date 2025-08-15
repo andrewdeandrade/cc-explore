@@ -1,0 +1,20 @@
+load("@rules_go//go:def.bzl", "go_test")
+
+go_test(
+    name = "sensor_lifecycle_http_test",
+    size = "medium",
+    timeout = "moderate",
+    srcs = ["sensor_lifecycle_http_test.go"],
+    tags = [
+        "e2e",
+        "http",
+    ],
+    visibility = ["//e2e:__pkg__"],
+    deps = [
+        "//e2e/common",
+        "//e2e/common/fake_sensor_client",
+        "//internal/testutil/fuzzing",
+        "@com_github_stretchr_testify//require",
+        "@org_uber_go_zap//:zap",
+    ],
+)

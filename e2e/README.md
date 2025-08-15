@@ -358,9 +358,12 @@ GridTelemetry uses a **robust fake** approach for comprehensive testing:
 E2E and simulation testing use sophisticated **FakeSensor** implementations as test doubles - these are complete, realistic sensor implementations that communicate with the real GridTelemetry service:
 
 #### Core Components
-- **`FakeSensor`** - Main sensor simulation with lifecycle management
-- **`FakeSensorState`** - Thread-safe state tracking and history
-- **`FakeSensorClient`** - Unified HTTP/gRPC client interface
+- **`e2e/common/fake_sensor_client`** - Complete sensor simulation framework including:
+  - **`FakeSensor`** - Main sensor simulation with lifecycle management
+  - **`FakeSensorState`** - Thread-safe state tracking and history
+  - **`FakeSensorClient`** - Unified HTTP/gRPC client interface
+  - **`TenancyAwareFakeSensorClient`** - Tenancy-enabled client wrapper
+- **`e2e/common/config`** - Configuration management for test environments
 - **Test Utilities** - Data fuzzing and validation helpers
 
 #### Key Features
@@ -374,21 +377,30 @@ E2E and simulation testing use sophisticated **FakeSensor** implementations as t
 
 ### Test Suites
 
-#### 1. Sensor Lifecycle Tests (`sensor_lifecycle_test.go`)
-- **Self-Registration** - Sensors register via HTTP/gRPC
+Each test suite is now organized into its own package with dedicated README documentation:
+
+#### 1. [Sensor Lifecycle Tests (gRPC)](sensor_lifecycle_grpc/README.md)
+- **Self-Registration** - Sensors register via gRPC
 - **State Synchronization** - Local vs server consistency
 - **Update Operations** - Name, location, metadata changes
 - **Parallel Operations** - Concurrent multi-sensor behavior
-- **Data Integrity** - End-to-end verification
+- **Protocol-Specific Testing** - gRPC tag handling and behavior
 
-#### 2. Spatial Query Tests (`spatial_queries_test.go`)
+#### 2. [Sensor Lifecycle Tests (HTTP)](sensor_lifecycle_http/README.md)
+- **Self-Registration** - Sensors register via HTTP REST API
+- **Complete CRUD Operations** - Create, Read, Update, Delete
+- **Tag Management** - Sensor categorization and organization
+- **Update History** - Audit trail functionality
+- **Multi-Client Testing** - Concurrent external application usage
+
+#### 3. [Spatial Query Tests](spatial_queries/README.md)
 - **Nearest Neighbor** - Distance-based sensor discovery
 - **Bounding Box Queries** - Rectangle area searches
 - **Radius Searches** - Circular area queries
 - **Polygon Queries** - Complex geometric shapes
 - **Edge Cases** - Empty results and boundary conditions
 
-#### 3. Error Scenario Tests (`error_scenarios_test.go`)
+#### 4. [Error Scenario Tests](error_scenarios/README.md)
 - **Input Validation** - Invalid coordinates, data, formats
 - **Resource Not Found** - Missing sensor operations
 - **Spatial Edge Cases** - Invalid geometric queries
@@ -488,15 +500,33 @@ docker exec -it gridtelemetry-postgres psql -U gridtelemetry -d gridtelemetry -c
 
 ```
 e2e/
-├── pkg/                          # FakeSensor framework
-│   ├── fake_sensor.go           # Main sensor simulation
-│   ├── fake_sensor_state.go     # Thread-safe state management
-│   ├── fake_sensor_client.go    # HTTP/gRPC client wrapper
+├── common/                       # Shared test infrastructure
+│   ├── setup.go                 # Common test setup and teardown
+│   ├── config/                  # Configuration management
+│   │   ├── config.go            # Environment and endpoint configuration
+│   │   └── BUILD.bazel
+│   ├── fake_sensor_client/      # FakeSensor framework
+│   │   ├── client.go            # HTTP/gRPC client wrapper
+│   │   ├── fake_sensor.go       # Main sensor simulation
+│   │   ├── state.go             # Thread-safe state management
+│   │   ├── tenancy_client.go    # Tenancy-aware client wrapper
+│   │   └── BUILD.bazel
 │   └── BUILD.bazel
-├── tests/                        # Test suites
-│   ├── sensor_lifecycle_test.go  # CRUD and lifecycle tests
-│   ├── spatial_queries_test.go   # PostGIS spatial tests
-│   ├── error_scenarios_test.go   # Error handling tests
+├── sensor_lifecycle_grpc/        # gRPC protocol tests
+│   ├── sensor_lifecycle_grpc_test.go
+│   ├── README.md
+│   └── BUILD.bazel
+├── sensor_lifecycle_http/        # HTTP REST API tests
+│   ├── sensor_lifecycle_http_test.go
+│   ├── README.md
+│   └── BUILD.bazel
+├── spatial_queries/              # Geographic search tests
+│   ├── spatial_queries_test.go
+│   ├── README.md
+│   └── BUILD.bazel
+├── error_scenarios/              # Error handling tests
+│   ├── error_scenarios_test.go
+│   ├── README.md
 │   └── BUILD.bazel
 ├── run_tests.sh                  # Test runner script
 └── README.md                     # This guide

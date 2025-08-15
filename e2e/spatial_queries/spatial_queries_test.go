@@ -1,4 +1,4 @@
-package tests
+package spatial_queries_test
 
 import (
 	"context"
@@ -6,48 +6,27 @@ import (
 	"time"
 
 	pb "github.com/andrewdeandrade/gridtelemetry/api/v1/proto"
-	pkg "github.com/andrewdeandrade/gridtelemetry/e2e/pkg"
+	"github.com/andrewdeandrade/gridtelemetry/e2e/common"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
 
 // TestSpatialQueries validates spatial query functionality for nearest neighbor searches
 func TestSpatialQueries(t *testing.T) {
-	logger, _ := zap.NewProduction()
-	defer func() {
-		if err := logger.Sync(); err != nil {
-			_ = err // Ignore sync errors in tests
-		}
-	}()
+	setup := common.NewTestSetup(t, 30*time.Second)
+	defer setup.Cleanup()
 
-	// Create tenancy-aware context for this test
-	ctx := pkg.NewTenancyAwareContext(t)
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
+	setup.Logger.Info("=== STARTING SPATIAL QUERIES E2E TEST ===")
+	setup.Logger.Info("This test validates spatial query functionality for nearest neighbor searches")
 
-	logger.Info("=== STARTING SPATIAL QUERIES E2E TEST ===")
-	logger.Info("This test validates spatial query functionality for nearest neighbor searches")
-
-	// Setup test environment using dependency injection (following internal/biz/sensor_test.go patterns)
-	// Using tenancy-aware client for data isolation between test runs
-	endpoints := pkg.NewDefaultE2ETestEndpoints()
-
-	client, err := endpoints.NewFakeSensorClientForTest(t, logger)
-	require.NoError(t, err)
-	defer func() {
-		if err := client.Close(); err != nil {
-			t.Errorf("Failed to close client: %v", err)
-		}
-	}()
-
-	logger.Info("Initialized fake sensor client")
+	setup.Logger.Info("Initialized fake sensor client")
 
 	t.Run("NearestNeighborSearch", func(t *testing.T) {
 		t.Skip("Temporarily disabled - focusing on gRPC spatial query validation tests first")
 	})
 
 	t.Run("BoundingBoxSearch", func(t *testing.T) {
-		logger.Info("--- SUBTEST: Bounding Box Search ---")
+		setup.Logger.Info("--- SUBTEST: Bounding Box Search ---")
 
 		// Create a bounding box around Europe (London and Paris should be included)
 		boundingBox := &pb.BoundingBox{
@@ -62,17 +41,17 @@ func TestSpatialQueries(t *testing.T) {
 			Pagination: &pb.PaginationRequest{PageSize: 10},
 		}
 
-		logger.Info("Performing bounding box search via gRPC",
+		setup.Logger.Info("Performing bounding box search via gRPC",
 			zap.Float64("sw_latitude", boundingBox.Southwest.Latitude),
 			zap.Float64("sw_longitude", boundingBox.Southwest.Longitude),
 			zap.Float64("ne_latitude", boundingBox.Northeast.Latitude),
 			zap.Float64("ne_longitude", boundingBox.Northeast.Longitude))
 
 		// Create individual timeout for this search operation
-		searchCtx, searchCancel := context.WithTimeout(ctx, 5*time.Second)
+		searchCtx, searchCancel := context.WithTimeout(setup.Ctx, 5*time.Second)
 		defer searchCancel()
 
-		resp, err := client.SearchSensorsGRPC(searchCtx, searchReq)
+		resp, err := setup.Client.SearchSensorsGRPC(searchCtx, searchReq)
 		if err != nil {
 			t.Skipf("Bounding box search failed (service may not be ready): %v", err)
 			return
@@ -89,12 +68,12 @@ func TestSpatialQueries(t *testing.T) {
 			return
 		}
 
-		logger.Info("Bounding box search completed",
+		setup.Logger.Info("Bounding box search completed",
 			zap.Int("results_found", len(sensors)))
 
 		// Log any sensors found in the results
 		for _, sensor := range sensors {
-			logger.Info("Found sensor in bounding box",
+			setup.Logger.Info("Found sensor in bounding box",
 				zap.String("name", sensor.Name),
 				zap.Float64("latitude", sensor.Location.Latitude),
 				zap.Float64("longitude", sensor.Location.Longitude))
@@ -102,11 +81,11 @@ func TestSpatialQueries(t *testing.T) {
 
 		// Test succeeds if gRPC call completed without error
 		// (We don't require specific sensors to exist in E2E tests)
-		logger.Info("Bounding box search gRPC call completed successfully")
+		setup.Logger.Info("Bounding box search gRPC call completed successfully")
 	})
 
 	t.Run("RadiusSearch", func(t *testing.T) {
-		logger.Info("--- SUBTEST: Radius Search ---")
+		setup.Logger.Info("--- SUBTEST: Radius Search ---")
 
 		// Search for sensors within 5000km radius of New York
 		radiusQuery := &pb.RadiusSearch{
@@ -121,16 +100,16 @@ func TestSpatialQueries(t *testing.T) {
 			Pagination: &pb.PaginationRequest{PageSize: 10},
 		}
 
-		logger.Info("Performing radius search via gRPC",
+		setup.Logger.Info("Performing radius search via gRPC",
 			zap.Float64("center_latitude", radiusQuery.Center.Latitude),
 			zap.Float64("center_longitude", radiusQuery.Center.Longitude),
 			zap.Float64("radius_km", float64(radiusQuery.RadiusMeters)/1000))
 
 		// Create individual timeout for this search operation
-		searchCtx, searchCancel := context.WithTimeout(ctx, 5*time.Second)
+		searchCtx, searchCancel := context.WithTimeout(setup.Ctx, 5*time.Second)
 		defer searchCancel()
 
-		resp, err := client.SearchSensorsGRPC(searchCtx, searchReq)
+		resp, err := setup.Client.SearchSensorsGRPC(searchCtx, searchReq)
 		if err != nil {
 			t.Skipf("Radius search failed (service may not be ready): %v", err)
 			return
@@ -147,12 +126,12 @@ func TestSpatialQueries(t *testing.T) {
 			return
 		}
 
-		logger.Info("Radius search completed",
+		setup.Logger.Info("Radius search completed",
 			zap.Int("results_found", len(radiusSensors)))
 
 		// Log all found sensors
 		for _, sensor := range radiusSensors {
-			logger.Info("Found sensor in radius",
+			setup.Logger.Info("Found sensor in radius",
 				zap.String("name", sensor.Name),
 				zap.Float64("latitude", sensor.Location.Latitude),
 				zap.Float64("longitude", sensor.Location.Longitude))
@@ -160,11 +139,11 @@ func TestSpatialQueries(t *testing.T) {
 
 		// Test succeeds if gRPC call completed without error
 		// (We don't require specific sensors to exist in E2E tests)
-		logger.Info("Radius search gRPC call completed successfully")
+		setup.Logger.Info("Radius search gRPC call completed successfully")
 	})
 
 	t.Run("PolygonSearch", func(t *testing.T) {
-		logger.Info("--- SUBTEST: Polygon Search ---")
+		setup.Logger.Info("--- SUBTEST: Polygon Search ---")
 
 		// Create a triangle polygon around the Atlantic Ocean
 		// This should include NY, London, and potentially others
@@ -183,21 +162,21 @@ func TestSpatialQueries(t *testing.T) {
 			Pagination: &pb.PaginationRequest{PageSize: 10},
 		}
 
-		logger.Info("Performing polygon search via gRPC",
+		setup.Logger.Info("Performing polygon search via gRPC",
 			zap.Int("vertices_count", len(polygonQuery.Vertices)))
 
 		for i, vertex := range polygonQuery.Vertices {
-			logger.Info("Polygon vertex",
+			setup.Logger.Info("Polygon vertex",
 				zap.Int("vertex_index", i),
 				zap.Float64("latitude", vertex.Latitude),
 				zap.Float64("longitude", vertex.Longitude))
 		}
 
 		// Create individual timeout for this search operation
-		searchCtx, searchCancel := context.WithTimeout(ctx, 5*time.Second)
+		searchCtx, searchCancel := context.WithTimeout(setup.Ctx, 5*time.Second)
 		defer searchCancel()
 
-		resp, err := client.SearchSensorsGRPC(searchCtx, searchReq)
+		resp, err := setup.Client.SearchSensorsGRPC(searchCtx, searchReq)
 		if err != nil {
 			t.Skipf("Polygon search failed (service may not be ready): %v", err)
 			return
@@ -214,12 +193,12 @@ func TestSpatialQueries(t *testing.T) {
 			return
 		}
 
-		logger.Info("Polygon search completed",
+		setup.Logger.Info("Polygon search completed",
 			zap.Int("results_found", len(polygonSensors)))
 
 		// Log all found sensors
 		for _, sensor := range polygonSensors {
-			logger.Info("Found sensor in polygon",
+			setup.Logger.Info("Found sensor in polygon",
 				zap.String("name", sensor.Name),
 				zap.Float64("latitude", sensor.Location.Latitude),
 				zap.Float64("longitude", sensor.Location.Longitude))
@@ -227,11 +206,11 @@ func TestSpatialQueries(t *testing.T) {
 
 		// Test succeeds if gRPC call completed without error
 		// (We don't require specific sensors to exist in E2E tests)
-		logger.Info("Polygon search gRPC call completed successfully")
+		setup.Logger.Info("Polygon search gRPC call completed successfully")
 	})
 
 	t.Run("EmptySearchResults", func(t *testing.T) {
-		logger.Info("--- SUBTEST: Empty Search Results ---")
+		setup.Logger.Info("--- SUBTEST: Empty Search Results ---")
 
 		// Search in an area with no sensors (middle of Pacific Ocean)
 		emptyRadiusQuery := &pb.RadiusSearch{
@@ -246,13 +225,13 @@ func TestSpatialQueries(t *testing.T) {
 			Pagination: &pb.PaginationRequest{PageSize: 10},
 		}
 
-		logger.Info("Performing empty search via gRPC (middle of Pacific Ocean)")
+		setup.Logger.Info("Performing empty search via gRPC (middle of Pacific Ocean)")
 
 		// Create individual timeout for this search operation
-		searchCtx, searchCancel := context.WithTimeout(ctx, 5*time.Second)
+		searchCtx, searchCancel := context.WithTimeout(setup.Ctx, 5*time.Second)
 		defer searchCancel()
 
-		resp, err := client.SearchSensorsGRPC(searchCtx, searchReq)
+		resp, err := setup.Client.SearchSensorsGRPC(searchCtx, searchReq)
 		if err != nil {
 			t.Skipf("Empty search failed (service may not be ready): %v", err)
 			return
@@ -271,8 +250,8 @@ func TestSpatialQueries(t *testing.T) {
 
 		require.Equal(t, 0, len(emptySensors), "Should find no sensors in empty area")
 
-		logger.Info("Empty search test completed - no sensors found as expected")
+		setup.Logger.Info("Empty search test completed - no sensors found as expected")
 	})
 
-	logger.Info("=== SPATIAL QUERIES E2E TEST COMPLETED ===")
+	setup.Logger.Info("=== SPATIAL QUERIES E2E TEST COMPLETED ===")
 }

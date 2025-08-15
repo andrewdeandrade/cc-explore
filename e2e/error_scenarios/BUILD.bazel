@@ -1,0 +1,20 @@
+load("@rules_go//go:def.bzl", "go_test")
+
+go_test(
+    name = "error_scenarios_test",
+    size = "medium",
+    timeout = "moderate",
+    srcs = ["error_scenarios_test.go"],
+    tags = [
+        "e2e",
+        "error",
+    ],
+    visibility = ["//e2e:__pkg__"],
+    deps = [
+        "//api/v1/proto",
+        "//e2e/common",
+        "//e2e/common/fake_sensor_client",
+        "@com_github_stretchr_testify//require",
+        "@org_uber_go_zap//:zap",
+    ],
+)

@@ -1,4 +1,4 @@
-package pkg
+package fake_sensor_client
 
 import (
 	"bytes"
@@ -11,6 +11,7 @@ import (
 	"time"
 
 	pb "github.com/andrewdeandrade/gridtelemetry/api/v1/proto"
+	"github.com/andrewdeandrade/gridtelemetry/e2e/common/config"
 	"github.com/andrewdeandrade/gridtelemetry/internal/common/tenancy"
 	"github.com/andrewdeandrade/gridtelemetry/internal/testutil/tenancyclient"
 	"go.uber.org/zap"
@@ -426,4 +427,27 @@ func (c *FakeSensorClient) GetNearestSensorHTTP(ctx context.Context, lat, lng fl
 		zap.String("name", sensorResp.Name))
 
 	return &sensorResp, nil
+}
+
+// NewFakeSensorClientForTest creates a FakeSensorClient for E2E tests using the provided endpoints
+// The client automatically handles tenancy context from the provided context
+func NewFakeSensorClientForTest(endpoints *config.E2ETestEndpoints, t *testing.T, logger interface{}) (*FakeSensorClient, error) {
+	// Handle different logger types (zap.Logger, log.Logger, or noopLogger)
+	var zapLogger *zap.Logger
+
+	switch l := logger.(type) {
+	case *zap.Logger:
+		zapLogger = l
+	case interface {
+		Log(level interface{}, keyvals ...interface{}) error
+	}:
+		// For noopLogger or other test loggers, create a minimal zap logger
+		zapLogger = zap.NewNop()
+	default:
+		// Default to no-op logger for tests
+		zapLogger = zap.NewNop()
+	}
+
+	httpUrl, grpcUrl := endpoints.GetEndpoints()
+	return NewFakeSensorClient(zapLogger, httpUrl, grpcUrl)
 }

@@ -1,0 +1,24 @@
+load("@rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "fake_sensor_client",
+    srcs = [
+        "client.go",
+        "fake_sensor.go",
+        "state.go",
+        "tenancy_client.go",
+    ],
+    importpath = "github.com/andrewdeandrade/gridtelemetry/e2e/common/fake_sensor_client",
+    visibility = ["//e2e:__subpackages__"],
+    deps = [
+        "//api/v1/proto",
+        "//e2e/common/config",
+        "//internal/common/tenancy",
+        "//internal/testutil/fuzzing",
+        "//internal/testutil/tenancyclient",
+        "@org_golang_google_grpc//:grpc",
+        "@org_golang_google_grpc//credentials/insecure",
+        "@org_golang_google_grpc//metadata",
+        "@org_uber_go_zap//:zap",
+    ],
+)
