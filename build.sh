@@ -96,6 +96,11 @@ show_help() {
     echo "  docker-build      Build Docker image"
     echo "  docker-up         Start services with Docker Compose"
     echo "  docker-down       Stop services with Docker Compose"
+    echo "  production-up     Start production services only (secure deployment)"
+    echo "  production-down   Stop production services"
+    echo "  management-up     Start management/observability services"
+    echo "  management-down   Stop management services"
+    echo "  production-status Show status of production and management services"
     echo "  dashboard-update  Update development dashboards"
     echo "  dashboard-export  Export dashboards from running Grafana"
     echo "  dashboard-list    List available dashboards"
@@ -649,6 +654,181 @@ docker_down() {
     print_success "Services stopped"
 }
 
+# Production deployment functions
+production_up() {
+    print_status "🚀 Starting GridTelemetry Production Services..."
+    print_status "   Services: gridtelemetry-service, postgres, kafka, zookeeper"
+    print_status "   Network: gridtelemetry-production (isolated)"
+    print_status ""
+
+    # Ensure we have credentials
+    if [[ ! -f ".env.postgres" ]] || [[ ! -f ".env.gridtelemetry" ]]; then
+        print_status "Generating required credential files..."
+        ./scripts/generate-all-credentials.sh development >/dev/null 2>&1
+        print_success "Credentials generated"
+    fi
+
+    # Source credentials for docker-compose interpolation
+    print_status "Sourcing credential environment variables..."
+    source ./scripts/source-credentials.sh >/dev/null 2>&1 || true
+
+    # Start production services
+    docker-compose -f docker/docker-compose.production.yaml up -d
+
+    # Wait for services to be healthy
+    print_status "⏳ Waiting for services to become healthy..."
+    local max_wait=120
+    local wait_time=0
+
+    while [[ $wait_time -lt $max_wait ]]; do
+        if docker-compose -f docker/docker-compose.production.yaml ps | grep -q "healthy\|Up"; then
+            if [[ $(docker-compose -f docker/docker-compose.production.yaml ps -q | wc -l) -eq $(docker-compose -f docker/docker-compose.production.yaml ps --filter "status=running" -q | wc -l) ]]; then
+                break
+            fi
+        fi
+        sleep 5
+        wait_time=$((wait_time + 5))
+        echo -n "."
+    done
+    echo ""
+
+    if [[ $wait_time -ge $max_wait ]]; then
+        print_warning "Services may not be fully healthy yet. Check with: ./build.sh production-status"
+    else
+        print_success "✅ Production services are running!"
+    fi
+
+    production_status
+}
+
+production_down() {
+    print_status "🛑 Stopping GridTelemetry Production Services..."
+    docker-compose -f docker/docker-compose.production.yaml down -v
+    print_success "Production services stopped"
+}
+
+management_up() {
+    print_status "📊 Starting GridTelemetry Management Services..."
+    print_status "   Services: prometheus, grafana, jaeger, node-exporter"
+    print_status "   Network: gridtelemetry-management (connects to production)"
+    print_status ""
+
+    # Ensure production network exists
+    if ! docker network ls | grep -q "gridtelemetry-production"; then
+        print_error "Production network not found. Start production services first with: ./build.sh production-up"
+        exit 1
+    fi
+
+    # Ensure we have credentials
+    if [[ ! -f ".env.grafana" ]]; then
+        print_status "Generating Grafana credentials..."
+        ./scripts/generate-all-credentials.sh development >/dev/null 2>&1
+        print_success "Credentials generated"
+    fi
+
+    # Source credentials for docker-compose interpolation
+    print_status "Sourcing credential environment variables..."
+    source ./scripts/source-credentials.sh >/dev/null 2>&1 || true
+
+    # Start management services
+    docker-compose -f docker/docker-compose.management.yaml up -d
+
+    print_success "✅ Management services are running!"
+
+    # Display access information
+    local grafana_password=""
+    if [[ -f ".env.grafana" ]]; then
+        grafana_password=$(grep "^GF_SECURITY_ADMIN_PASSWORD=" .env.grafana | cut -d'=' -f2 2>/dev/null || echo "admin")
+    fi
+
+    print_status ""
+    print_status "🔗 Management Services Access:"
+    print_status "   📈 Prometheus: http://localhost:9090"
+    print_status "   📊 Grafana: http://localhost:3000 (admin / ${grafana_password})"
+    print_status "   🔍 Jaeger: http://localhost:16686"
+    print_status "   🖥️  Node Exporter: http://localhost:9100/metrics"
+    print_status ""
+}
+
+management_down() {
+    print_status "🛑 Stopping GridTelemetry Management Services..."
+    docker-compose -f docker/docker-compose.management.yaml down -v
+    print_success "Management services stopped"
+}
+
+production_status() {
+    print_status "📋 GridTelemetry Service Status"
+    print_status ""
+
+    # Check production services
+    print_status "🚀 Production Services:"
+    if docker network ls | grep -q "gridtelemetry-production"; then
+        local prod_containers=$(docker ps --filter "network=gridtelemetry-production" --format "table {{.Names}}\t{{.Status}}" | tail -n +2)
+        if [[ -n "$prod_containers" ]]; then
+            echo "$prod_containers" | while read -r line; do
+                local name=$(echo "$line" | awk '{print $1}')
+                local status=$(echo "$line" | cut -d' ' -f2-)
+                if echo "$status" | grep -q "Up"; then
+                    print_success "   ✅ $name: $status"
+                else
+                    print_error "   ❌ $name: $status"
+                fi
+            done
+        else
+            print_warning "   ⚠️  No production services running"
+        fi
+    else
+        print_warning "   ⚠️  Production network not found"
+    fi
+
+    print_status ""
+
+    # Check management services
+    print_status "📊 Management Services:"
+    if docker network ls | grep -q "gridtelemetry-management"; then
+        local mgmt_containers=$(docker ps --filter "network=gridtelemetry-management" --format "table {{.Names}}\t{{.Status}}" | tail -n +2)
+        if [[ -n "$mgmt_containers" ]]; then
+            echo "$mgmt_containers" | while read -r line; do
+                local name=$(echo "$line" | awk '{print $1}')
+                local status=$(echo "$line" | cut -d' ' -f2-)
+                if echo "$status" | grep -q "Up"; then
+                    print_success "   ✅ $name: $status"
+                else
+                    print_error "   ❌ $name: $status"
+                fi
+            done
+        else
+            print_warning "   ⚠️  No management services running"
+        fi
+    else
+        print_warning "   ⚠️  Management network not found"
+    fi
+
+    print_status ""
+
+    # Show service endpoints if services are running
+    if docker ps --filter "network=gridtelemetry-production" --quiet | grep -q .; then
+        print_status "🔗 Production Service Endpoints:"
+        print_status "   🌐 GridTelemetry API:"
+        print_status "     HTTP: http://localhost:8000"
+        print_status "     gRPC: localhost:9000"
+        print_status "     Health: http://localhost:8000/health"
+        print_status "     Metrics: http://localhost:8000/metrics"
+        print_status "   🗄️  PostgreSQL: localhost:5432"
+        print_status "   📨 Kafka: localhost:9092 (internal), localhost:29092 (external)"
+        print_status ""
+    fi
+
+    if docker ps --filter "network=gridtelemetry-management" --quiet | grep -q .; then
+        print_status "🔗 Management Service Endpoints:"
+        print_status "   📈 Prometheus: http://localhost:9090"
+        print_status "   📊 Grafana: http://localhost:3000"
+        print_status "   🔍 Jaeger: http://localhost:16686"
+        print_status "   🖥️  Node Exporter: http://localhost:9100"
+        print_status ""
+    fi
+}
+
 # Dashboard management functions
 dashboard_update() {
     print_status "Updating development dashboards..."
@@ -1164,6 +1344,21 @@ case "${1:-help}" in
         ;;
     docker-down)
         docker_down
+        ;;
+    production-up)
+        production_up
+        ;;
+    production-down)
+        production_down
+        ;;
+    management-up)
+        management_up
+        ;;
+    management-down)
+        management_down
+        ;;
+    production-status)
+        production_status
         ;;
     dashboard-update)
         dashboard_update "${@:2}"
