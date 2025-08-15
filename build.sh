@@ -116,6 +116,13 @@ show_help() {
     echo "  docs-serve-godoc  Start local documentation server (godoc)"
     echo "  docs-open         Generate docs and open in browser"
     echo "  docs-clean        Remove ./godocs/ directory"
+    echo "  perf-smoke        Quick smoke test (10s, 2 VUs)"
+    echo "  perf-load         Standard load test (1m, 10 VUs)"
+    echo "  perf-stress       Stress test (3m, 50 VUs)"
+    echo "  perf-spike        Spike test (2m, 100 VUs peak)"
+    echo "  perf-endurance    Endurance test (10m, 20 VUs)"
+    echo "  perf-custom       Custom performance test (use PERF_VUS, PERF_DURATION env vars)"
+    echo "  perf-results      Show recent performance test results"
     echo "  validate          Validate entire project"
     echo "  build-all         Complete build validation with E2E tests"
     echo "  ci                Alias for build-all (CI/CD simulation)"
@@ -1289,6 +1296,127 @@ clean_docs() {
     fi
 }
 
+# Performance testing functions
+
+run_performance_test() {
+    local scenario="$1"
+    shift
+
+    print_status "Running $scenario performance test..."
+
+    # Check if performance test script exists
+    if [[ ! -f "./performance/run-performance-tests.sh" ]]; then
+        print_error "Performance test script not found. Run './tools/install-tools.sh' to set up k6."
+        return 1
+    fi
+
+    # Check if service is running
+    if ! curl -s -f "http://localhost:8000/health" > /dev/null; then
+        print_warning "GridTelemetry service is not running"
+        print_status "Starting services with docker-compose..."
+        docker_up
+
+        # Wait for service to be ready
+        print_status "Waiting for service to start..."
+        for i in {1..30}; do
+            if curl -s -f "http://localhost:8000/health" > /dev/null; then
+                print_success "Service is ready"
+                break
+            fi
+            sleep 2
+        done
+
+        if ! curl -s -f "http://localhost:8000/health" > /dev/null; then
+            print_error "Service failed to start"
+            return 1
+        fi
+    fi
+
+    # Run the performance test
+    ./performance/run-performance-tests.sh --scenario "$scenario" --check-service "$@"
+}
+
+run_custom_performance_test() {
+    local vus="${PERF_VUS:-10}"
+    local duration="${PERF_DURATION:-1m}"
+
+    print_status "Running custom performance test (VUs: $vus, Duration: $duration)..."
+
+    if [[ ! -f "./performance/run-performance-tests.sh" ]]; then
+        print_error "Performance test script not found. Run './tools/install-tools.sh' to set up k6."
+        return 1
+    fi
+
+    # Check if service is running
+    if ! curl -s -f "http://localhost:8000/health" > /dev/null; then
+        print_warning "GridTelemetry service is not running"
+        print_status "Starting services with docker-compose..."
+        docker_up
+
+        # Wait for service to be ready
+        print_status "Waiting for service to start..."
+        for i in {1..30}; do
+            if curl -s -f "http://localhost:8000/health" > /dev/null; then
+                print_success "Service is ready"
+                break
+            fi
+            sleep 2
+        done
+    fi
+
+    # Run the custom performance test
+    ./performance/run-performance-tests.sh --scenario load --vus "$vus" --duration "$duration" --check-service "$@"
+}
+
+show_performance_results() {
+    local results_dir="./performance/results"
+
+    print_status "Recent performance test results:"
+
+    if [[ ! -d "$results_dir" ]]; then
+        print_warning "No performance results directory found"
+        print_status "Run a performance test first: ./build.sh perf-smoke"
+        return 0
+    fi
+
+    # List recent result files
+    local recent_results=($(find "$results_dir" -name "*_summary.json" -type f | sort -r | head -5))
+
+    if [[ ${#recent_results[@]} -eq 0 ]]; then
+        print_warning "No performance test results found"
+        print_status "Run a performance test first: ./build.sh perf-smoke"
+        return 0
+    fi
+
+    print_status "Found ${#recent_results[@]} recent result(s):"
+    echo
+
+    for result_file in "${recent_results[@]}"; do
+        local basename=$(basename "$result_file" _summary.json)
+        local timestamp="${basename%%_*}"
+        local scenario="${basename##*_}"
+
+        print_status "📊 $scenario test from $timestamp"
+
+        if command -v jq &> /dev/null; then
+            local total_reqs=$(jq -r '.metrics.http_reqs.total // 0' "$result_file")
+            local success_rate=$(jq -r '(.metrics.success_requests // 0) / ((.metrics.success_requests // 0) + (.metrics.error_requests // 0)) * 100' "$result_file")
+            local avg_time=$(jq -r '.metrics.http_req_duration.avg // 0' "$result_file")
+            local p95_time=$(jq -r '.metrics.http_req_duration.p95 // 0' "$result_file")
+
+            printf "   Total Requests: %s\n" "$total_reqs"
+            printf "   Success Rate: %.1f%%\n" "$success_rate"
+            printf "   Avg Response: %.1fms\n" "$avg_time"
+            printf "   95th Percentile: %.1fms\n" "$p95_time"
+        else
+            print_status "   File: $result_file"
+        fi
+        echo
+    done
+
+    print_status "To view detailed results, use: jq . $results_dir/[filename]"
+}
+
 # Main script logic
 case "${1:-help}" in
     help)
@@ -1430,6 +1558,27 @@ case "${1:-help}" in
         ;;
     docs-clean)
         clean_docs "${@:2}"
+        ;;
+    perf-smoke)
+        run_performance_test "smoke" "${@:2}"
+        ;;
+    perf-load)
+        run_performance_test "load" "${@:2}"
+        ;;
+    perf-stress)
+        run_performance_test "stress" "${@:2}"
+        ;;
+    perf-spike)
+        run_performance_test "spike" "${@:2}"
+        ;;
+    perf-endurance)
+        run_performance_test "endurance" "${@:2}"
+        ;;
+    perf-custom)
+        run_custom_performance_test "${@:2}"
+        ;;
+    perf-results)
+        show_performance_results "${@:2}"
         ;;
     *)
         print_error "Unknown command: $1"

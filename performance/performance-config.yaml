@@ -1,0 +1,144 @@
+# GridTelemetry Performance Testing Configuration
+# This file defines performance test scenarios and baseline expectations
+
+# Test Scenarios
+scenarios:
+  # Quick smoke test for basic functionality
+  smoke:
+    description: "Quick smoke test to verify basic functionality"
+    duration: "10s"
+    vus: 2
+    thresholds:
+      http_req_duration: ["p(95)<1000", "avg<500"]
+      error_rate: ["rate<0.05"]
+
+  # Standard load test for regular development
+  load:
+    description: "Standard load test for development"
+    duration: "1m"
+    vus: 10
+    thresholds:
+      http_req_duration: ["p(95)<500", "p(99)<1000", "avg<200"]
+      error_rate: ["rate<0.01"]
+      http_req_failed: ["rate<0.01"]
+
+  # Stress test to find breaking points
+  stress:
+    description: "Stress test to identify performance limits"
+    duration: "3m"
+    vus: 50
+    stages:
+      - duration: "30s"
+        target: 10
+      - duration: "1m"
+        target: 30
+      - duration: "1m"
+        target: 50
+      - duration: "30s"
+        target: 0
+    thresholds:
+      http_req_duration: ["p(95)<1000", "p(99)<2000"]
+      error_rate: ["rate<0.05"]
+
+  # Spike test for sudden load increases
+  spike:
+    description: "Spike test for sudden traffic increases"
+    duration: "2m"
+    vus: 100
+    stages:
+      - duration: "30s"
+        target: 10
+      - duration: "10s"
+        target: 100  # Sudden spike
+      - duration: "50s"
+        target: 100
+      - duration: "10s"
+        target: 10   # Quick recovery
+      - duration: "20s"
+        target: 10
+    thresholds:
+      http_req_duration: ["p(95)<1500", "p(99)<3000"]
+      error_rate: ["rate<0.10"]  # Allow higher error rate during spike
+
+  # Endurance test for long-running stability
+  endurance:
+    description: "Long-running test for stability and memory leaks"
+    duration: "10m"
+    vus: 20
+    thresholds:
+      http_req_duration: ["p(95)<600", "p(99)<1200", "avg<250"]
+      error_rate: ["rate<0.02"]
+
+# Performance Baselines
+# These represent acceptable performance levels for the GridTelemetry API
+baselines:
+  response_times:
+    health_check:
+      p95: 50    # milliseconds
+      avg: 20
+    api_health:
+      p95: 100
+      avg: 40
+    create_sensor:
+      p95: 400
+      avg: 150
+    get_sensor:
+      p95: 200
+      avg: 80
+    list_sensors:
+      p95: 300
+      avg: 120
+
+  error_rates:
+    overall: 0.01      # 1% maximum error rate
+    individual: 0.005  # 0.5% per endpoint
+
+  throughput:
+    minimum_rps: 50    # Requests per second
+    target_rps: 100
+    maximum_rps: 200
+
+  resource_usage:
+    memory_mb: 512     # Maximum memory usage
+    cpu_percent: 80    # Maximum CPU usage
+
+# Test Environment Configuration
+environment:
+  base_url: "http://localhost:8000"
+  database_timeout: "1000ms"
+  connection_pool:
+    max_open: 100
+    max_idle: 10
+
+  # Test data configuration
+  test_data:
+    sensor_types: ["TEMPERATURE", "HUMIDITY", "PRESSURE", "GPS"]
+    owner_pools: 10    # Number of different owner_ids to use
+    cleanup: true      # Whether to clean up test data after tests
+
+# Alert Thresholds
+# When performance degrades beyond these thresholds, alerts should be triggered
+alerts:
+  critical:
+    p95_response_time: 1000  # milliseconds
+    error_rate: 0.05         # 5%
+    success_rate: 0.90       # 90%
+
+  warning:
+    p95_response_time: 500   # milliseconds
+    error_rate: 0.02         # 2%
+    success_rate: 0.95       # 95%
+
+# Reporting Configuration
+reporting:
+  formats: ["json", "html", "summary"]
+  retention_days: 30
+  baseline_comparison: true
+  trend_analysis: true
+
+  # Integration settings
+  integrations:
+    prometheus: false  # Push metrics to Prometheus
+    grafana: false     # Create Grafana dashboard
+    slack: false       # Send alerts to Slack
+    github: true       # Comment on PRs with results

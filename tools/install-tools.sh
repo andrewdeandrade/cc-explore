@@ -286,6 +286,40 @@ install_jq() {
     fi
 }
 
+# k6 (load testing tool)
+install_k6() {
+    if command -v k6 &> /dev/null; then
+        print_success "k6 already available globally"
+    else
+        K6_VERSION="v0.47.0"
+        case "$(uname)" in
+            "Darwin")
+                if command -v brew &> /dev/null; then
+                    print_status "Installing k6 via Homebrew..."
+                    brew install k6
+                else
+                    print_status "Downloading k6 binary for macOS..."
+                    curl -sSfL "https://github.com/grafana/k6/releases/download/${K6_VERSION}/k6-${K6_VERSION}-darwin-$(uname -m).zip" \
+                        -o k6.zip
+                    unzip -o k6.zip
+                    mv k6-${K6_VERSION}-darwin-*/k6 "$TOOLS_BIN_DIR/"
+                    rm -rf k6.zip k6-${K6_VERSION}-darwin-*
+                    chmod +x "$TOOLS_BIN_DIR/k6"
+                fi
+                ;;
+            "Linux")
+                print_status "Downloading k6 binary for Linux..."
+                curl -sSfL "https://github.com/grafana/k6/releases/download/${K6_VERSION}/k6-${K6_VERSION}-linux-$(uname -m).tar.gz" | \
+                    tar -xzf - -C "$TOOLS_BIN_DIR" --strip-components=1 "k6-${K6_VERSION}-linux-$(uname -m)/k6"
+                chmod +x "$TOOLS_BIN_DIR/k6"
+                ;;
+            *)
+                print_warning "Unsupported platform for k6 installation"
+                ;;
+        esac
+    fi
+}
+
 # Install non-Go tools
 install_gitleaks
 install_shellcheck
@@ -293,6 +327,7 @@ install_genhtml
 install_precommit
 install_yq
 install_jq
+install_k6
 
 print_success "Tool installation completed!"
 print_status "Installed Go tools in: $TOOLS_BIN_DIR"
