@@ -71,9 +71,9 @@ generate_credentials() {
     POSTGRES_SERVICE_PASSWORD=$(generate_password 24)
     GRAFANA_ADMIN_PASSWORD=$(generate_password 20)
 
-    # Construct service URLs (always use SSL for security)
-    DATABASE_SERVICE_URL="postgres://$POSTGRES_SERVICE_USER:$POSTGRES_SERVICE_PASSWORD@postgres:5432/$POSTGRES_DB?sslmode=require"
-    DATABASE_ADMIN_URL="postgres://$POSTGRES_ADMIN_USER:$POSTGRES_ADMIN_PASSWORD@postgres:5432/$POSTGRES_DB?sslmode=require"
+    # Construct service URLs (always use SSL for security and include tight timeouts for proper cancellation)
+    DATABASE_SERVICE_URL="postgres://$POSTGRES_SERVICE_USER:$POSTGRES_SERVICE_PASSWORD@postgres:5432/$POSTGRES_DB?sslmode=require&connect_timeout=5&statement_timeout=1000&idle_in_transaction_session_timeout=10000"
+    DATABASE_ADMIN_URL="postgres://$POSTGRES_ADMIN_USER:$POSTGRES_ADMIN_PASSWORD@postgres:5432/$POSTGRES_DB?sslmode=require&connect_timeout=5&statement_timeout=1000&idle_in_transaction_session_timeout=10000"
 
     print_success "All credentials generated successfully!"
 }
