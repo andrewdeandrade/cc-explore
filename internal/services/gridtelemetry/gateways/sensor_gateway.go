@@ -529,24 +529,175 @@ func (g *SensorGateway) ListSensors(ctx context.Context, filters *sensorentity.S
 	}, nil
 }
 
-// SearchSensors performs spatial queries (simplified implementation)
+// SearchSensors performs spatial queries using PostGIS R-tree indexes for optimal performance
 func (g *SensorGateway) SearchSensors(ctx context.Context, query *sensorentity.SpatialQuery, filters *sensorentity.SensorFilters) (*sensorentity.SensorListResult, error) {
-	// This is a simplified implementation that just does a bounding box search
-	// In a real implementation with PostGIS, you would use spatial functions
+	startTime := g.clock.Now()
 
-	if query.BoundingBox == nil {
+	// Route to appropriate spatial query based on query type
+	switch {
+	case query.RadiusSearch != nil:
+		return g.executeRadiusSearch(ctx, query.RadiusSearch, filters, startTime)
+	case query.PolygonSearch != nil:
+		return g.executePolygonSearch(ctx, query.PolygonSearch, filters, startTime)
+	case query.BoundingBox != nil:
+		return g.executeBoundingBoxSearch(ctx, query.BoundingBox, filters, startTime)
+	default:
+		// No spatial query specified, fall back to regular list
 		return g.ListSensors(ctx, filters)
+	}
+}
+
+// executeRadiusSearch performs radius-based search using PostGIS ST_DWithin and R-tree index
+func (g *SensorGateway) executeRadiusSearch(ctx context.Context, radiusSearch *sensorentity.RadiusSearch, filters *sensorentity.SensorFilters, startTime time.Time) (*sensorentity.SensorListResult, error) {
+	// Use PostGIS geography for accurate spherical distance calculations
+	sqlQuery := `
+		SELECT id, name, description, type, status,
+			   latitude, longitude, altitude,
+			   created_at, updated_at, last_seen,
+			   metadata, battery_level, firmware_version, owner_id, tenancy,
+			   ST_Distance(location::geography, ST_MakePoint($1, $2)::geography) as distance_meters
+		FROM sensors
+		WHERE deleted_at IS NULL
+		  AND ST_DWithin(location::geography, ST_MakePoint($1, $2)::geography, $3)
+		ORDER BY location <-> ST_MakePoint($1, $2)
+		LIMIT $4
+	`
+
+	limit := filters.PageSize
+	if limit <= 0 {
+		limit = 50
+	}
+
+	tx, err := g.db.BeginTx(ctx)
+	if err != nil {
+		g.log.WithContext(ctx).Errorf("failed to begin transaction for RadiusSearch: %v", err)
+		g.recordSearchMetrics("error", startTime)
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	rows, err := tx.QueryContext(ctx, sqlQuery,
+		radiusSearch.Center.Longitude, radiusSearch.Center.Latitude, // PostGIS uses (longitude, latitude)
+		radiusSearch.RadiusMeters,
+		limit)
+
+	if err != nil {
+		g.log.WithContext(ctx).Errorf("failed to execute radius search: %v", err)
+		g.recordSearchMetrics("error", startTime)
+		return nil, err
+	}
+	defer func() {
+		if err := rows.Close(); err != nil {
+			g.log.WithContext(ctx).Errorf("failed to close radius search rows: %v", err)
+		}
+	}()
+
+	sensors, err := g.scanRowsToSensorsWithDistance(ctx, rows)
+	if err != nil {
+		g.recordSearchMetrics("error", startTime)
+		return nil, err
+	}
+
+	if err := tx.Commit(); err != nil {
+		g.log.WithContext(ctx).Errorf("failed to commit RadiusSearch transaction: %v", err)
+		g.recordSearchMetrics("error", startTime)
+		return nil, err
+	}
+
+	g.recordSearchMetrics("success", startTime)
+	g.log.WithContext(ctx).Infow("radius search completed",
+		"center_lat", radiusSearch.Center.Latitude,
+		"center_lng", radiusSearch.Center.Longitude,
+		"radius_meters", radiusSearch.RadiusMeters,
+		"results_count", len(sensors))
+
+	return &sensorentity.SensorListResult{
+		Sensors:    sensors,
+		TotalCount: int64(len(sensors)), // Note: This is count of returned results, not total in radius
+		HasMore:    len(sensors) == int(limit),
+	}, nil
+}
+
+// executePolygonSearch performs polygon containment search using PostGIS ST_Contains
+func (g *SensorGateway) executePolygonSearch(ctx context.Context, polygonSearch *sensorentity.PolygonSearch, filters *sensorentity.SensorFilters, startTime time.Time) (*sensorentity.SensorListResult, error) {
+	polygonWKT, err := g.buildPolygonWKT(polygonSearch.Vertices)
+	if err != nil {
+		g.recordSearchMetrics("error", startTime)
+		return nil, err
 	}
 
 	sqlQuery := `
 		SELECT id, name, description, type, status,
 			   latitude, longitude, altitude,
 			   created_at, updated_at, last_seen,
-			   metadata, battery_level, firmware_version, owner_id
+			   metadata, battery_level, firmware_version, owner_id, tenancy
 		FROM sensors
 		WHERE deleted_at IS NULL
-		  AND latitude BETWEEN $1 AND $2
-		  AND longitude BETWEEN $3 AND $4
+		  AND ST_Contains(ST_GeomFromText($1, 4326), location)
+		ORDER BY created_at DESC
+		LIMIT $2
+	`
+
+	limit := filters.PageSize
+	if limit <= 0 {
+		limit = 50
+	}
+
+	tx, err := g.db.BeginTx(ctx)
+	if err != nil {
+		g.log.WithContext(ctx).Errorf("failed to begin transaction for PolygonSearch: %v", err)
+		g.recordSearchMetrics("error", startTime)
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	rows, err := tx.QueryContext(ctx, sqlQuery, polygonWKT, limit)
+	if err != nil {
+		g.log.WithContext(ctx).Errorf("failed to execute polygon search: %v", err)
+		g.recordSearchMetrics("error", startTime)
+		return nil, err
+	}
+	defer func() {
+		if err := rows.Close(); err != nil {
+			g.log.WithContext(ctx).Errorf("failed to close polygon search rows: %v", err)
+		}
+	}()
+
+	sensors, err := g.scanRowsToSensors(ctx, rows)
+	if err != nil {
+		g.recordSearchMetrics("error", startTime)
+		return nil, err
+	}
+
+	if err := tx.Commit(); err != nil {
+		g.log.WithContext(ctx).Errorf("failed to commit PolygonSearch transaction: %v", err)
+		g.recordSearchMetrics("error", startTime)
+		return nil, err
+	}
+
+	g.recordSearchMetrics("success", startTime)
+	g.log.WithContext(ctx).Infow("polygon search completed",
+		"vertices_count", len(polygonSearch.Vertices),
+		"results_count", len(sensors))
+
+	return &sensorentity.SensorListResult{
+		Sensors:    sensors,
+		TotalCount: int64(len(sensors)),
+		HasMore:    len(sensors) == int(limit),
+	}, nil
+}
+
+// executeBoundingBoxSearch performs bounding box search using PostGIS ST_MakeEnvelope and R-tree index
+func (g *SensorGateway) executeBoundingBoxSearch(ctx context.Context, boundingBox *sensorentity.BoundingBox, filters *sensorentity.SensorFilters, startTime time.Time) (*sensorentity.SensorListResult, error) {
+	// Use PostGIS ST_MakeEnvelope for proper bounding box queries with R-tree index
+	sqlQuery := `
+		SELECT id, name, description, type, status,
+			   latitude, longitude, altitude,
+			   created_at, updated_at, last_seen,
+			   metadata, battery_level, firmware_version, owner_id, tenancy
+		FROM sensors
+		WHERE deleted_at IS NULL
+		  AND location && ST_MakeEnvelope($1, $2, $3, $4, 4326)
 		ORDER BY created_at DESC
 		LIMIT $5
 	`
@@ -556,29 +707,53 @@ func (g *SensorGateway) SearchSensors(ctx context.Context, query *sensorentity.S
 		limit = 50
 	}
 
-	rows, err := g.db.QueryContext(ctx, sqlQuery,
-		query.BoundingBox.Southwest.Latitude, query.BoundingBox.Northeast.Latitude,
-		query.BoundingBox.Southwest.Longitude, query.BoundingBox.Northeast.Longitude,
+	tx, err := g.db.BeginTx(ctx)
+	if err != nil {
+		g.log.WithContext(ctx).Errorf("failed to begin transaction for BoundingBoxSearch: %v", err)
+		g.recordSearchMetrics("error", startTime)
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	rows, err := tx.QueryContext(ctx, sqlQuery,
+		boundingBox.Southwest.Longitude, boundingBox.Southwest.Latitude, // min_x, min_y
+		boundingBox.Northeast.Longitude, boundingBox.Northeast.Latitude, // max_x, max_y
 		limit)
 
 	if err != nil {
-		g.log.WithContext(ctx).Errorf("failed to search sensors: %v", err)
+		g.log.WithContext(ctx).Errorf("failed to execute bounding box search: %v", err)
+		g.recordSearchMetrics("error", startTime)
 		return nil, err
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			g.log.WithContext(ctx).Errorf("failed to search sensors rows close: %v", err)
+			g.log.WithContext(ctx).Errorf("failed to close bounding box search rows: %v", err)
 		}
 	}()
 
 	sensors, err := g.scanRowsToSensors(ctx, rows)
 	if err != nil {
+		g.recordSearchMetrics("error", startTime)
 		return nil, err
 	}
 
+	if err := tx.Commit(); err != nil {
+		g.log.WithContext(ctx).Errorf("failed to commit BoundingBoxSearch transaction: %v", err)
+		g.recordSearchMetrics("error", startTime)
+		return nil, err
+	}
+
+	g.recordSearchMetrics("success", startTime)
+	g.log.WithContext(ctx).Infow("bounding box search completed",
+		"sw_lat", boundingBox.Southwest.Latitude,
+		"sw_lng", boundingBox.Southwest.Longitude,
+		"ne_lat", boundingBox.Northeast.Latitude,
+		"ne_lng", boundingBox.Northeast.Longitude,
+		"results_count", len(sensors))
+
 	return &sensorentity.SensorListResult{
 		Sensors:    sensors,
-		TotalCount: int64(len(sensors)), // Simplified
+		TotalCount: int64(len(sensors)),
 		HasMore:    len(sensors) == int(limit),
 	}, nil
 }
@@ -715,4 +890,168 @@ func (g *SensorGateway) scanRowsToSensors(ctx context.Context, rows *sql.Rows) (
 	}
 
 	return sensors, nil
+}
+
+// recordSearchMetrics records metrics for spatial search operations
+func (g *SensorGateway) recordSearchMetrics(status string, startTime time.Time) {
+	duration := g.clock.Since(startTime).Seconds()
+	g.metrics.IncrementDBQueries("select", "sensors", status)
+	g.metrics.ObserveDBQueryDuration("select", "sensors", duration)
+}
+
+// validateAndClampResults validates and clamps maxResults to reasonable bounds
+func (g *SensorGateway) validateAndClampResults(maxResults int32) int32 {
+	if maxResults <= 0 {
+		return 10 // Default to 10 nearest sensors
+	}
+	if maxResults > 100 {
+		return 100 // Cap to prevent excessive results
+	}
+	return maxResults
+}
+
+// buildNearestSensorsQuery builds SQL query and arguments for nearest sensors search
+func (g *SensorGateway) buildNearestSensorsQuery(latitude, longitude float64, maxResults int32, maxDistanceMeters *float64) (string, []any) {
+	baseQuery := `
+		SELECT id, name, description, type, status,
+			   latitude, longitude, altitude,
+			   created_at, updated_at, last_seen,
+			   metadata, battery_level, firmware_version, owner_id, tenancy,
+			   ST_Distance(location::geography, ST_MakePoint($1, $2)::geography) as distance_meters
+		FROM sensors
+		WHERE deleted_at IS NULL`
+
+	if maxDistanceMeters != nil && *maxDistanceMeters > 0 {
+		// With distance limit - use ST_DWithin for filtering + distance ordering
+		sqlQuery := baseQuery + `
+		  AND ST_DWithin(location::geography, ST_MakePoint($1, $2)::geography, $3)
+		ORDER BY location <-> ST_MakePoint($1, $2)
+		LIMIT $4`
+		return sqlQuery, []any{longitude, latitude, *maxDistanceMeters, maxResults}
+	}
+
+	// No distance limit - just find nearest sensors using R-tree distance ordering
+	sqlQuery := baseQuery + `
+		ORDER BY location <-> ST_MakePoint($1, $2)
+		LIMIT $3`
+	return sqlQuery, []any{longitude, latitude, maxResults}
+}
+
+// buildPolygonWKT builds a polygon WKT string from vertices
+func (g *SensorGateway) buildPolygonWKT(vertices []*sensorentity.Coordinates) (string, error) {
+	if len(vertices) < 3 {
+		return "", fmt.Errorf("polygon must have at least 3 vertices, got %d", len(vertices))
+	}
+
+	// Pre-allocate slice with known size
+	wktPoints := make([]string, 0, len(vertices)+1)
+	for _, vertex := range vertices {
+		wktPoints = append(wktPoints, fmt.Sprintf("%.8f %.8f", vertex.Longitude, vertex.Latitude))
+	}
+	// Close the polygon by adding the first point at the end
+	firstVertex := vertices[0]
+	wktPoints = append(wktPoints, fmt.Sprintf("%.8f %.8f", firstVertex.Longitude, firstVertex.Latitude))
+
+	return fmt.Sprintf("POLYGON((%s))", strings.Join(wktPoints, ", ")), nil
+}
+
+// scanRowsToSensorsWithDistance scans SQL rows into sensor objects, including distance information
+func (g *SensorGateway) scanRowsToSensorsWithDistance(ctx context.Context, rows *sql.Rows) ([]*sensorentity.Sensor, error) {
+	sensors := []*sensorentity.Sensor{}
+	for rows.Next() {
+		sensor := &sensorentity.Sensor{
+			Location: &sensorentity.Coordinates{},
+		}
+		var metadataJSON string
+		var typeStr, statusStr string
+		var firmwareVersion sql.NullString
+		var distanceMeters float64
+
+		err := rows.Scan(
+			&sensor.ID, &sensor.Name, &sensor.Description, &typeStr, &statusStr,
+			&sensor.Location.Latitude, &sensor.Location.Longitude, &sensor.Location.Altitude,
+			&sensor.CreatedAt, &sensor.UpdatedAt, &sensor.LastSeen,
+			&metadataJSON, &sensor.BatteryLevel, &firmwareVersion, &sensor.OwnerID, &sensor.Tenancy,
+			&distanceMeters,
+		)
+		if err != nil {
+			g.log.WithContext(ctx).Errorf("failed to scan sensor row with distance: %v", err)
+			return nil, err
+		}
+
+		sensor.Type = stringToSensorType(typeStr)
+		sensor.Status = stringToSensorStatus(statusStr)
+		sensor.Metadata = g.unmarshalMetadata(metadataJSON)
+		if firmwareVersion.Valid {
+			sensor.FirmwareVersion = firmwareVersion.String
+		}
+
+		// Store distance in metadata for now (could be added to sensor entity if needed frequently)
+		if sensor.Metadata == nil {
+			sensor.Metadata = make(map[string]string)
+		}
+		sensor.Metadata["distance_meters"] = fmt.Sprintf("%.2f", distanceMeters)
+
+		sensors = append(sensors, sensor)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return sensors, nil
+}
+
+// FindNearestSensors finds the nearest sensors to a given point using PostGIS distance ordering
+// This is the primary method for "find nearest sensor" functionality with proper haversine distance
+func (g *SensorGateway) FindNearestSensors(ctx context.Context, latitude, longitude float64, maxResults int32, maxDistanceMeters *float64) (*sensorentity.SensorListResult, error) {
+	startTime := g.clock.Now()
+	maxResults = g.validateAndClampResults(maxResults)
+	sqlQuery, args := g.buildNearestSensorsQuery(latitude, longitude, maxResults, maxDistanceMeters)
+
+	tx, err := g.db.BeginTx(ctx)
+	if err != nil {
+		g.log.WithContext(ctx).Errorf("failed to begin transaction for FindNearestSensors: %v", err)
+		g.recordSearchMetrics("error", startTime)
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	rows, err := tx.QueryContext(ctx, sqlQuery, args...)
+	if err != nil {
+		g.log.WithContext(ctx).Errorf("failed to execute find nearest sensors: %v", err)
+		g.recordSearchMetrics("error", startTime)
+		return nil, err
+	}
+	defer func() {
+		if err := rows.Close(); err != nil {
+			g.log.WithContext(ctx).Errorf("failed to close find nearest sensors rows: %v", err)
+		}
+	}()
+
+	sensors, err := g.scanRowsToSensorsWithDistance(ctx, rows)
+	if err != nil {
+		g.recordSearchMetrics("error", startTime)
+		return nil, err
+	}
+
+	if err := tx.Commit(); err != nil {
+		g.log.WithContext(ctx).Errorf("failed to commit FindNearestSensors transaction: %v", err)
+		g.recordSearchMetrics("error", startTime)
+		return nil, err
+	}
+
+	g.recordSearchMetrics("success", startTime)
+	g.log.WithContext(ctx).Infow("find nearest sensors completed",
+		"query_lat", latitude,
+		"query_lng", longitude,
+		"max_results", maxResults,
+		"max_distance_meters", maxDistanceMeters,
+		"results_count", len(sensors))
+
+	return &sensorentity.SensorListResult{
+		Sensors:    sensors,
+		TotalCount: int64(len(sensors)),
+		HasMore:    false, // Nearest queries don't use pagination
+	}, nil
 }
