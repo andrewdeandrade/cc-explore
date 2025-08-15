@@ -259,21 +259,21 @@ run_all_tests() {
     local failed_tests=()
 
     # Run sensor lifecycle tests (both gRPC and HTTP)
-    if ! run_test_suite "Sensor Lifecycle gRPC" "//e2e/tests:sensor_lifecycle_grpc_test" "$verbose"; then
+    if ! run_test_suite "Sensor Lifecycle gRPC" "//e2e/tests/sensor_lifecycle_grpc:sensor_lifecycle_grpc_test" "$verbose"; then
         failed_tests+=("lifecycle-grpc")
     fi
 
-    if ! run_test_suite "Sensor Lifecycle HTTP" "//e2e/tests:sensor_lifecycle_http_test" "$verbose"; then
+    if ! run_test_suite "Sensor Lifecycle HTTP" "//e2e/tests/sensor_lifecycle_http:sensor_lifecycle_http_test" "$verbose"; then
         failed_tests+=("lifecycle-http")
     fi
 
     # Run spatial query tests
-    if ! run_test_suite "Spatial Queries" "//e2e/tests:spatial_queries_test" "$verbose"; then
+    if ! run_test_suite "Spatial Queries" "//e2e/tests/spatial_queries:spatial_queries_test" "$verbose"; then
         failed_tests+=("spatial")
     fi
 
     # Run error scenario tests
-    if ! run_test_suite "Error Scenarios" "//e2e/tests:error_scenarios_test" "$verbose"; then
+    if ! run_test_suite "Error Scenarios" "//e2e/tests/error_scenarios:error_scenarios_test" "$verbose"; then
         failed_tests+=("errors")
     fi
 
@@ -581,8 +581,8 @@ case "$COMMAND" in
         fi
 
         # Run lifecycle tests (both gRPC and HTTP)
-        run_test_suite "Sensor Lifecycle gRPC" "//e2e/tests:sensor_lifecycle_grpc_test" "$VERBOSE"
-        run_test_suite "Sensor Lifecycle HTTP" "//e2e/tests:sensor_lifecycle_http_test" "$VERBOSE"
+        run_test_suite "Sensor Lifecycle gRPC" "//e2e/tests/sensor_lifecycle_grpc:sensor_lifecycle_grpc_test" "$VERBOSE"
+        run_test_suite "Sensor Lifecycle HTTP" "//e2e/tests/sensor_lifecycle_http:sensor_lifecycle_http_test" "$VERBOSE"
         TEST_RESULT=$?
 
         # Cleanup environment unless skipped
@@ -601,7 +601,7 @@ case "$COMMAND" in
         fi
 
         # Run spatial tests
-        run_test_suite "Spatial Queries" "//e2e/tests:spatial_queries_test" "$VERBOSE"
+        run_test_suite "Spatial Queries" "//e2e/tests/spatial_queries:spatial_queries_test" "$VERBOSE"
         TEST_RESULT=$?
 
         # Cleanup environment unless skipped
@@ -620,7 +620,7 @@ case "$COMMAND" in
         fi
 
         # Run error tests
-        run_test_suite "Error Scenarios" "//e2e/tests:error_scenarios_test" "$VERBOSE"
+        run_test_suite "Error Scenarios" "//e2e/tests/error_scenarios:error_scenarios_test" "$VERBOSE"
         TEST_RESULT=$?
 
         # Cleanup environment unless skipped

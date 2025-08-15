@@ -1544,7 +1544,7 @@
     "@@rules_oci+//oci:extensions.bzl%oci": {
       "general": {
         "bzlTransitiveDigest": "YtSZIPutEvz6TL+PPoA/WbjeuzgQNqCNWfzNWzDH+EQ=",
-        "usagesDigest": "WUJuPW6THPRA/sQsrv+BByUu+DEpgo3OUgAUYAoqNv0=",
+        "usagesDigest": "U2hvC8ewQDaRutjDCE1ETUk+LbBtUhiTBGXKe2lw6fQ=",
         "recordedFileInputs": {},
         "recordedDirentsInputs": {},
         "envVariables": {},
@@ -1561,6 +1561,18 @@
               "bazel_tags": []
             }
           },
+          "distroless_base_linux_arm64": {
+            "repoRuleId": "@@rules_oci+//oci/private:pull.bzl%oci_pull",
+            "attributes": {
+              "scheme": "https",
+              "registry": "gcr.io",
+              "repository": "distroless/static-debian11",
+              "identifier": "latest",
+              "platform": "linux/arm64",
+              "target_name": "distroless_base_linux_arm64",
+              "bazel_tags": []
+            }
+          },
           "distroless_base": {
             "repoRuleId": "@@rules_oci+//oci/private:pull.bzl%oci_alias",
             "attributes": {
@@ -1570,7 +1582,8 @@
               "repository": "distroless/static-debian11",
               "identifier": "latest",
               "platforms": {
-                "@@platforms//cpu:x86_64": "@distroless_base_linux_amd64"
+                "@@platforms//cpu:x86_64": "@distroless_base_linux_amd64",
+                "@@platforms//cpu:arm64": "@distroless_base_linux_arm64"
               },
               "bzlmod_repository": "distroless_base",
               "reproducible": true
@@ -1943,7 +1956,8 @@
         "moduleExtensionMetadata": {
           "explicitRootModuleDirectDeps": [
             "distroless_base",
-            "distroless_base_linux_amd64"
+            "distroless_base_linux_amd64",
+            "distroless_base_linux_arm64"
           ],
           "explicitRootModuleDirectDevDeps": [],
           "useAllRepos": "NO",

@@ -24,6 +24,7 @@ message Sensor {
   double battery_level = 11;                  // Battery percentage (0.0-100.0)
   string firmware_version = 12;               // Current firmware version
   string owner_id = 13;                       // Owner/tenant identifier
+  int64 version = 14;                         // Version for optimistic locking
 }
 
 // CreateSensorRequest creates a new sensor
@@ -68,6 +69,7 @@ message UpdateSensorRequest {
   double battery_level = 7;                   // Optional: Updated battery level
   string firmware_version = 8;                // Optional: Updated firmware version
   google.protobuf.FieldMask update_mask = 9;  // Fields to update
+  int64 version = 10;                         // Required: Current version for optimistic locking
 }
 
 // UpdateSensorResponse returns the updated sensor

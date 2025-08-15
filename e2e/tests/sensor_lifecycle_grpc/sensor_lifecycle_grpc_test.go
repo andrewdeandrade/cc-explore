@@ -65,7 +65,8 @@ func TestSensorLifecycleGRPC(t *testing.T) {
 				require.Equal(t, result.Sensor.Id, getResult.Sensor.Id, "Retrieved sensor ID should match")
 				require.Equal(t, createReq.Name, getResult.Sensor.Name, "Retrieved sensor name should match request")
 				require.Equal(t, createReq.Type, getResult.Sensor.Type, "Retrieved sensor type should match request")
-				setup.Logger.Info("Sensor retrieved successfully via gRPC")
+				setup.Logger.Info("Sensor retrieved successfully via gRPC",
+					zap.Int64("version", getResult.Sensor.Version))
 
 				// Step 3: Update sensor via gRPC using fuzzed data for test isolation
 				setup.Logger.Info("Step 3: Updating sensor via gRPC")
@@ -74,7 +75,11 @@ func TestSensorLifecycleGRPC(t *testing.T) {
 					Name:     testfuzz.FuzzSensorName(),
 					Location: testfuzz.FuzzProtobufCoordinates(),
 					Metadata: testfuzz.FuzzValidMetadata(),
+					Version:  getResult.Sensor.Version, // Required for optimistic locking - use current version from get
 				}
+				setup.Logger.Info("Sending update request with version",
+					zap.Int64("version", updateReq.Version),
+					zap.String("sensor_id", updateReq.Id))
 
 				updateResp, err := setup.Client.UpdateSensorGRPC(setup.Ctx, updateReq)
 				require.NoError(t, err, "Sensor update should succeed")

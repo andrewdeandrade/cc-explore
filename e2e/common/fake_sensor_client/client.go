@@ -35,6 +35,7 @@ type HTTPSensorRequest struct {
 	Metadata    map[string]string      `json:"metadata,omitempty"`
 	Tags        []string               `json:"tags,omitempty"`
 	Meta        map[string]interface{} `json:"meta,omitempty"`
+	Version     int64                  `json:"version,omitempty"` // For optimistic locking
 }
 
 // HTTPLocation represents location in HTTP REST format
@@ -58,6 +59,7 @@ type HTTPSensorResponse struct {
 	Location HTTPResponseLocation   `json:"location"`
 	Tags     []string               `json:"tags"`
 	Meta     map[string]interface{} `json:"meta,omitempty"`
+	Version  int64                  `json:"version,omitempty"` // For optimistic locking
 }
 
 // FakeSensorClient handles communication with GridTelemetry service with automatic tenancy context

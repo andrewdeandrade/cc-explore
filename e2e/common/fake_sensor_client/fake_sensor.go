@@ -148,13 +148,21 @@ func (s *FakeSensor) UpdateName(ctx context.Context, newName string) error {
 		zap.String("old_name", s.state.GetName()),
 		zap.String("new_name", newName))
 
+	// Get current sensor data to retrieve version for optimistic locking
+	currentSensor, err := s.client.GetSensorHTTP(ctx, s.state.GetUUID())
+	if err != nil {
+		s.logger.Error("Failed to get current sensor for version", zap.Error(err))
+		return fmt.Errorf("failed to get current sensor version: %w", err)
+	}
+
 	req := HTTPSensorRequest{
 		Name: newName,
 		Location: HTTPLocation{
 			Latitude:  s.state.GetLocation().Latitude,
 			Longitude: s.state.GetLocation().Longitude,
 		},
-		Tags: s.state.GetTags(),
+		Tags:    s.state.GetTags(),
+		Version: currentSensor.Version, // Required for optimistic locking
 	}
 
 	resp, err := s.client.UpdateSensorHTTP(ctx, s.state.GetUUID(), req)
@@ -185,13 +193,21 @@ func (s *FakeSensor) UpdateLocation(ctx context.Context, newLocation *pb.Coordin
 		zap.Float64("new_latitude", newLocation.Latitude),
 		zap.Float64("new_longitude", newLocation.Longitude))
 
+	// Get current sensor data to retrieve version for optimistic locking
+	currentSensor, err := s.client.GetSensorHTTP(ctx, s.state.GetUUID())
+	if err != nil {
+		s.logger.Error("Failed to get current sensor for version", zap.Error(err))
+		return fmt.Errorf("failed to get current sensor version: %w", err)
+	}
+
 	req := HTTPSensorRequest{
 		Name: s.state.GetName(),
 		Location: HTTPLocation{
 			Latitude:  newLocation.Latitude,
 			Longitude: newLocation.Longitude,
 		},
-		Tags: s.state.GetTags(),
+		Tags:    s.state.GetTags(),
+		Version: currentSensor.Version, // Required for optimistic locking
 	}
 
 	resp, err := s.client.UpdateSensorHTTP(ctx, s.state.GetUUID(), req)
@@ -221,13 +237,21 @@ func (s *FakeSensor) UpdateTags(ctx context.Context, newTags []string) error {
 		zap.Strings("old_tags", s.state.GetTags()),
 		zap.Strings("new_tags", newTags))
 
+	// Get current sensor data to retrieve version for optimistic locking
+	currentSensor, err := s.client.GetSensorHTTP(ctx, s.state.GetUUID())
+	if err != nil {
+		s.logger.Error("Failed to get current sensor for version", zap.Error(err))
+		return fmt.Errorf("failed to get current sensor version: %w", err)
+	}
+
 	req := HTTPSensorRequest{
 		Name: s.state.GetName(),
 		Location: HTTPLocation{
 			Latitude:  s.state.GetLocation().Latitude,
 			Longitude: s.state.GetLocation().Longitude,
 		},
-		Tags: newTags,
+		Tags:    newTags,
+		Version: currentSensor.Version, // Required for optimistic locking
 	}
 
 	resp, err := s.client.UpdateSensorHTTP(ctx, s.state.GetUUID(), req)

@@ -20,6 +20,7 @@ type Sensor struct {
 	FirmwareVersion string
 	OwnerID         string
 	Tenancy         string
+	Version         int64 // For optimistic locking
 }
 
 // SensorType represents the type of sensor
@@ -94,4 +95,5 @@ type SensorUpdates struct {
 	Metadata        map[string]string
 	BatteryLevel    *float64
 	FirmwareVersion *string
+	ExpectedVersion int64 // For optimistic locking - must match current version
 }

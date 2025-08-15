@@ -1,3 +1,5 @@
+load("@rules_go//go:def.bzl", "go_library")
+
 # API Documentation and Specification Files
 
 package(default_visibility = ["//visibility:public"])
@@ -44,4 +46,10 @@ genrule(
         echo "OpenAPI specification basic validation passed" > $@
     """,
     visibility = ["//visibility:public"],
+)
+
+go_library(
+    name = "api",
+    srcs = ["doc.go"],
+    importpath = "github.com/andrewdeandrade/gridtelemetry/api",
 )

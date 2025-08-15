@@ -3,6 +3,7 @@ module github.com/andrewdeandrade/gridtelemetry
 go 1.24
 
 require (
+	cloud.google.com/go/secretmanager v1.14.2
 	github.com/bazelbuild/buildtools v0.0.0-20250715102656-62b9413b08bb
 	github.com/go-kratos/kratos/v2 v2.8.4
 	github.com/go-playground/validator/v10 v10.27.0

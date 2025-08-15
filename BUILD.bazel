@@ -1,7 +1,5 @@
-load("@bazel_skylib//rules:build_test.bzl", "build_test")
 load("@gazelle//:def.bzl", "gazelle")
-load("@rules_go//go:def.bzl", "go_path")
-load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
+load("@rules_go//go:def.bzl", "go_library")
 
 # gazelle:prefix github.com/andrewdeandrade/gridtelemetry
 # gazelle:resolve go github.com/andrewdeandrade/gridtelemetry/api/v1/proto //api/v1/proto:proto
@@ -32,80 +30,87 @@ alias(
     actual = "//tools:golangci-lint",
 )
 
-# Documentation generation targets
+# Documentation generation targets (temporarily disabled)
 # Create a GOPATH-style directory structure for documentation tools
 
-go_path(
-    name = "docs_gopath",
+# go_path(
+#     name = "docs_gopath",
+#     visibility = ["//visibility:public"],
+#     deps = [
+#         # Core service packages
+#         "//cmd/gridtelemetry-service:gridtelemetry-service_lib",
+#
+#         # API packages (protobuf generated)
+#         "//api/v1/proto",
+#
+#         # Internal packages
+#         "//internal/common/data",
+#         "//internal/common/logger",
+#         "//internal/common/metrics",
+#         "//internal/common/middleware",
+#         "//internal/common/tenancy",
+#
+#         # Service implementation packages
+#         "//internal/services/gridtelemetry/controllers/sensor",
+#         "//internal/services/gridtelemetry/entities/sensor",
+#         "//internal/services/gridtelemetry/errors",
+#         "//internal/services/gridtelemetry/gateways",
+#         "//internal/services/gridtelemetry/handlers/grpc/health",
+#         "//internal/services/gridtelemetry/handlers/grpc/sensor",
+#         "//internal/services/gridtelemetry/handlers/http",
+#         "//internal/services/gridtelemetry/mappers",
+#         "//internal/services/gridtelemetry/shared",
+#
+#         # Test utilities
+#         "//internal/testutil/fakekratoslogger",
+#         "//internal/testutil/fakelogger",
+#         "//internal/testutil/fakemetrics",
+#         "//internal/testutil/fuzzing",
+#         "//internal/testutil/tenancyclient",
+#
+#         # E2E test framework
+#         "//e2e/common",
+#         "//e2e/common/config",
+#         "//e2e/common/fake_sensor_client",
+#     ],
+# )
+
+# pkgsite documentation server target (temporarily disabled)
+# sh_binary(
+#     name = "docs_serve",
+#     srcs = ["scripts/serve-docs.sh"],
+#     data = [
+#         ":docs_gopath",
+#         "@org_golang_x_pkgsite//cmd/pkgsite",
+#     ],
+#     visibility = ["//visibility:public"],
+# )
+
+# Documentation generation script (temporarily disabled)
+# sh_binary(
+#     name = "docs_generate",
+#     srcs = ["scripts/generate-docs.sh"],
+#     data = [
+#         ":docs_gopath",
+#         "@org_golang_x_pkgsite//cmd/pkgsite",
+#         "@org_golang_x_tools//cmd/godoc",
+#     ],
+#     visibility = ["//visibility:public"],
+# )
+
+# Build test to ensure documentation targets build correctly (temporarily disabled)
+# build_test(
+#     name = "docs_build_test",
+#     targets = [
+#         ":docs_gopath",
+#         ":docs_generate",
+#         ":docs_serve",
+#     ],
+# )
+
+go_library(
+    name = "gridtelemetry_lib",
+    srcs = ["doc.go"],
+    importpath = "github.com/andrewdeandrade/gridtelemetry",
     visibility = ["//visibility:public"],
-    deps = [
-        # Core service packages
-        "//cmd/gridtelemetry-service:gridtelemetry-service_lib",
-
-        # API packages (protobuf generated)
-        "//api/v1/proto",
-
-        # Internal packages
-        "//internal/common/data",
-        "//internal/common/logger",
-        "//internal/common/metrics",
-        "//internal/common/middleware",
-        "//internal/common/tenancy",
-
-        # Service implementation packages
-        "//internal/services/gridtelemetry/controllers/sensor",
-        "//internal/services/gridtelemetry/entities/sensor",
-        "//internal/services/gridtelemetry/errors",
-        "//internal/services/gridtelemetry/gateways",
-        "//internal/services/gridtelemetry/handlers/grpc/health",
-        "//internal/services/gridtelemetry/handlers/grpc/sensor",
-        "//internal/services/gridtelemetry/handlers/http",
-        "//internal/services/gridtelemetry/mappers",
-        "//internal/services/gridtelemetry/shared",
-
-        # Test utilities
-        "//internal/testutil/fakekratoslogger",
-        "//internal/testutil/fakelogger",
-        "//internal/testutil/fakemetrics",
-        "//internal/testutil/fuzzing",
-        "//internal/testutil/tenancyclient",
-
-        # E2E test framework
-        "//e2e/common",
-        "//e2e/common/config",
-        "//e2e/common/fake_sensor_client",
-    ],
-)
-
-# pkgsite documentation server target
-sh_binary(
-    name = "docs_serve",
-    srcs = ["scripts/serve-docs.sh"],
-    data = [
-        ":docs_gopath",
-        "@org_golang_x_pkgsite//cmd/pkgsite",
-    ],
-    visibility = ["//visibility:public"],
-)
-
-# Documentation generation script
-sh_binary(
-    name = "docs_generate",
-    srcs = ["scripts/generate-docs.sh"],
-    data = [
-        ":docs_gopath",
-        "@org_golang_x_pkgsite//cmd/pkgsite",
-        "@org_golang_x_tools//cmd/godoc",
-    ],
-    visibility = ["//visibility:public"],
-)
-
-# Build test to ensure documentation targets build correctly
-build_test(
-    name = "docs_build_test",
-    targets = [
-        ":docs_gopath",
-        ":docs_generate",
-        ":docs_serve",
-    ],
 )

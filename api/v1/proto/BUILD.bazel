@@ -11,7 +11,6 @@ go_library(
         "errors.pb.go",
         "sensor.pb.go",
         "service.pb.go",
-        "service_grpc.pb.go",
     ],
     importpath = "github.com/andrewdeandrade/gridtelemetry/api/v1/proto",
     visibility = ["//visibility:public"],

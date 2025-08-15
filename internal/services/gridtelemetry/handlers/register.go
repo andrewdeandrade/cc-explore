@@ -23,9 +23,9 @@ func RegisterServices(
 ) {
 	helper := log.NewHelper(logger)
 
-	// Register gRPC services
-	pb.RegisterSensorServiceServer(grpcServer, sensorService)
-	pb.RegisterHealthServiceServer(grpcServer, healthService)
+	// Register gRPC services with the underlying gRPC server
+	pb.RegisterSensorServiceServer(grpcServer.Server, sensorService)
+	pb.RegisterHealthServiceServer(grpcServer.Server, healthService)
 	helper.Info("gRPC services registered successfully")
 
 	// Register basic HTTP routes

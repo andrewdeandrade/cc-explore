@@ -1,0 +1,38 @@
+# Production configuration with Google Secret Manager integration
+server:
+  http:
+    addr: 0.0.0.0:8000
+  grpc:
+    addr: 0.0.0.0:9000
+
+data:
+  database:
+    driver: postgres
+    # For production, use Secret Manager instead of direct connection string
+    use_secrets_manager: true
+    host: "${DATABASE_HOST:postgres}"  # Can be overridden with env var
+    port: "${DATABASE_PORT:5432}"
+    database: "${DATABASE_NAME:gridtelemetry}"
+    # Secret names in Google Secret Manager
+    user_secret: "gridtelemetry-db-user"      # Secret containing database username
+    password_secret: "gridtelemetry-db-password"  # Secret containing database password
+    max_idle_conns: 10
+    max_open_conns: 25
+    max_lifetime: 300
+
+secrets_manager:
+  project_id: "${GOOGLE_CLOUD_PROJECT}"  # Must be set via environment variable
+  # service_account_path: "/path/to/service-account.json"  # Optional, uses default credentials if not set
+  environment: "production"
+
+# Observability configuration
+telemetry:
+  metrics_enabled: true
+  tracing_enabled: true
+  jaeger_endpoint: "${JAEGER_ENDPOINT:}"
+  prometheus_endpoint: "${PROMETHEUS_ENDPOINT:}"
+
+# Logging configuration
+log:
+  level: info
+  format: json

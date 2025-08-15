@@ -2,7 +2,10 @@ load("@rules_go//go:def.bzl", "go_library")
 
 go_library(
     name = "common",
-    srcs = ["setup.go"],
+    srcs = [
+        "doc.go",
+        "setup.go",
+    ],
     importpath = "github.com/andrewdeandrade/gridtelemetry/e2e/common",
     visibility = ["//e2e:__subpackages__"],
     deps = [

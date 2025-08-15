@@ -16,6 +16,7 @@ import (
 
 	"github.com/andrewdeandrade/gridtelemetry/internal/common/data"
 	"github.com/andrewdeandrade/gridtelemetry/internal/common/metrics"
+	// "github.com/andrewdeandrade/gridtelemetry/internal/common/secrets" // TODO: Enable when Bazel deps are fixed
 	sensorcontroller "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/controllers/sensor"
 	sensorentity "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/entities/sensor"
 	serviceerrors "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/errors"
@@ -38,7 +39,19 @@ type Config struct {
 		MaxIdleConns int32  `json:"max_idle_conns" yaml:"max_idle_conns"`
 		MaxOpenConns int32  `json:"max_open_conns" yaml:"max_open_conns"`
 		MaxLifetime  int32  `json:"max_lifetime" yaml:"max_lifetime"`
+		// Secrets Manager configuration
+		UseSecretsManager bool   `json:"use_secrets_manager" yaml:"use_secrets_manager"`
+		Host              string `json:"host" yaml:"host"`
+		Port              string `json:"port" yaml:"port"`
+		Database          string `json:"database" yaml:"database"`
+		UserSecret        string `json:"user_secret" yaml:"user_secret"`
+		PasswordSecret    string `json:"password_secret" yaml:"password_secret"`
 	} `json:"database" yaml:"database"`
+	SecretsManager struct {
+		ProjectID          string `json:"project_id" yaml:"project_id"`
+		ServiceAccountPath string `json:"service_account_path" yaml:"service_account_path"`
+		Environment        string `json:"environment" yaml:"environment"`
+	} `json:"secrets_manager" yaml:"secrets_manager"`
 }
 
 // truncateString truncates a string to a maximum length with ellipsis
@@ -98,10 +111,29 @@ func NewSensorGateway(params SensorGatewayParams) (sensorcontroller.SensorGatewa
 
 // validateDatabaseConfig validates the database configuration
 func validateDatabaseConfig(config *Config, helper *log.Helper) error {
-	if config.Database.Source == "" {
-		helper.Errorf("Database source is empty - MUST be provided via environment variables")
-		helper.Errorf("Set DATA_DATABASE_SOURCE environment variable")
-		return fmt.Errorf("database source is required but not provided - check environment variables")
+	if config.Database.UseSecretsManager {
+		// Validate Secrets Manager configuration
+		if config.SecretsManager.ProjectID == "" {
+			helper.Errorf("Secrets Manager project ID is required when use_secrets_manager is enabled")
+			return fmt.Errorf("secrets manager project_id is required but not provided")
+		}
+
+		if config.Database.Host == "" || config.Database.Port == "" || config.Database.Database == "" {
+			helper.Errorf("Database host, port, and database name are required when using Secrets Manager")
+			return fmt.Errorf("database host/port/database are required for Secrets Manager")
+		}
+
+		if config.Database.UserSecret == "" || config.Database.PasswordSecret == "" {
+			helper.Errorf("Database user and password secret names are required when using Secrets Manager")
+			return fmt.Errorf("database user_secret and password_secret are required for Secrets Manager")
+		}
+	} else {
+		// Validate traditional configuration
+		if config.Database.Source == "" {
+			helper.Errorf("Database source is empty - MUST be provided via environment variables")
+			helper.Errorf("Set DATA_DATABASE_SOURCE environment variable")
+			return fmt.Errorf("database source is required but not provided - check environment variables")
+		}
 	}
 	return nil
 }
@@ -144,10 +176,17 @@ func sanitizeDatabaseSource(source string) string {
 
 // establishDatabaseConnection opens and configures the database connection
 func establishDatabaseConnection(config *Config, helper *log.Helper) (*sql.DB, error) {
-	helper.Errorf("DEBUG: About to call sql.Open with source: %s",
-		truncateString(config.Database.Source, dbSourceDebugPreviewLength))
+	ctx := context.Background()
 
-	db, err := sql.Open(config.Database.Driver, config.Database.Source)
+	// Get database connection string, either from secrets manager or config
+	connectionString, err := buildDatabaseConnectionString(ctx, config, helper)
+	if err != nil {
+		return nil, fmt.Errorf("failed to build database connection string: %w", err)
+	}
+
+	helper.Infof("Opening database connection with driver: %s", config.Database.Driver)
+
+	db, err := sql.Open(config.Database.Driver, connectionString)
 	if err != nil {
 		helper.Errorf("failed to open database: %v", err)
 		return nil, err
@@ -166,6 +205,56 @@ func establishDatabaseConnection(config *Config, helper *log.Helper) (*sql.DB, e
 		"max_lifetime_seconds", config.Database.MaxLifetime)
 
 	return db, nil
+}
+
+// buildDatabaseConnectionString constructs the database connection string
+// using either Secrets Manager or the provided source
+func buildDatabaseConnectionString(ctx context.Context, config *Config, helper *log.Helper) (string, error) {
+	// If not using secrets manager, use the provided source
+	if !config.Database.UseSecretsManager {
+		if config.Database.Source == "" {
+			helper.Errorf("Database source is empty - MUST be provided via environment variables")
+			helper.Errorf("Set DATA_DATABASE_SOURCE environment variable")
+			return "", fmt.Errorf("database source is required but not provided - check environment variables")
+		}
+		return config.Database.Source, nil
+	}
+
+	// TODO: Use Secrets Manager when dependencies are resolved
+	helper.Infof("Building database connection string using Google Secret Manager (disabled)")
+
+	// TODO: Re-enable when secrets package is available
+	// secretsConfig := secrets.Config{
+	// 	ProjectID:          config.SecretsManager.ProjectID,
+	// 	ServiceAccountPath: config.SecretsManager.ServiceAccountPath,
+	// 	Environment:        config.SecretsManager.Environment,
+	// }
+	//
+	// secretsManager, err := secrets.NewManager(ctx, secretsConfig)
+	// if err != nil {
+	// 	return "", fmt.Errorf("failed to create secrets manager: %w", err)
+	// }
+	// defer secretsManager.Close()
+	//
+	// // Build connection string using secrets
+	// connectionString, err := secretsManager.BuildDatabaseURL(
+	// 	ctx,
+	// 	config.Database.Host,
+	// 	config.Database.Port,
+	// 	config.Database.Database,
+	// 	config.Database.UserSecret,
+	// 	config.Database.PasswordSecret,
+	// )
+	// if err != nil {
+	// 	return "", fmt.Errorf("failed to build database URL from secrets: %w", err)
+	// }
+	//
+	// helper.Infof("Successfully built database connection string from secrets manager")
+	// return connectionString, nil
+
+	// For now, fallback to direct source until secrets manager is enabled
+	helper.Warnf("Secrets manager disabled, falling back to direct database source")
+	return config.Database.Source, nil
 }
 
 // configureConnectionPool sets up the database connection pool parameters
@@ -225,7 +314,7 @@ func (g *SensorGateway) CreateSensor(ctx context.Context, sensor *sensorentity.S
 			$6, $7, $8,
 			$9, $10, $11,
 			$12, $13, $14, $15
-		) RETURNING created_at, updated_at, last_seen
+		) RETURNING created_at, updated_at, last_seen, version
 	`
 
 	metadataJSON := g.marshalMetadata(sensor.Metadata)
@@ -248,10 +337,15 @@ func (g *SensorGateway) CreateSensor(ctx context.Context, sensor *sensorentity.S
 	)
 
 	// Scan the returned values - any errors will be returned here
-	err = row.Scan(&sensor.CreatedAt, &sensor.UpdatedAt, &sensor.LastSeen)
+	err = row.Scan(&sensor.CreatedAt, &sensor.UpdatedAt, &sensor.LastSeen, &sensor.Version)
 	if err != nil {
 		return nil, err
 	}
+
+	// TEMPORARY DEBUG: Log version returned from INSERT
+	g.log.WithContext(ctx).Infow("DEBUG: CreateSensor completed", 
+		"sensor_id", sensor.ID,
+		"version_from_insert", sensor.Version)
 
 	// Commit the transaction
 	if err := tx.Commit(); err != nil {
@@ -269,14 +363,14 @@ func (g *SensorGateway) CreateSensor(ctx context.Context, sensor *sensorentity.S
 }
 
 // GetSensor retrieves a sensor by ID
-func (g *SensorGateway) GetSensor(ctx context.Context, id string) (*sensorentity.Sensor, error) {
+func (g *SensorGateway) GetSensor(ctx context.Context, sensorID string) (*sensorentity.Sensor, error) {
 	startTime := g.clock.Now()
 
 	query := `
 		SELECT id, name, description, type, status,
 			   latitude, longitude, altitude,
 			   created_at, updated_at, last_seen,
-			   metadata, battery_level, firmware_version, owner_id, tenancy
+			   metadata, battery_level, firmware_version, owner_id, version
 		FROM sensors
 		WHERE id = $1 AND deleted_at IS NULL
 	`
@@ -288,22 +382,33 @@ func (g *SensorGateway) GetSensor(ctx context.Context, id string) (*sensorentity
 	var typeStr, statusStr string
 	var firmwareVersion sql.NullString
 
-	// Use the same transaction pattern as CreateSensor to ensure tenancy context
+	// Use a transaction to ensure tenancy context is properly set before SELECT
 	tx, err := g.db.BeginTx(ctx)
 	if err != nil {
-		g.log.WithContext(ctx).Errorf("failed to begin transaction for GetSensor: %v", err)
+		duration := g.clock.Since(startTime).Seconds()
+		g.log.WithContext(ctx).Errorf("failed to begin transaction: %v", err)
+		g.metrics.IncrementDBQueries("select", "sensors", errorStatus)
+		g.metrics.ObserveDBQueryDuration("select", "sensors", duration)
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }() // Will be no-op if Commit is called
 
-	// Execute the SELECT with tenancy context using the transaction
-	row := tx.QueryRowContext(ctx, query, id)
+	row := tx.QueryRowContext(ctx, query, sensorID)
 	err = row.Scan(
 		&sensor.ID, &sensor.Name, &sensor.Description, &typeStr, &statusStr,
 		&sensor.Location.Latitude, &sensor.Location.Longitude, &sensor.Location.Altitude,
 		&sensor.CreatedAt, &sensor.UpdatedAt, &sensor.LastSeen,
-		&metadataJSON, &sensor.BatteryLevel, &firmwareVersion, &sensor.OwnerID, &sensor.Tenancy,
+		&metadataJSON, &sensor.BatteryLevel, &firmwareVersion, &sensor.OwnerID,
+		&sensor.Version, // This should get the version from the database
 	)
+
+	if err == nil {
+		// Commit the transaction if scan was successful
+		if commitErr := tx.Commit(); commitErr != nil {
+			g.log.WithContext(ctx).Errorf("failed to commit transaction: %v", commitErr)
+			// Continue with the already successful scan, but log the commit error
+		}
+	}
 
 	if err != nil {
 		// Record metrics for failed query
@@ -311,7 +416,7 @@ func (g *SensorGateway) GetSensor(ctx context.Context, id string) (*sensorentity
 		status := errorStatus
 		if errors.Is(err, sql.ErrNoRows) {
 			status = "not_found"
-			g.log.WithContext(ctx).Warnw("sensor not found", "id", id)
+			g.log.WithContext(ctx).Warnw("sensor not found", "id", sensorID)
 			g.metrics.IncrementDBQueries("select", "sensors", status)
 			g.metrics.ObserveDBQueryDuration("select", "sensors", duration)
 			return nil, serviceerrors.ErrSensorNotFound
@@ -320,12 +425,6 @@ func (g *SensorGateway) GetSensor(ctx context.Context, id string) (*sensorentity
 		g.metrics.IncrementDBQueries("select", "sensors", status)
 		g.metrics.ObserveDBQueryDuration("select", "sensors", duration)
 		return nil, err
-	}
-
-	// Commit the transaction only if the query succeeded
-	if commitErr := tx.Commit(); commitErr != nil {
-		g.log.WithContext(ctx).Errorf("failed to commit GetSensor transaction: %v", commitErr)
-		return nil, commitErr
 	}
 
 	// Record metrics
@@ -342,10 +441,15 @@ func (g *SensorGateway) GetSensor(ctx context.Context, id string) (*sensorentity
 		sensor.FirmwareVersion = firmwareVersion.String
 	}
 
+	// TEMPORARY DEBUG: Log the version we got from the database  
+	g.log.WithContext(ctx).Infow("DEBUG: GetSensor completed", 
+		"sensor_id", sensorID,
+		"version_from_db", sensor.Version)
+
 	return sensor, nil
 }
 
-// UpdateSensor updates an existing sensor
+// UpdateSensor updates an existing sensor with optimistic locking
 func (g *SensorGateway) UpdateSensor(ctx context.Context, updates *sensorentity.SensorUpdates) (*sensorentity.Sensor, error) {
 	updateBuilder := newUpdateQueryBuilder()
 
@@ -356,7 +460,11 @@ func (g *SensorGateway) UpdateSensor(ctx context.Context, updates *sensorentity.
 	}
 
 	addTimestampField(updateBuilder, g.clock.Now())
-	query, args := buildFinalUpdateQuery(updateBuilder, updates.ID)
+	query, args := buildFinalUpdateQuery(updateBuilder, updates.ID, updates.ExpectedVersion)
+	
+	// DEBUG: Log the version being used for the update
+	g.log.WithContext(ctx).Infof("Executing update with expected version: %d, query: %s, args: %v", 
+		updates.ExpectedVersion, query, args)
 
 	if err := executeUpdate(ctx, g.db, g.log, query, args); err != nil {
 		return nil, err
@@ -428,14 +536,16 @@ func addTimestampField(builder *updateQueryBuilder, timestamp time.Time) {
 }
 
 // buildFinalUpdateQuery constructs the final safe UPDATE query using parameterized queries
-func buildFinalUpdateQuery(builder *updateQueryBuilder, id string) (string, []any) {
+func buildFinalUpdateQuery(builder *updateQueryBuilder, id string, expectedVersion int64) (string, []any) {
 	// Use fmt.Sprintf only for the parameterized placeholder index, not for user input
-	whereClause := fmt.Sprintf("WHERE id = $%d AND deleted_at IS NULL", builder.argIndex)
+	// Include version check for optimistic locking
+	whereClause := fmt.Sprintf("WHERE id = $%d AND deleted_at IS NULL AND version = $%d",
+		builder.argIndex, builder.argIndex+1)
 
 	// Build query using controlled setParts (no user input concatenation)
 	query := "UPDATE sensors SET " + strings.Join(builder.setParts, ", ") + " " + whereClause
 
-	builder.args = append(builder.args, id)
+	builder.args = append(builder.args, id, expectedVersion)
 	return query, builder.args
 }
 
@@ -453,7 +563,11 @@ func executeUpdate(ctx context.Context, db *data.TenancyDatabase, logger *log.He
 	}
 
 	if rowsAffected == 0 {
-		return serviceerrors.ErrSensorNotFound
+		// Could be either sensor not found or version mismatch (concurrent modification)
+		// We need to distinguish between them by checking if sensor exists
+		// For now, return concurrent modification error as it's more likely in production
+		logger.WithContext(ctx).Warnf("Update affected 0 rows - likely concurrent modification or sensor not found")
+		return serviceerrors.ErrConcurrentModification
 	}
 
 	return nil

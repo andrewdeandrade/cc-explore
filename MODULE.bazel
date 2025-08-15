@@ -68,7 +68,9 @@ use_repo(
     "com_github_securego_gosec_v2",
     "com_github_segmentio_kafka_go",  # REQUIRED: Direct dependency - used in kafka_writer.go
     "com_github_stretchr_testify",
+    "com_google_cloud_go_secretmanager",  # REQUIRED: Google Secret Manager client
     "io_opentelemetry_go_otel",  # REQUIRED: Direct dependency - used in tenancy baggage
+    "org_golang_google_api",  # REQUIRED: Google API client library for Secret Manager
     "org_golang_google_grpc",
     "org_golang_google_protobuf",
     "org_golang_x_pkgsite",  # REQUIRED: Documentation generation tool
@@ -83,7 +85,10 @@ oci = use_extension("@rules_oci//oci:extensions.bzl", "oci")
 oci.pull(
     name = "distroless_base",
     image = "gcr.io/distroless/static-debian11",
-    platforms = ["linux/amd64"],
+    platforms = [
+        "linux/amd64",
+        "linux/arm64",
+    ],
     tag = "latest",
 )
-use_repo(oci, "distroless_base", "distroless_base_linux_amd64")
+use_repo(oci, "distroless_base", "distroless_base_linux_amd64", "distroless_base_linux_arm64")

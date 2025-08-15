@@ -68,11 +68,17 @@ func TestValidateDatabaseConfig(t *testing.T) {
 			name: "valid config with source",
 			config: &Config{
 				Database: struct {
-					Driver       string `json:"driver" yaml:"driver"`
-					Source       string `json:"source" yaml:"source"`
-					MaxIdleConns int32  `json:"max_idle_conns" yaml:"max_idle_conns"`
-					MaxOpenConns int32  `json:"max_open_conns" yaml:"max_open_conns"`
-					MaxLifetime  int32  `json:"max_lifetime" yaml:"max_lifetime"`
+					Driver            string `json:"driver" yaml:"driver"`
+					Source            string `json:"source" yaml:"source"`
+					MaxIdleConns      int32  `json:"max_idle_conns" yaml:"max_idle_conns"`
+					MaxOpenConns      int32  `json:"max_open_conns" yaml:"max_open_conns"`
+					MaxLifetime       int32  `json:"max_lifetime" yaml:"max_lifetime"`
+					UseSecretsManager bool   `json:"use_secrets_manager" yaml:"use_secrets_manager"`
+					Host              string `json:"host" yaml:"host"`
+					Port              string `json:"port" yaml:"port"`
+					Database          string `json:"database" yaml:"database"`
+					UserSecret        string `json:"user_secret" yaml:"user_secret"`
+					PasswordSecret    string `json:"password_secret" yaml:"password_secret"`
 				}{
 					Source: "postgres://user:pass@localhost/db", // pragma: allowlist secret
 				},
@@ -83,11 +89,17 @@ func TestValidateDatabaseConfig(t *testing.T) {
 			name: "config with empty source",
 			config: &Config{
 				Database: struct {
-					Driver       string `json:"driver" yaml:"driver"`
-					Source       string `json:"source" yaml:"source"`
-					MaxIdleConns int32  `json:"max_idle_conns" yaml:"max_idle_conns"`
-					MaxOpenConns int32  `json:"max_open_conns" yaml:"max_open_conns"`
-					MaxLifetime  int32  `json:"max_lifetime" yaml:"max_lifetime"`
+					Driver            string `json:"driver" yaml:"driver"`
+					Source            string `json:"source" yaml:"source"`
+					MaxIdleConns      int32  `json:"max_idle_conns" yaml:"max_idle_conns"`
+					MaxOpenConns      int32  `json:"max_open_conns" yaml:"max_open_conns"`
+					MaxLifetime       int32  `json:"max_lifetime" yaml:"max_lifetime"`
+					UseSecretsManager bool   `json:"use_secrets_manager" yaml:"use_secrets_manager"`
+					Host              string `json:"host" yaml:"host"`
+					Port              string `json:"port" yaml:"port"`
+					Database          string `json:"database" yaml:"database"`
+					UserSecret        string `json:"user_secret" yaml:"user_secret"`
+					PasswordSecret    string `json:"password_secret" yaml:"password_secret"`
 				}{
 					Source: "",
 				},
@@ -539,20 +551,22 @@ func TestAddTimestampField(t *testing.T) {
 
 func TestBuildFinalUpdateQuery(t *testing.T) {
 	tests := []struct {
-		name           string
-		builderFields  map[string]any
-		id             string
-		expectedQuery  string
-		expectedArgLen int
+		name            string
+		builderFields   map[string]any
+		id              string
+		expectedVersion int64
+		expectedQuery   string
+		expectedArgLen  int
 	}{
 		{
 			name: "single field update",
 			builderFields: map[string]any{
 				"name": "test_name",
 			},
-			id:             "test-id",
-			expectedQuery:  "UPDATE sensors SET name = $1 WHERE id = $2 AND deleted_at IS NULL",
-			expectedArgLen: 2,
+			id:              "test-id",
+			expectedVersion: 1,
+			expectedQuery:   "UPDATE sensors SET name = $1 WHERE id = $2 AND deleted_at IS NULL AND version = $3",
+			expectedArgLen:  3,
 		},
 	}
 
@@ -563,11 +577,11 @@ func TestBuildFinalUpdateQuery(t *testing.T) {
 				builder.addField(field, value)
 			}
 
-			query, args := buildFinalUpdateQuery(builder, tt.id)
+			query, args := buildFinalUpdateQuery(builder, tt.id, tt.expectedVersion)
 
 			assert.Equal(t, tt.expectedQuery, query)
 			assert.Len(t, args, tt.expectedArgLen)
-			assert.Equal(t, tt.id, args[len(args)-1]) // ID should be the last argument
+			assert.Equal(t, tt.expectedVersion, args[len(args)-1]) // Version should be the last argument
 		})
 	}
 }
