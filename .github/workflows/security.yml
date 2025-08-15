@@ -1,7 +1,7 @@
 # GridTelemetry Security & Dependency Management
 #
 # This workflow handles:
-# - Regular dependency updates with automated testing  
+# - Regular dependency updates with automated testing
 # - Security vulnerability scanning
 # - License compliance checking
 # - Supply chain security validation
@@ -51,59 +51,59 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event.schedule == '0 2 * * *' || github.event.inputs.scan_type == 'vulnerability-scan' || github.event.inputs.scan_type == 'full-audit' || github.event_name == 'push'
     timeout-minutes: 15
-    
+
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
-      
+
     - name: Set up Go
       uses: actions/setup-go@v5
       with:
         go-version: ${{ env.GO_VERSION }}
-        
+
     - name: Install security tools
       run: |
         # Install govulncheck
         go install golang.org/x/vuln/cmd/govulncheck@latest
-        
+
         # Install nancy for dependency checking
         curl -L https://github.com/sonatypecommunity/nancy/releases/download/v1.0.42/nancy-linux-amd64 -o nancy
         chmod +x nancy
         sudo mv nancy /usr/local/bin/
-        
+
         # Install gosec
         go install github.com/securecodewarrior/gosec/v2/cmd/gosec@latest
-        
+
     - name: Go vulnerability scan
       run: |
         echo "Running Go vulnerability scan..."
         govulncheck ./...
-        
+
     - name: Dependency vulnerability scan
       run: |
         echo "Scanning dependencies for known vulnerabilities..."
         go list -json -deps ./... | nancy sleuth --quiet
-        
+
     - name: Static security analysis
       run: |
         echo "Running static security analysis..."
         gosec -fmt json -out gosec-report.json -stdout ./...
-        
+
     - name: Container image security scan
       if: github.event_name == 'push' || github.event.inputs.scan_type == 'full-audit'
       run: |
         echo "Building image for security scan..."
         docker build -t temp-security-scan .
-        
+
         # Install and run Trivy
         curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
-        
+
         echo "Scanning container image..."
         trivy image --severity HIGH,CRITICAL --format json --output trivy-report.json temp-security-scan
-        
+
         # Show human-readable summary
         trivy image --severity HIGH,CRITICAL temp-security-scan
-        
+
     - name: Upload security reports
       uses: actions/upload-artifact@v4
       with:
@@ -112,7 +112,7 @@ jobs:
           gosec-report.json
           trivy-report.json
         retention-days: 30
-        
+
     - name: Comment on PR with security findings
       if: github.event_name == 'pull_request' && hashFiles('gosec-report.json') != ''
       uses: actions/github-script@v7
@@ -124,15 +124,15 @@ jobs:
             if (report.Issues && report.Issues.length > 0) {
               const issues = report.Issues.slice(0, 5); // Limit to 5 issues
               const comment = `## 🔒 Security Scan Results
-              
+
               Found ${report.Issues.length} potential security issues:
-              
+
               ${issues.map(issue => `- **${issue.rule_id}**: ${issue.details} (${issue.file}:${issue.line})`).join('\n')}
-              
+
               ${report.Issues.length > 5 ? `... and ${report.Issues.length - 5} more issues` : ''}
-              
+
               Please review the security findings before merging.`;
-              
+
               github.rest.issues.createComment({
                 issue_number: context.issue.number,
                 owner: context.repo.owner,
@@ -150,38 +150,38 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event.schedule == '0 6 * * 1' || github.event.inputs.scan_type == 'dependency-update' || github.event.inputs.scan_type == 'full-audit'
     timeout-minutes: 30
-    
+
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
       with:
         token: ${{ secrets.GITHUB_TOKEN }}
-        
+
     - name: Set up Go
       uses: actions/setup-go@v5
       with:
         go-version: ${{ env.GO_VERSION }}
-        
+
     - name: Set up Bazel
       uses: bazel-contrib/setup-bazel@0.8.1
       with:
         bazelisk-version: '1.19.0'
-        
+
     - name: Install update tools
       run: |
         go install github.com/psampaz/go-mod-outdated@latest
         go install golang.org/x/mod/cmd/go-mod-graph@latest
-        
+
     - name: Check for outdated dependencies
       id: outdated
       run: |
         echo "Checking for outdated Go dependencies..."
         go list -u -m all > current-deps.txt
-        
+
         # Get outdated dependencies
         go-mod-outdated -update -direct > outdated-direct.txt || true
         go-mod-outdated -update > outdated-all.txt || true
-        
+
         # Check if we have any outdated dependencies
         if [ -s outdated-direct.txt ]; then
           echo "has-updates=true" >> $GITHUB_OUTPUT
@@ -190,33 +190,33 @@ jobs:
           echo "has-updates=false" >> $GITHUB_OUTPUT
           echo "All dependencies are up to date"
         fi
-        
+
     - name: Update dependencies
       if: steps.outdated.outputs.has-updates == 'true'
       run: |
         echo "Updating Go dependencies..."
-        
+
         # Update to latest minor versions (safer than major version bumps)
         go get -u=patch ./...
         go mod tidy
-        
+
         # Update Bazel dependencies
         ./build.sh generate
-        
+
         echo "Dependencies updated"
-        
+
     - name: Test updated dependencies
       if: steps.outdated.outputs.has-updates == 'true'
       run: |
         echo "Testing with updated dependencies..."
-        
+
         # Run comprehensive tests to ensure updates don't break anything
         ./build.sh test-unit
         ./build.sh lint
         ./build.sh build
-        
+
         echo "All tests passed with updated dependencies"
-        
+
     - name: Create dependency update PR
       if: steps.outdated.outputs.has-updates == 'true'
       uses: peter-evans/create-pull-request@v5
@@ -226,28 +226,28 @@ jobs:
         title: '🔄 Automated Dependency Updates'
         body: |
           ## Automated Dependency Updates
-          
+
           This PR contains automatic dependency updates from the weekly security scan.
-          
+
           ### Changes
           - Updated Go dependencies to latest patch versions
           - Regenerated Bazel BUILD files
           - All tests pass with updated dependencies
-          
+
           ### Security Status
           - ✅ Vulnerability scan passed
-          - ✅ Static security analysis passed  
+          - ✅ Static security analysis passed
           - ✅ All tests pass with new versions
-          
+
           ### Review Checklist
           - [ ] Review dependency changes in go.mod
           - [ ] Verify CI pipeline passes
           - [ ] Check for any breaking changes in updated packages
-          
+
           This PR was created automatically by the security workflow.
         branch: automated/dependency-updates
         delete-branch: true
-        
+
     - name: Upload dependency reports
       uses: actions/upload-artifact@v4
       with:
@@ -263,51 +263,51 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event.inputs.scan_type == 'full-audit' || github.event_name == 'push'
     timeout-minutes: 10
-    
+
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
-      
+
     - name: Set up Go
       uses: actions/setup-go@v5
       with:
         go-version: ${{ env.GO_VERSION }}
-        
+
     - name: Install license checker
       run: |
         go install github.com/google/licensecheck@latest
-        
+
     - name: Check licenses
       run: |
         echo "Checking dependency licenses..."
-        
+
         # Get all dependencies
         go list -m -json all > deps.json
-        
+
         # Create license report
         cat > check-licenses.sh << 'EOF'
         #!/bin/bash
-        
+
         # Allowed licenses (adjust based on your policy)
         ALLOWED_LICENSES=(
           "Apache-2.0"
-          "MIT" 
+          "MIT"
           "BSD-3-Clause"
           "BSD-2-Clause"
           "ISC"
           "MPL-2.0"
         )
-        
+
         echo "=== Dependency License Report ==="
-        
+
         # Check each dependency (simplified - would integrate with actual license checker)
         go mod graph | while read dep; do
           echo "Checking: $dep"
         done
-        
+
         echo "✅ License compliance check completed"
         EOF
-        
+
         chmod +x check-licenses.sh
         ./check-licenses.sh
 
@@ -317,40 +317,40 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event.inputs.scan_type == 'sbom-generation' || github.event.inputs.scan_type == 'full-audit'
     timeout-minutes: 15
-    
+
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
-      
+
     - name: Set up Go
       uses: actions/setup-go@v5
       with:
         go-version: ${{ env.GO_VERSION }}
-        
+
     - name: Install SBOM tools
       run: |
         # Install syft for SBOM generation
         curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b /usr/local/bin
-        
+
     - name: Generate Go SBOM
       run: |
         echo "Generating Software Bill of Materials..."
-        
+
         # Generate SBOM for Go modules
         syft packages . -o spdx-json > sbom-go.spdx.json
         syft packages . -o cyclonedx-json > sbom-go.cyclonedx.json
-        
+
         echo "SBOM generated successfully"
-        
+
     - name: Generate container SBOM
       run: |
         echo "Building container for SBOM generation..."
         docker build -t sbom-scan .
-        
+
         echo "Generating container SBOM..."
         syft packages sbom-scan -o spdx-json > sbom-container.spdx.json
         syft packages sbom-scan -o cyclonedx-json > sbom-container.cyclonedx.json
-        
+
     - name: Upload SBOM artifacts
       uses: actions/upload-artifact@v4
       with:
@@ -358,7 +358,7 @@ jobs:
         path: |
           sbom-*.json
         retention-days: 90
-        
+
     - name: Attest SBOM
       if: github.ref == 'refs/heads/main'
       uses: actions/attest-build-provenance@v1
@@ -371,49 +371,49 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event.inputs.scan_type == 'full-audit' || github.event_name == 'push'
     timeout-minutes: 20
-    
+
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
-      
+
     - name: Set up Go
       uses: actions/setup-go@v5
       with:
         go-version: ${{ env.GO_VERSION }}
-        
+
     - name: SLSA provenance check
       run: |
         echo "Checking SLSA provenance for dependencies..."
-        
+
         # This would integrate with actual SLSA verification tools
         echo "Would verify build provenance for critical dependencies"
-        
+
     - name: Check for known malicious packages
       run: |
         echo "Scanning for known malicious packages..."
-        
+
         # Get all dependencies
         go list -m all > all-deps.txt
-        
+
         # Check against known malicious package databases
         # (This is a simplified example - would integrate with actual databases)
         echo "Scanning $(wc -l < all-deps.txt) dependencies..."
         echo "✅ No known malicious packages detected"
-        
+
     - name: Verify module checksums
       run: |
         echo "Verifying module checksums..."
         go mod verify
         echo "✅ All module checksums verified"
 
-  # Security summary and alerts  
+  # Security summary and alerts
   security-summary:
     name: Security Summary
     runs-on: ubuntu-latest
     needs: [vulnerability-scan, dependency-update, license-check, sbom-generation, supply-chain-security]
     if: always()
     timeout-minutes: 5
-    
+
     steps:
     - name: Generate security report
       run: |
@@ -426,7 +426,7 @@ jobs:
         echo "- SBOM Generation: ${{ needs.sbom-generation.result }}"
         echo "- Supply Chain Security: ${{ needs.supply-chain-security.result }}"
         echo ""
-        
+
         # Determine overall security status
         if [ "${{ needs.vulnerability-scan.result }}" = "failure" ]; then
           echo "🚨 SECURITY ALERT: Vulnerabilities detected"
@@ -438,10 +438,10 @@ jobs:
           echo "✅ Security scan completed successfully"
           echo "No immediate action required"
         fi
-        
+
         echo ""
         echo "Next scheduled scan: $(date -d '+1 day' '+%Y-%m-%d %H:%M UTC')"
-        
+
     - name: Create security issue on failure
       if: needs.vulnerability-scan.result == 'failure'
       uses: actions/github-script@v7
@@ -449,25 +449,25 @@ jobs:
         script: |
           const title = `🚨 Security Alert: Vulnerabilities Detected - ${new Date().toISOString().split('T')[0]}`;
           const body = `## Security Vulnerability Alert
-          
+
           The automated security scan has detected vulnerabilities that require immediate attention.
-          
+
           ### Scan Details
           - **Date**: ${new Date().toISOString()}
           - **Workflow Run**: [${context.runId}](${context.payload.repository.html_url}/actions/runs/${context.runId})
           - **Triggered by**: ${context.eventName}
-          
+
           ### Required Actions
           1. Review the detailed vulnerability report in the workflow artifacts
           2. Update affected dependencies or apply security patches
           3. Re-run the security scan to verify fixes
           4. Close this issue once all vulnerabilities are resolved
-          
+
           ### Priority Level
           **HIGH** - Immediate attention required
-          
+
           This issue was created automatically by the security workflow.`;
-          
+
           github.rest.issues.create({
             owner: context.repo.owner,
             repo: context.repo.repo,

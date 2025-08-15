@@ -3,7 +3,7 @@
 # This workflow handles production deployments to Google Kubernetes Engine (GKE)
 # after all CI/CD quality gates have passed. It includes:
 # - Blue-green deployment strategy
-# - Health checks and rollback capability  
+# - Health checks and rollback capability
 # - Monitoring and alerting integration
 # - Automated smoke tests post-deployment
 #
@@ -60,16 +60,16 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch'
     timeout-minutes: 10
-    
+
     outputs:
       deploy-environment: ${{ steps.config.outputs.environment }}
       image-tag: ${{ steps.config.outputs.image-tag }}
       deployment-strategy: ${{ steps.config.outputs.strategy }}
-      
+
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
-      
+
     - name: Configure deployment parameters
       id: config
       run: |
@@ -83,37 +83,37 @@ jobs:
           echo "image-tag=main-$(echo ${{ github.sha }} | cut -c1-7)" >> $GITHUB_OUTPUT
           echo "strategy=rolling" >> $GITHUB_OUTPUT
         fi
-        
+
     - name: Validate image exists in registry
       run: |
         echo "Would validate image exists: ${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/${{ env.SERVICE_NAME }}:${{ steps.config.outputs.image-tag }}"
-        
+
     - name: Check cluster connectivity
       run: |
         echo "Would verify GKE cluster connectivity"
         echo "Cluster: ${{ env.CLUSTER_NAME }}"
         echo "Zone: ${{ env.CLUSTER_ZONE }}"
-        
+
     - name: Validate deployment manifests
       run: |
         # Substitute environment-specific values into manifests
         ENV="${{ steps.config.outputs.environment }}"
         IMAGE_TAG="${{ steps.config.outputs.image-tag }}"
-        
+
         echo "Validating Kubernetes manifests for environment: $ENV"
         echo "Image tag: $IMAGE_TAG"
-        
+
         # Validate k8s manifests exist and are syntactically correct
         if [ ! -f "k8s/kustomization.yaml" ]; then
           echo "❌ Missing kustomization.yaml"
           exit 1
         fi
-        
+
         if [ ! -f "k8s/gridtelemetry-service.yaml" ]; then
           echo "❌ Missing service deployment manifest"
           exit 1
         fi
-        
+
         echo "✅ Manifest validation passed"
 
   # Staging deployment (always happens first)
@@ -123,53 +123,53 @@ jobs:
     needs: pre-deployment
     if: needs.pre-deployment.outputs.deploy-environment == 'staging' || needs.pre-deployment.outputs.deploy-environment == 'production'
     timeout-minutes: 20
-    
+
     environment:
       name: staging
       url: https://staging-api.gridtelemetry.com
-    
+
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
-      
+
     - name: Set up Google Cloud SDK
       uses: google-github-actions/setup-gcloud@v2
       with:
         project_id: ${{ env.PROJECT_ID }}
-        
+
     - name: Configure kubectl
       run: |
         gcloud container clusters get-credentials ${{ env.CLUSTER_NAME }} --zone ${{ env.CLUSTER_ZONE }}
-        
+
     - name: Deploy to staging namespace
       run: |
         IMAGE_TAG="${{ needs.pre-deployment.outputs.image-tag }}"
         STRATEGY="${{ needs.pre-deployment.outputs.deployment-strategy }}"
-        
+
         echo "Deploying to staging environment"
         echo "Image: ${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/${{ env.SERVICE_NAME }}:$IMAGE_TAG"
         echo "Strategy: $STRATEGY"
-        
+
         # Apply base manifests
         kubectl apply -f k8s/namespace.yaml
-        
+
         # Update image in deployment
         kubectl set image deployment/${{ env.SERVICE_NAME }} \
           ${{ env.SERVICE_NAME }}=${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/${{ env.SERVICE_NAME }}:$IMAGE_TAG \
           -n ${{ env.NAMESPACE }}-staging
-          
+
         # Wait for rollout to complete
         kubectl rollout status deployment/${{ env.SERVICE_NAME }} -n ${{ env.NAMESPACE }}-staging --timeout=600s
-        
+
         echo "✅ Staging deployment completed"
-        
+
     - name: Run staging health checks
       run: |
         echo "Running health checks against staging environment..."
-        
+
         # Get service endpoint
         STAGING_URL="https://staging-api.gridtelemetry.com"
-        
+
         # Health check
         for i in {1..10}; do
           if curl -f "$STAGING_URL/health" > /dev/null 2>&1; then
@@ -179,7 +179,7 @@ jobs:
           echo "⏳ Health check $i/10 failed, retrying..."
           sleep 30
         done
-        
+
         # Basic API functionality test
         if curl -f "$STAGING_URL/api/v1/health" > /dev/null 2>&1; then
           echo "✅ API health check passed"
@@ -187,7 +187,7 @@ jobs:
           echo "❌ API health check failed"
           exit 1
         fi
-        
+
         echo "✅ All staging health checks passed"
 
   # Production deployment (requires approval)
@@ -197,87 +197,87 @@ jobs:
     needs: [pre-deployment, deploy-staging]
     if: needs.pre-deployment.outputs.deploy-environment == 'production' && needs.deploy-staging.result == 'success'
     timeout-minutes: 30
-    
+
     environment:
       name: production
       url: https://api.gridtelemetry.com
-    
+
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
-      
+
     - name: Set up Google Cloud SDK
       uses: google-github-actions/setup-gcloud@v2
       with:
         project_id: ${{ env.PROJECT_ID }}
-        
+
     - name: Configure kubectl
       run: |
         gcloud container clusters get-credentials ${{ env.CLUSTER_NAME }} --zone ${{ env.CLUSTER_ZONE }}
-        
+
     - name: Pre-deployment backup
       run: |
         echo "Creating pre-deployment backup..."
-        
+
         # Backup current deployment configuration
         kubectl get deployment ${{ env.SERVICE_NAME }} -n ${{ env.NAMESPACE }} -o yaml > deployment-backup.yaml
-        
+
         # Create database backup trigger (would integrate with actual backup system)
         echo "Triggering database backup..."
-        
+
         echo "✅ Pre-deployment backup completed"
-        
+
     - name: Deploy to production
       run: |
         IMAGE_TAG="${{ needs.pre-deployment.outputs.image-tag }}"
         STRATEGY="${{ needs.pre-deployment.outputs.deployment-strategy }}"
-        
+
         echo "Deploying to production environment"
         echo "Image: ${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/${{ env.SERVICE_NAME }}:$IMAGE_TAG"
         echo "Strategy: $STRATEGY"
-        
+
         if [ "$STRATEGY" = "blue-green" ]; then
           echo "Implementing blue-green deployment..."
-          
+
           # Create green deployment
           kubectl patch deployment ${{ env.SERVICE_NAME }} \
             -p '{"spec":{"template":{"metadata":{"labels":{"version":"green"}}}}}' \
             -n ${{ env.NAMESPACE }}
-            
+
           kubectl set image deployment/${{ env.SERVICE_NAME }} \
             ${{ env.SERVICE_NAME }}=${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/${{ env.SERVICE_NAME }}:$IMAGE_TAG \
             -n ${{ env.NAMESPACE }}
-            
+
           # Wait for green deployment
           kubectl rollout status deployment/${{ env.SERVICE_NAME }} -n ${{ env.NAMESPACE }} --timeout=900s
-          
+
           echo "✅ Green deployment ready, switching traffic..."
-          
+
         else
           echo "Implementing rolling deployment..."
-          
+
           # Rolling update
           kubectl set image deployment/${{ env.SERVICE_NAME }} \
             ${{ env.SERVICE_NAME }}=${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/${{ env.SERVICE_NAME }}:$IMAGE_TAG \
             -n ${{ env.NAMESPACE }}
-            
+
           # Wait for rollout
           kubectl rollout status deployment/${{ env.SERVICE_NAME }} -n ${{ env.NAMESPACE }} --timeout=900s
         fi
-        
+
         echo "✅ Production deployment completed"
-        
+
     - name: Production health checks
       run: |
         echo "Running comprehensive health checks against production..."
-        
+
         PROD_URL="https://api.gridtelemetry.com"
-        
+
         # Extended health checks for production
         for i in {1..20}; do
           if curl -f "$PROD_URL/health" > /dev/null 2>&1; then
             echo "✅ Health check $i/20 passed"
-            
+
             # Run more comprehensive checks every 5th iteration
             if [ $((i % 5)) -eq 0 ]; then
               if curl -f "$PROD_URL/api/v1/health" > /dev/null 2>&1; then
@@ -287,7 +287,7 @@ jobs:
                 exit 1
               fi
             fi
-            
+
             # If we get 5 consecutive passes, deployment is stable
             if [ $i -ge 5 ]; then
               echo "✅ Production deployment stable after $i health checks"
@@ -302,18 +302,18 @@ jobs:
           fi
           sleep 15
         done
-        
+
         echo "✅ All production health checks passed"
-        
+
     - name: Update monitoring and alerting
       run: |
         echo "Updating monitoring dashboards and alerts..."
-        
+
         # Update deployment version in monitoring labels
         kubectl patch deployment ${{ env.SERVICE_NAME }} \
           -p '{"metadata":{"labels":{"monitoring.coreos.com/version":"${{ needs.pre-deployment.outputs.image-tag }}"}}}' \
           -n ${{ env.NAMESPACE }}
-          
+
         echo "✅ Monitoring updated with new version"
 
   # Post-deployment smoke tests
@@ -323,45 +323,45 @@ jobs:
     needs: [pre-deployment, deploy-staging, deploy-production]
     if: always() && needs.pre-deployment.outputs.deploy-environment == 'production' && needs.deploy-production.result == 'success' && github.event.inputs.skip_smoke_tests != 'true'
     timeout-minutes: 15
-    
+
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
-      
+
     - name: Set up Go
       uses: actions/setup-go@v5
       with:
         go-version: '1.22'
-        
+
     - name: Run production smoke tests
       run: |
         echo "Running smoke tests against production API..."
-        
+
         PROD_URL="https://api.gridtelemetry.com"
-        
+
         # Create a simple smoke test script
         cat > smoke-test.sh << 'EOF'
         #!/bin/bash
         set -e
-        
+
         BASE_URL="$1"
         echo "Testing $BASE_URL"
-        
+
         # Test 1: Health endpoint
         echo "Test 1: Health endpoint"
         curl -f "$BASE_URL/health" | grep -q "ok" || { echo "❌ Health test failed"; exit 1; }
         echo "✅ Health test passed"
-        
-        # Test 2: API health endpoint  
+
+        # Test 2: API health endpoint
         echo "Test 2: API health endpoint"
         curl -f "$BASE_URL/api/v1/health" > /dev/null || { echo "❌ API health test failed"; exit 1; }
         echo "✅ API health test passed"
-        
+
         # Test 3: Metrics endpoint
         echo "Test 3: Metrics endpoint"
         curl -f "$BASE_URL/metrics" | grep -q "prometheus" || { echo "❌ Metrics test failed"; exit 1; }
         echo "✅ Metrics test passed"
-        
+
         # Test 4: gRPC health check (if available)
         echo "Test 4: gRPC connectivity test"
         if command -v grpc_health_probe > /dev/null; then
@@ -370,31 +370,31 @@ jobs:
         else
           echo "⚠️ gRPC health probe not available, skipping"
         fi
-        
+
         echo "🎉 All smoke tests passed!"
         EOF
-        
+
         chmod +x smoke-test.sh
         ./smoke-test.sh "$PROD_URL"
-        
+
     - name: Performance baseline check
       run: |
         echo "Running performance baseline check..."
-        
+
         # Simple load test to ensure performance hasn't regressed
         for i in {1..10}; do
           start_time=$(date +%s%3N)
           curl -f https://api.gridtelemetry.com/health > /dev/null
           end_time=$(date +%s%3N)
-          
+
           response_time=$((end_time - start_time))
           echo "Request $i: ${response_time}ms"
-          
+
           if [ $response_time -gt 1000 ]; then
             echo "⚠️ Response time above 1000ms threshold"
           fi
         done
-        
+
         echo "✅ Performance baseline check completed"
 
   # Rollback capability
@@ -404,33 +404,33 @@ jobs:
     if: failure() && (needs.deploy-production.result == 'failure' || needs.smoke-tests.result == 'failure')
     needs: [pre-deployment, deploy-production, smoke-tests]
     timeout-minutes: 10
-    
+
     environment:
       name: production
-      
+
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
-      
+
     - name: Set up Google Cloud SDK
       uses: google-github-actions/setup-gcloud@v2
       with:
         project_id: ${{ env.PROJECT_ID }}
-        
+
     - name: Configure kubectl
       run: |
         gcloud container clusters get-credentials ${{ env.CLUSTER_NAME }} --zone ${{ env.CLUSTER_ZONE }}
-        
+
     - name: Rollback production deployment
       run: |
         echo "🚨 INITIATING ROLLBACK - Production deployment failed"
-        
+
         # Rollback to previous revision
         kubectl rollout undo deployment/${{ env.SERVICE_NAME }} -n ${{ env.NAMESPACE }}
-        
+
         # Wait for rollback to complete
         kubectl rollout status deployment/${{ env.SERVICE_NAME }} -n ${{ env.NAMESPACE }} --timeout=300s
-        
+
         # Verify rollback health
         sleep 30
         if curl -f https://api.gridtelemetry.com/health > /dev/null 2>&1; then
@@ -439,7 +439,7 @@ jobs:
           echo "❌ Rollback failed - manual intervention required"
           exit 1
         fi
-        
+
     - name: Notify team of rollback
       run: |
         echo "📢 DEPLOYMENT ROLLBACK NOTIFICATION"
@@ -454,7 +454,7 @@ jobs:
     needs: [pre-deployment, deploy-staging, deploy-production, smoke-tests, rollback]
     if: always()
     timeout-minutes: 5
-    
+
     steps:
     - name: Generate deployment summary
       run: |
@@ -466,21 +466,21 @@ jobs:
         echo "- Strategy: ${{ needs.pre-deployment.outputs.deployment-strategy }}"
         echo "- Timestamp: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
         echo ""
-        
+
         echo "Job Results:"
         echo "- Staging Deployment: ${{ needs.deploy-staging.result }}"
         echo "- Production Deployment: ${{ needs.deploy-production.result }}"
         echo "- Smoke Tests: ${{ needs.smoke-tests.result }}"
         echo "- Rollback: ${{ needs.rollback.result }}"
         echo ""
-        
+
         # Determine overall status
         if [ "${{ needs.deploy-production.result }}" = "success" ] && [ "${{ needs.smoke-tests.result }}" != "failure" ]; then
           echo "🎉 DEPLOYMENT SUCCESSFUL"
           echo "Production is running version ${{ needs.pre-deployment.outputs.image-tag }}"
           echo "All health checks and smoke tests passed"
         elif [ "${{ needs.rollback.result }}" = "success" ]; then
-          echo "⚠️ DEPLOYMENT ROLLED BACK"  
+          echo "⚠️ DEPLOYMENT ROLLED BACK"
           echo "Deployment failed but rollback was successful"
           echo "System is stable on previous version"
         else

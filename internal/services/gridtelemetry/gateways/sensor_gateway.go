@@ -441,10 +441,6 @@ func (g *SensorGateway) GetSensor(ctx context.Context, sensorID string) (*sensor
 		sensor.FirmwareVersion = firmwareVersion.String
 	}
 
-	// TEMPORARY DEBUG: Log the version we got from the database  
-	g.log.WithContext(ctx).Infow("DEBUG: GetSensor completed", 
-		"sensor_id", sensorID,
-		"version_from_db", sensor.Version)
 
 	return sensor, nil
 }
@@ -461,10 +457,7 @@ func (g *SensorGateway) UpdateSensor(ctx context.Context, updates *sensorentity.
 
 	addTimestampField(updateBuilder, g.clock.Now())
 	query, args := buildFinalUpdateQuery(updateBuilder, updates.ID, updates.ExpectedVersion)
-	
-	// DEBUG: Log the version being used for the update
-	g.log.WithContext(ctx).Infof("Executing update with expected version: %d, query: %s, args: %v", 
-		updates.ExpectedVersion, query, args)
+
 
 	if err := executeUpdate(ctx, g.db, g.log, query, args); err != nil {
 		return nil, err

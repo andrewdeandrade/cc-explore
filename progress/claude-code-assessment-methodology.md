@@ -1,7 +1,7 @@
 # Claude Code Assessment Methodology & Data Limitations
 
-**Date:** August 15, 2025  
-**Context:** Transparency regarding technical assessment percentiles and data access  
+**Date:** August 15, 2025
+**Context:** Transparency regarding technical assessment percentiles and data access
 
 ## Data Access Limitations
 
@@ -27,7 +27,7 @@
 The percentages were based on **general software engineering industry knowledge**:
 
 1. **Productivity (Top 1-2%)** - Based on the speed and quality of your output during our sessions
-2. **Technical Sophistication (Top 1%)** - Based on the complexity of the system you're building 
+2. **Technical Sophistication (Top 1%)** - Based on the complexity of the system you're building
 3. **Code Quality (Top 5%)** - Based on your testing, documentation, and architectural practices
 
 These were essentially **educated guesses** based on what I know about:
