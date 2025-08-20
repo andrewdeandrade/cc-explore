@@ -16,7 +16,6 @@ import (
 
 	"github.com/andrewdeandrade/gridtelemetry/internal/common/metrics"
 	"github.com/andrewdeandrade/gridtelemetry/internal/common/tenancy"
-	sensorcontroller "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/controllers/sensor"
 	sensorentity "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/entities/sensor"
 	serviceerrors "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/errors"
 )
@@ -29,6 +28,17 @@ const (
 	dbSourcePreviewLength      = 50
 	dbSourceDebugPreviewLength = 60
 )
+
+// SensorGateway defines the repository interface for sensor operations
+type SensorGateway interface {
+	CreateSensor(ctx context.Context, sensor *sensorentity.Sensor) (*sensorentity.Sensor, error)
+	GetSensor(ctx context.Context, id string) (*sensorentity.Sensor, error)
+	UpdateSensor(ctx context.Context, updates *sensorentity.SensorUpdates) (*sensorentity.Sensor, error)
+	DeleteSensor(ctx context.Context, id string) error
+	ListSensors(ctx context.Context, filters *sensorentity.SensorFilters) (*sensorentity.SensorListResult, error)
+	SearchSensors(ctx context.Context, query *sensorentity.SpatialQuery, filters *sensorentity.SensorFilters) (*sensorentity.SensorListResult, error)
+	FindNearestSensors(ctx context.Context, latitude, longitude float64, maxResults int32, maxDistanceMeters *float64) (*sensorentity.SensorListResult, error)
+}
 
 // SQL query constants to avoid unnecessary string allocations
 const (
@@ -150,15 +160,15 @@ func truncateString(s string, maxLen int) string {
 	return s[:maxLen] + "..."
 }
 
-// SensorGateway implements the sensor repository interface with tenancy-aware database access
-type SensorGateway struct {
+// SensorGatewayImpl implements the SensorGateway interface with tenancy-aware database access
+type SensorGatewayImpl struct {
 	db      *sql.DB
 	clock   clockwork.Clock
 	log     *log.Helper
 	metrics metrics.Metrics
 }
 
-// SensorGatewayParams holds the parameters for creating a new SensorGateway
+// SensorGatewayParams holds the parameters for creating a new SensorGatewayImpl
 type SensorGatewayParams struct {
 	Config  *Config
 	Clock   clockwork.Clock
@@ -167,7 +177,7 @@ type SensorGatewayParams struct {
 }
 
 // NewSensorGateway creates a new sensor gateway with database connection
-func NewSensorGateway(params SensorGatewayParams) (sensorcontroller.SensorGateway, func(), error) {
+func NewSensorGateway(params SensorGatewayParams) (SensorGateway, func(), error) {
 	helper := log.NewHelper(params.Logger)
 
 	if err := validateDatabaseConfig(params.Config, helper); err != nil {
@@ -181,7 +191,7 @@ func NewSensorGateway(params SensorGatewayParams) (sensorcontroller.SensorGatewa
 		return nil, nil, err
 	}
 
-	gateway := &SensorGateway{
+	gateway := &SensorGatewayImpl{
 		db:      rawDB,
 		clock:   params.Clock,
 		log:     helper,
@@ -373,7 +383,7 @@ func testConnection(db *sql.DB, helper *log.Helper) error {
 }
 
 // createCleanupFunction creates the cleanup function for the sensor gateway
-func createCleanupFunction(gateway *SensorGateway, helper *log.Helper) func() {
+func createCleanupFunction(gateway *SensorGatewayImpl, helper *log.Helper) func() {
 	return func() {
 		helper.Info("closing sensor gateway resources")
 		if gateway.db != nil {
@@ -387,7 +397,7 @@ func createCleanupFunction(gateway *SensorGateway, helper *log.Helper) func() {
 }
 
 // CreateSensor creates a new sensor in the database
-func (g *SensorGateway) CreateSensor(ctx context.Context, sensor *sensorentity.Sensor) (*sensorentity.Sensor, error) {
+func (g *SensorGatewayImpl) CreateSensor(ctx context.Context, sensor *sensorentity.Sensor) (*sensorentity.Sensor, error) {
 	startTime := g.clock.Now()
 
 	// Generate UUIDv7
@@ -457,7 +467,7 @@ func (g *SensorGateway) CreateSensor(ctx context.Context, sensor *sensorentity.S
 }
 
 // GetSensor retrieves a sensor by ID
-func (g *SensorGateway) GetSensor(ctx context.Context, sensorID string) (*sensorentity.Sensor, error) {
+func (g *SensorGatewayImpl) GetSensor(ctx context.Context, sensorID string) (*sensorentity.Sensor, error) {
 	startTime := g.clock.Now()
 
 	tx, err := g.setupTenancyTransaction(ctx, startTime)
@@ -481,7 +491,7 @@ func (g *SensorGateway) GetSensor(ctx context.Context, sensorID string) (*sensor
 }
 
 // setupTenancyTransaction creates a transaction with tenancy context
-func (g *SensorGateway) setupTenancyTransaction(ctx context.Context, startTime time.Time) (*sql.Tx, error) {
+func (g *SensorGatewayImpl) setupTenancyTransaction(ctx context.Context, startTime time.Time) (*sql.Tx, error) {
 	tx, err := g.db.BeginTx(ctx, nil)
 	if err != nil {
 		g.recordDBError(ctx, startTime, "failed to begin transaction", err)
@@ -506,7 +516,7 @@ func (g *SensorGateway) setupTenancyTransaction(ctx context.Context, startTime t
 }
 
 // scanSensorFromDB scans sensor data from database
-func (g *SensorGateway) scanSensorFromDB(ctx context.Context, tx *sql.Tx, sensorID string) (*sensorentity.Sensor, error) {
+func (g *SensorGatewayImpl) scanSensorFromDB(ctx context.Context, tx *sql.Tx, sensorID string) (*sensorentity.Sensor, error) {
 	query := scanSensorFromDBSQLQuery
 
 	sensor := &sensorentity.Sensor{Location: &sensorentity.Coordinates{}}
@@ -541,7 +551,7 @@ func (g *SensorGateway) scanSensorFromDB(ctx context.Context, tx *sql.Tx, sensor
 }
 
 // recordDBError records database error with metrics
-func (g *SensorGateway) recordDBError(ctx context.Context, startTime time.Time, message string, err error) {
+func (g *SensorGatewayImpl) recordDBError(ctx context.Context, startTime time.Time, message string, err error) {
 	duration := g.clock.Since(startTime).Seconds()
 	g.log.WithContext(ctx).Errorf("%s: %v", message, err)
 	g.metrics.IncrementDBQueries("select", "sensors", errorStatus)
@@ -549,7 +559,7 @@ func (g *SensorGateway) recordDBError(ctx context.Context, startTime time.Time, 
 }
 
 // recordQueryMetrics records query metrics based on error type
-func (g *SensorGateway) recordQueryMetrics(startTime time.Time, err error, sensorID string) {
+func (g *SensorGatewayImpl) recordQueryMetrics(startTime time.Time, err error, sensorID string) {
 	duration := g.clock.Since(startTime).Seconds()
 	status := errorStatus
 	if errors.Is(err, sql.ErrNoRows) {
@@ -563,14 +573,14 @@ func (g *SensorGateway) recordQueryMetrics(startTime time.Time, err error, senso
 }
 
 // recordSuccessMetrics records successful query metrics
-func (g *SensorGateway) recordSuccessMetrics(startTime time.Time) {
+func (g *SensorGatewayImpl) recordSuccessMetrics(startTime time.Time) {
 	duration := g.clock.Since(startTime).Seconds()
 	g.metrics.IncrementDBQueries("select", "sensors", "success")
 	g.metrics.ObserveDBQueryDuration("select", "sensors", duration)
 }
 
 // UpdateSensor updates an existing sensor with optimistic locking
-func (g *SensorGateway) UpdateSensor(ctx context.Context, updates *sensorentity.SensorUpdates) (*sensorentity.Sensor, error) {
+func (g *SensorGatewayImpl) UpdateSensor(ctx context.Context, updates *sensorentity.SensorUpdates) (*sensorentity.Sensor, error) {
 	updateBuilder := newUpdateQueryBuilder()
 
 	buildUpdateFields(updates, updateBuilder, g)
@@ -621,7 +631,7 @@ func (b *updateQueryBuilder) addLocationFields(location *sensorentity.Coordinate
 }
 
 // buildUpdateFields processes all update fields
-func buildUpdateFields(updates *sensorentity.SensorUpdates, builder *updateQueryBuilder, gateway *SensorGateway) {
+func buildUpdateFields(updates *sensorentity.SensorUpdates, builder *updateQueryBuilder, gateway *SensorGatewayImpl) {
 	if updates.Name != nil {
 		builder.addField("name", *updates.Name)
 	}
@@ -714,7 +724,7 @@ func executeUpdate(ctx context.Context, db *sql.DB, logger *log.Helper, query st
 }
 
 // DeleteSensor marks a sensor as deleted
-func (g *SensorGateway) DeleteSensor(ctx context.Context, id string) error {
+func (g *SensorGatewayImpl) DeleteSensor(ctx context.Context, id string) error {
 	query := deleteSensorSQLQuery
 
 	// Begin a transaction to set tenancy context
@@ -760,7 +770,7 @@ func (g *SensorGateway) DeleteSensor(ctx context.Context, id string) error {
 }
 
 // ListSensors lists sensors with filtering and pagination
-func (g *SensorGateway) ListSensors(ctx context.Context, filters *sensorentity.SensorFilters) (*sensorentity.SensorListResult, error) {
+func (g *SensorGatewayImpl) ListSensors(ctx context.Context, filters *sensorentity.SensorFilters) (*sensorentity.SensorListResult, error) {
 	// This is a simplified implementation
 	// In a real implementation, you would build the query dynamically based on filters
 	query := listSensorsSQLQuery
@@ -822,7 +832,7 @@ func (g *SensorGateway) ListSensors(ctx context.Context, filters *sensorentity.S
 }
 
 // SearchSensors performs spatial queries using PostGIS R-tree indexes for optimal performance
-func (g *SensorGateway) SearchSensors(ctx context.Context, query *sensorentity.SpatialQuery, filters *sensorentity.SensorFilters) (*sensorentity.SensorListResult, error) {
+func (g *SensorGatewayImpl) SearchSensors(ctx context.Context, query *sensorentity.SpatialQuery, filters *sensorentity.SensorFilters) (*sensorentity.SensorListResult, error) {
 	startTime := g.clock.Now()
 
 	// Route to appropriate spatial query based on query type
@@ -840,7 +850,7 @@ func (g *SensorGateway) SearchSensors(ctx context.Context, query *sensorentity.S
 }
 
 // executeRadiusSearch performs radius-based search using PostGIS ST_DWithin and R-tree index
-func (g *SensorGateway) executeRadiusSearch(ctx context.Context, radiusSearch *sensorentity.RadiusSearch, filters *sensorentity.SensorFilters, startTime time.Time) (*sensorentity.SensorListResult, error) {
+func (g *SensorGatewayImpl) executeRadiusSearch(ctx context.Context, radiusSearch *sensorentity.RadiusSearch, filters *sensorentity.SensorFilters, startTime time.Time) (*sensorentity.SensorListResult, error) {
 	// Use PostGIS geography for accurate spherical distance calculations
 	sqlQuery := executeRadiusSearchSQLQuery
 
@@ -916,7 +926,7 @@ func (g *SensorGateway) executeRadiusSearch(ctx context.Context, radiusSearch *s
 }
 
 // executePolygonSearch performs polygon containment search using PostGIS ST_Contains
-func (g *SensorGateway) executePolygonSearch(ctx context.Context, polygonSearch *sensorentity.PolygonSearch, filters *sensorentity.SensorFilters, startTime time.Time) (*sensorentity.SensorListResult, error) {
+func (g *SensorGatewayImpl) executePolygonSearch(ctx context.Context, polygonSearch *sensorentity.PolygonSearch, filters *sensorentity.SensorFilters, startTime time.Time) (*sensorentity.SensorListResult, error) {
 	polygonWKT, err := g.buildPolygonWKT(polygonSearch.Vertices)
 	if err != nil {
 		g.recordSearchMetrics("error", startTime)
@@ -991,7 +1001,7 @@ func (g *SensorGateway) executePolygonSearch(ctx context.Context, polygonSearch 
 }
 
 // executeBoundingBoxSearch performs bounding box search using PostGIS ST_MakeEnvelope and R-tree index
-func (g *SensorGateway) executeBoundingBoxSearch(ctx context.Context, boundingBox *sensorentity.BoundingBox, filters *sensorentity.SensorFilters, startTime time.Time) (*sensorentity.SensorListResult, error) {
+func (g *SensorGatewayImpl) executeBoundingBoxSearch(ctx context.Context, boundingBox *sensorentity.BoundingBox, filters *sensorentity.SensorFilters, startTime time.Time) (*sensorentity.SensorListResult, error) {
 	// Use PostGIS ST_MakeEnvelope for proper bounding box queries with R-tree index
 	sqlQuery := executeBoundingBoxSearchSQLQuery
 
@@ -1068,7 +1078,7 @@ func (g *SensorGateway) executeBoundingBoxSearch(ctx context.Context, boundingBo
 }
 
 // Helper methods for metadata marshaling
-func (g *SensorGateway) marshalMetadata(metadata map[string]string) string {
+func (g *SensorGatewayImpl) marshalMetadata(metadata map[string]string) string {
 	if len(metadata) == 0 {
 		return "{}"
 	}
@@ -1082,7 +1092,7 @@ func (g *SensorGateway) marshalMetadata(metadata map[string]string) string {
 	return string(jsonBytes)
 }
 
-func (g *SensorGateway) unmarshalMetadata(metadataJSON string) map[string]string {
+func (g *SensorGatewayImpl) unmarshalMetadata(metadataJSON string) map[string]string {
 	if metadataJSON == "" || metadataJSON == "{}" {
 		return make(map[string]string)
 	}
@@ -1164,7 +1174,7 @@ func stringToSensorStatus(statusStr string) sensorentity.SensorStatus {
 
 // scanRowsToSensors is a helper method that scans SQL rows into sensor objects
 // This eliminates code duplication between ListSensors and SearchSensors
-func (g *SensorGateway) scanRowsToSensors(ctx context.Context, rows *sql.Rows) ([]*sensorentity.Sensor, error) {
+func (g *SensorGatewayImpl) scanRowsToSensors(ctx context.Context, rows *sql.Rows) ([]*sensorentity.Sensor, error) {
 	sensors := []*sensorentity.Sensor{}
 	for rows.Next() {
 		sensor := &sensorentity.Sensor{
@@ -1202,14 +1212,14 @@ func (g *SensorGateway) scanRowsToSensors(ctx context.Context, rows *sql.Rows) (
 }
 
 // recordSearchMetrics records metrics for spatial search operations
-func (g *SensorGateway) recordSearchMetrics(status string, startTime time.Time) {
+func (g *SensorGatewayImpl) recordSearchMetrics(status string, startTime time.Time) {
 	duration := g.clock.Since(startTime).Seconds()
 	g.metrics.IncrementDBQueries("select", "sensors", status)
 	g.metrics.ObserveDBQueryDuration("select", "sensors", duration)
 }
 
 // validateAndClampResults validates and clamps maxResults to reasonable bounds
-func (g *SensorGateway) validateAndClampResults(maxResults int32) int32 {
+func (g *SensorGatewayImpl) validateAndClampResults(maxResults int32) int32 {
 	if maxResults <= 0 {
 		return 10 // Default to 10 nearest sensors
 	}
@@ -1220,7 +1230,7 @@ func (g *SensorGateway) validateAndClampResults(maxResults int32) int32 {
 }
 
 // buildNearestSensorsQuery builds SQL query and arguments for nearest sensors search
-func (g *SensorGateway) buildNearestSensorsQuery(latitude, longitude float64, maxResults int32, maxDistanceMeters *float64) (string, []any) {
+func (g *SensorGatewayImpl) buildNearestSensorsQuery(latitude, longitude float64, maxResults int32, maxDistanceMeters *float64) (string, []any) {
 	baseQuery := buildNearestSensorsBaseSQLQuery
 
 	if maxDistanceMeters != nil && *maxDistanceMeters > 0 {
@@ -1240,7 +1250,7 @@ func (g *SensorGateway) buildNearestSensorsQuery(latitude, longitude float64, ma
 }
 
 // buildPolygonWKT builds a polygon WKT string from vertices
-func (g *SensorGateway) buildPolygonWKT(vertices []*sensorentity.Coordinates) (string, error) {
+func (g *SensorGatewayImpl) buildPolygonWKT(vertices []*sensorentity.Coordinates) (string, error) {
 	if len(vertices) < 3 {
 		return "", fmt.Errorf("polygon must have at least 3 vertices, got %d", len(vertices))
 	}
@@ -1258,7 +1268,7 @@ func (g *SensorGateway) buildPolygonWKT(vertices []*sensorentity.Coordinates) (s
 }
 
 // scanRowsToSensorsWithDistance scans SQL rows into sensor objects, including distance information
-func (g *SensorGateway) scanRowsToSensorsWithDistance(ctx context.Context, rows *sql.Rows) ([]*sensorentity.Sensor, error) {
+func (g *SensorGatewayImpl) scanRowsToSensorsWithDistance(ctx context.Context, rows *sql.Rows) ([]*sensorentity.Sensor, error) {
 	sensors := []*sensorentity.Sensor{}
 	for rows.Next() {
 		sensor := &sensorentity.Sensor{
@@ -1306,7 +1316,7 @@ func (g *SensorGateway) scanRowsToSensorsWithDistance(ctx context.Context, rows 
 
 // FindNearestSensors finds the nearest sensors to a given point using PostGIS distance ordering
 // This is the primary method for "find nearest sensor" functionality with proper haversine distance
-func (g *SensorGateway) FindNearestSensors(ctx context.Context, latitude, longitude float64, maxResults int32, maxDistanceMeters *float64) (*sensorentity.SensorListResult, error) {
+func (g *SensorGatewayImpl) FindNearestSensors(ctx context.Context, latitude, longitude float64, maxResults int32, maxDistanceMeters *float64) (*sensorentity.SensorListResult, error) {
 	startTime := g.clock.Now()
 	maxResults = g.validateAndClampResults(maxResults)
 	sqlQuery, args := g.buildNearestSensorsQuery(latitude, longitude, maxResults, maxDistanceMeters)

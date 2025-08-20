@@ -356,7 +356,7 @@ func TestSensorGateway_MarshalMetadata(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			gateway := &SensorGateway{}
+			gateway := &SensorGatewayImpl{}
 			result := gateway.marshalMetadata(tt.metadata)
 			assert.Equal(t, tt.expected, result)
 		})
@@ -383,7 +383,7 @@ func TestSensorGateway_UnmarshalMetadata(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			gateway := &SensorGateway{}
+			gateway := &SensorGatewayImpl{}
 			result := gateway.unmarshalMetadata(tt.metadataJSON)
 			assert.Equal(t, tt.expected, result)
 		})
@@ -516,7 +516,7 @@ func TestBuildUpdateFields(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			builder := newUpdateQueryBuilder()
-			gateway := &SensorGateway{}
+			gateway := &SensorGatewayImpl{}
 
 			buildUpdateFields(tt.updates, builder, gateway)
 

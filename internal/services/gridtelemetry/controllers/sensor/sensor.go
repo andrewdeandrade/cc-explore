@@ -8,28 +8,19 @@ import (
 
 	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/entities/sensor"
 	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/errors"
+	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/gateways"
 )
-
-// SensorGateway defines the repository interface for sensor operations
-type SensorGateway interface {
-	CreateSensor(ctx context.Context, sensor *sensor.Sensor) (*sensor.Sensor, error)
-	GetSensor(ctx context.Context, id string) (*sensor.Sensor, error)
-	UpdateSensor(ctx context.Context, updates *sensor.SensorUpdates) (*sensor.Sensor, error)
-	DeleteSensor(ctx context.Context, id string) error
-	ListSensors(ctx context.Context, filters *sensor.SensorFilters) (*sensor.SensorListResult, error)
-	SearchSensors(ctx context.Context, query *sensor.SpatialQuery, filters *sensor.SensorFilters) (*sensor.SensorListResult, error)
-}
 
 // SensorController encapsulates the business logic for sensor operations
 type SensorController struct {
-	gateway SensorGateway
+	gateway gateways.SensorGateway
 	clock   clockwork.Clock
 	log     *log.Helper
 }
 
 // SensorControllerParams holds the parameters for creating a new SensorController
 type SensorControllerParams struct {
-	Gateway SensorGateway
+	Gateway gateways.SensorGateway
 	Clock   clockwork.Clock
 	Logger  log.Logger
 }

@@ -12,12 +12,16 @@ import (
 
 	sensorentity "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/entities/sensor"
 	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/errors"
+	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/gateways"
 )
 
 // MockSensorGateway is a mock implementation of the SensorGateway interface
 type MockSensorGateway struct {
 	mock.Mock
 }
+
+// Ensure MockSensorGateway implements gateways.SensorGateway
+var _ gateways.SensorGateway = (*MockSensorGateway)(nil)
 
 func (m *MockSensorGateway) CreateSensor(ctx context.Context, sensor *sensorentity.Sensor) (*sensorentity.Sensor, error) {
 	args := m.Called(ctx, sensor)
@@ -55,6 +59,14 @@ func (m *MockSensorGateway) ListSensors(ctx context.Context, filters *sensorenti
 
 func (m *MockSensorGateway) SearchSensors(ctx context.Context, query *sensorentity.SpatialQuery, filters *sensorentity.SensorFilters) (*sensorentity.SensorListResult, error) {
 	args := m.Called(ctx, query, filters)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*sensorentity.SensorListResult), args.Error(1)
+}
+
+func (m *MockSensorGateway) FindNearestSensors(ctx context.Context, latitude, longitude float64, maxResults int32, maxDistanceMeters *float64) (*sensorentity.SensorListResult, error) {
+	args := m.Called(ctx, latitude, longitude, maxResults, maxDistanceMeters)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}

@@ -225,7 +225,7 @@ func createMetricsConfig() *metrics.Config {
 }
 
 // initializeDataLayer initializes the sensor gateway
-func initializeDataLayer(clock clockwork.Clock, kratosLogger log.Logger, metricsCollector metrics.Metrics, prodLogger *zap.Logger) (sensorcontroller.SensorGateway, func(), error) {
+func initializeDataLayer(clock clockwork.Clock, kratosLogger log.Logger, metricsCollector metrics.Metrics, prodLogger *zap.Logger) (gateways.SensorGateway, func(), error) {
 	sensorGateway, cleanup, err := gateways.NewSensorGateway(gateways.SensorGatewayParams{
 		Config:  &conf.Data,
 		Clock:   clock,
@@ -241,7 +241,7 @@ func initializeDataLayer(clock clockwork.Clock, kratosLogger log.Logger, metrics
 }
 
 // initializeServices initializes business and service layers
-func initializeServices(sensorGateway sensorcontroller.SensorGateway, clock clockwork.Clock, kratosLogger log.Logger, prodLogger *zap.Logger) (*sensor.SensorService, *health.HealthService) {
+func initializeServices(sensorGateway gateways.SensorGateway, clock clockwork.Clock, kratosLogger log.Logger, prodLogger *zap.Logger) (*sensor.SensorService, *health.HealthService) {
 	sensorController := sensorcontroller.NewSensorController(sensorcontroller.SensorControllerParams{
 		Gateway: sensorGateway,
 		Clock:   clock,
