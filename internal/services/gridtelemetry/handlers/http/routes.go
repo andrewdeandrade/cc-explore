@@ -166,6 +166,7 @@ func handleUpdateSensorKratos(service *grpcsensor.SensorService, helper *log.Hel
 type UpdateSensorRequest struct {
 	Name     *string `json:"name,omitempty"`
 	Status   *string `json:"status,omitempty"`
+	Version  *int64  `json:"version,omitempty"`
 	Location *struct {
 		Latitude  float64 `json:"latitude"`
 		Longitude float64 `json:"longitude"`
@@ -196,6 +197,10 @@ func parseUpdateSensorRequest(ctx kratoshttp.Context, sensorID string) (*pb.Upda
 func populateUpdateSensorRequest(grpcReq *pb.UpdateSensorRequest, reqBody *UpdateSensorRequest) {
 	if reqBody.Name != nil {
 		grpcReq.Name = *reqBody.Name
+	}
+
+	if reqBody.Version != nil {
+		grpcReq.Version = *reqBody.Version
 	}
 
 	if reqBody.Location != nil {
@@ -426,8 +431,9 @@ func getHTTPStatusFromError(errorResp *pb.ErrorResponse) int {
 // convertSensorToHTTPResponse converts a protobuf sensor to HTTP response format
 func convertSensorToHTTPResponse(sensor *pb.Sensor) map[string]interface{} {
 	response := map[string]interface{}{
-		"uuid": sensor.Id,
-		"name": sensor.Name,
+		"uuid":    sensor.Id,
+		"name":    sensor.Name,
+		"version": sensor.Version, // Include version for optimistic locking
 	}
 
 	if sensor.Location != nil {
