@@ -36,8 +36,6 @@ var (
 	Version string = "v1.0.0"
 	// flagconf is the config flag.
 	flagconf string
-
-	id, _ = os.Hostname()
 )
 
 // Configuration structure for GridTelemetry service
@@ -75,22 +73,15 @@ func init() {
 	flag.StringVar(&flagconf, "conf", "configs", "config path, eg: -conf configs or -conf config.yaml")
 }
 
-func newApp(logger log.Logger, gs *grpc.Server, hs *http.Server) *kratos.App {
-	return kratos.New(
-		kratos.ID(id),
-		kratos.Name(Name),
-		kratos.Version(Version),
-		kratos.Metadata(map[string]string{}),
-		kratos.Logger(logger),
-		kratos.Server(
-			gs,
-			hs,
-		),
-	)
-}
-
 func main() {
 	flag.Parse()
+
+	// Get hostname for service identification
+	hostname, err := os.Hostname()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to get hostname: %v\n", err)
+		os.Exit(1)
+	}
 
 	bootstrapLogger, err := initializeBootstrapLogger()
 	if err != nil {
@@ -102,7 +93,7 @@ func main() {
 	bootstrapLogger.Info("Starting GridTelemetry service",
 		zap.String("service.name", Name),
 		zap.String("service.version", Version),
-		zap.String("service.id", id))
+		zap.String("service.hostname", hostname))
 
 	if err := loadConfiguration(bootstrapLogger); err != nil {
 		bootstrapLogger.Fatal("Configuration loading failed", zap.Error(err))
@@ -130,11 +121,11 @@ func main() {
 
 	handlers.RegisterServices(grpcServer, httpServer, sensorService, healthService, metricsCollector, kratosLogger)
 
-	app := newApp(kratosLogger, grpcServer, httpServer)
+	app := newApp(hostname, kratosLogger, grpcServer, httpServer)
 	prodLogger.Info("Application created successfully",
 		zap.String("service_name", Name),
 		zap.String("version", Version),
-		zap.String("id", id))
+		zap.String("hostname", hostname))
 
 	prodLogger.Info("Starting GridTelemetry service...")
 	if err := app.Run(); err != nil {
@@ -311,4 +302,18 @@ func initializeServers(metricsMiddleware *middleware.MetricsMiddleware, prodLogg
 	prodLogger.Info("HTTP server initialized with tenancy HTTP filter", zap.String("address", conf.Server.HTTP.Addr))
 
 	return grpcServer, httpServer
+}
+
+func newApp(id string, logger log.Logger, gs *grpc.Server, hs *http.Server) *kratos.App {
+	return kratos.New(
+		kratos.ID(id),
+		kratos.Name(Name),
+		kratos.Version(Version),
+		kratos.Metadata(map[string]string{}),
+		kratos.Logger(logger),
+		kratos.Server(
+			gs,
+			hs,
+		),
+	)
 }

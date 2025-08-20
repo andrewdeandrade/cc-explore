@@ -441,7 +441,6 @@ func (g *SensorGateway) GetSensor(ctx context.Context, sensorID string) (*sensor
 		sensor.FirmwareVersion = firmwareVersion.String
 	}
 
-
 	return sensor, nil
 }
 
@@ -457,7 +456,6 @@ func (g *SensorGateway) UpdateSensor(ctx context.Context, updates *sensorentity.
 
 	addTimestampField(updateBuilder, g.clock.Now())
 	query, args := buildFinalUpdateQuery(updateBuilder, updates.ID, updates.ExpectedVersion)
-
 
 	if err := executeUpdate(ctx, g.db, g.log, query, args); err != nil {
 		return nil, err
