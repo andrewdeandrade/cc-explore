@@ -5,6 +5,7 @@ package middleware
 import (
 	"context"
 	"errors"
+	"net/http"
 	"strconv"
 	"time"
 
@@ -127,7 +128,7 @@ func extractHTTPRoute(ctx context.Context) string {
 // getStatusCode extracts HTTP status code from error
 func getStatusCode(err error) string {
 	if err == nil {
-		return "200"
+		return strconv.Itoa(http.StatusOK)
 	}
 
 	// Check if it's a Kratos error with HTTP status code
@@ -140,16 +141,16 @@ func getStatusCode(err error) string {
 	if errors.As(err, &be) {
 		switch be.Type {
 		case "VALIDATION":
-			return "400" // Bad Request
+			return strconv.Itoa(http.StatusBadRequest)
 		case "BUSINESS":
-			return "422" // Unprocessable Entity
+			return strconv.Itoa(http.StatusUnprocessableEntity)
 		default:
-			return "500" // Internal Server Error
+			return strconv.Itoa(http.StatusInternalServerError)
 		}
 	}
 
 	// Default to internal server error
-	return "500"
+	return strconv.Itoa(http.StatusInternalServerError)
 }
 
 // getErrorType categorizes the error type for metrics
