@@ -246,6 +246,16 @@ issues:
       linters:
         - all
 
+    # Database gateway functions are inherently complex due to transaction/tenancy patterns
+    - path: internal/services/gridtelemetry/gateways/sensor_gateway\.go
+      text: "cognitive complexity .* of func.*SensorGateway.*execute.*Search.*is high"
+      linters:
+        - gocognit
+    - path: internal/services/gridtelemetry/gateways/sensor_gateway\.go
+      text: "cognitive complexity .* of func.*SensorGateway.*ListSensors.*is high"
+      linters:
+        - gocognit
+
     # Exclude files that depend on protobuf types until proper generation is set up
     - path: internal/conf/
       linters:

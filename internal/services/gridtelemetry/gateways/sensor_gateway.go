@@ -14,9 +14,8 @@ import (
 	"github.com/jonboulle/clockwork"
 	_ "github.com/lib/pq"
 
-	"github.com/andrewdeandrade/gridtelemetry/internal/common/data"
 	"github.com/andrewdeandrade/gridtelemetry/internal/common/metrics"
-	// "github.com/andrewdeandrade/gridtelemetry/internal/common/secrets" // TODO: Enable when Bazel deps are fixed
+	"github.com/andrewdeandrade/gridtelemetry/internal/common/tenancy"
 	sensorcontroller "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/controllers/sensor"
 	sensorentity "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/entities/sensor"
 	serviceerrors "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/errors"
@@ -64,7 +63,7 @@ func truncateString(s string, maxLen int) string {
 
 // SensorGateway implements the sensor repository interface with tenancy-aware database access
 type SensorGateway struct {
-	db      *data.TenancyDatabase
+	db      *sql.DB
 	clock   clockwork.Clock
 	log     *log.Helper
 	metrics metrics.Metrics
@@ -93,11 +92,8 @@ func NewSensorGateway(params SensorGatewayParams) (sensorcontroller.SensorGatewa
 		return nil, nil, err
 	}
 
-	// Wrap with tenancy support
-	tenancyDB := data.NewTenancyDatabase(rawDB)
-
 	gateway := &SensorGateway{
-		db:      tenancyDB,
+		db:      rawDB,
 		clock:   params.Clock,
 		log:     helper,
 		metrics: params.Metrics,
@@ -112,30 +108,37 @@ func NewSensorGateway(params SensorGatewayParams) (sensorcontroller.SensorGatewa
 // validateDatabaseConfig validates the database configuration
 func validateDatabaseConfig(config *Config, helper *log.Helper) error {
 	if config.Database.UseSecretsManager {
-		// Validate Secrets Manager configuration
-		if config.SecretsManager.ProjectID == "" {
-			helper.Errorf("Secrets Manager project ID is required when use_secrets_manager is enabled")
-			return fmt.Errorf("secrets manager project_id is required but not provided")
-		}
-
-		if config.Database.Host == "" || config.Database.Port == "" || config.Database.Database == "" {
-			helper.Errorf("Database host, port, and database name are required when using Secrets Manager")
-			return fmt.Errorf("database host/port/database are required for Secrets Manager")
-		}
-
-		if config.Database.UserSecret == "" || config.Database.PasswordSecret == "" {
-			helper.Errorf("Database user and password secret names are required when using Secrets Manager")
-			return fmt.Errorf("database user_secret and password_secret are required for Secrets Manager")
-		}
-	} else {
-		// Validate traditional configuration
-		if config.Database.Source == "" {
-			helper.Errorf("Database source is empty - MUST be provided via environment variables")
-			helper.Errorf("Set DATA_DATABASE_SOURCE environment variable")
-			return fmt.Errorf("database source is required but not provided - check environment variables")
-		}
+		return validateSecretsManagerConfig(config, helper)
+	} else if config.Database.Source == "" {
+		return validateTraditionalConfig(helper)
 	}
 	return nil
+}
+
+// validateSecretsManagerConfig validates Secrets Manager configuration
+func validateSecretsManagerConfig(config *Config, helper *log.Helper) error {
+	if config.SecretsManager.ProjectID == "" {
+		helper.Errorf("Secrets Manager project ID is required when use_secrets_manager is enabled")
+		return fmt.Errorf("secrets manager project_id is required but not provided")
+	}
+
+	if config.Database.Host == "" || config.Database.Port == "" || config.Database.Database == "" {
+		helper.Errorf("Database host, port, and database name are required when using Secrets Manager")
+		return fmt.Errorf("database host/port/database are required for Secrets Manager")
+	}
+
+	if config.Database.UserSecret == "" || config.Database.PasswordSecret == "" {
+		helper.Errorf("Database user and password secret names are required when using Secrets Manager")
+		return fmt.Errorf("database user_secret and password_secret are required for Secrets Manager")
+	}
+	return nil
+}
+
+// validateTraditionalConfig validates traditional database configuration
+func validateTraditionalConfig(helper *log.Helper) error {
+	helper.Errorf("Database source is empty - MUST be provided via environment variables")
+	helper.Errorf("Set DATA_DATABASE_SOURCE environment variable")
+	return fmt.Errorf("database source is required but not provided - check environment variables")
 }
 
 // logDatabaseConfiguration logs database configuration with sanitized source
@@ -176,10 +179,8 @@ func sanitizeDatabaseSource(source string) string {
 
 // establishDatabaseConnection opens and configures the database connection
 func establishDatabaseConnection(config *Config, helper *log.Helper) (*sql.DB, error) {
-	ctx := context.Background()
-
 	// Get database connection string, either from secrets manager or config
-	connectionString, err := buildDatabaseConnectionString(ctx, config, helper)
+	connectionString, err := buildDatabaseConnectionString(config, helper)
 	if err != nil {
 		return nil, fmt.Errorf("failed to build database connection string: %w", err)
 	}
@@ -209,7 +210,7 @@ func establishDatabaseConnection(config *Config, helper *log.Helper) (*sql.DB, e
 
 // buildDatabaseConnectionString constructs the database connection string
 // using either Secrets Manager or the provided source
-func buildDatabaseConnectionString(ctx context.Context, config *Config, helper *log.Helper) (string, error) {
+func buildDatabaseConnectionString(config *Config, helper *log.Helper) (string, error) {
 	// If not using secrets manager, use the provided source
 	if !config.Database.UseSecretsManager {
 		if config.Database.Source == "" {
@@ -320,13 +321,29 @@ func (g *SensorGateway) CreateSensor(ctx context.Context, sensor *sensorentity.S
 	metadataJSON := g.marshalMetadata(sensor.Metadata)
 
 	// Use a transaction to ensure tenancy context is properly set before INSERT
-	tx, err := g.db.BeginTx(ctx)
+	tx, err := g.db.BeginTx(ctx, nil)
 	if err != nil {
 		g.log.WithContext(ctx).Errorf("failed to begin transaction: %v", err)
 		g.metrics.IncrementDBQueries("insert", "sensors", errorStatus)
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }() // Will be no-op if Commit is called
+
+	// Set tenancy context for the transaction
+	tenancyID, err := tenancy.RequiredTenancyFromContext(ctx)
+	if err != nil {
+		_ = tx.Rollback()
+		g.log.WithContext(ctx).Errorf("tenancy required for database operations: %v", err)
+		g.metrics.IncrementDBQueries("insert", "sensors", errorStatus)
+		return nil, fmt.Errorf("tenancy required for database operations: %w", err)
+	}
+	_, err = tx.ExecContext(ctx, "SELECT set_tenancy_context($1)", tenancyID)
+	if err != nil {
+		_ = tx.Rollback()
+		g.log.WithContext(ctx).Errorf("failed to set tenancy context: %v", err)
+		g.metrics.IncrementDBQueries("insert", "sensors", errorStatus)
+		return nil, fmt.Errorf("failed to set tenancy context: %w", err)
+	}
 
 	// Execute the INSERT with RETURNING in the tenancy-aware transaction
 	row := tx.QueryRowContext(ctx, query,
@@ -366,6 +383,53 @@ func (g *SensorGateway) CreateSensor(ctx context.Context, sensor *sensorentity.S
 func (g *SensorGateway) GetSensor(ctx context.Context, sensorID string) (*sensorentity.Sensor, error) {
 	startTime := g.clock.Now()
 
+	tx, err := g.setupTenancyTransaction(ctx, startTime)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	sensor, err := g.scanSensorFromDB(ctx, tx, sensorID)
+	if err != nil {
+		g.recordQueryMetrics(startTime, err, sensorID)
+		return nil, err
+	}
+
+	if commitErr := tx.Commit(); commitErr != nil {
+		g.log.WithContext(ctx).Errorf("failed to commit transaction: %v", commitErr)
+	}
+
+	g.recordSuccessMetrics(startTime)
+	return sensor, nil
+}
+
+// setupTenancyTransaction creates a transaction with tenancy context
+func (g *SensorGateway) setupTenancyTransaction(ctx context.Context, startTime time.Time) (*sql.Tx, error) {
+	tx, err := g.db.BeginTx(ctx, nil)
+	if err != nil {
+		g.recordDBError(ctx, startTime, "failed to begin transaction", err)
+		return nil, err
+	}
+
+	tenancyID, err := tenancy.RequiredTenancyFromContext(ctx)
+	if err != nil {
+		_ = tx.Rollback()
+		g.recordDBError(ctx, startTime, "tenancy required for database operations", err)
+		return nil, fmt.Errorf("tenancy required for database operations: %w", err)
+	}
+
+	_, err = tx.ExecContext(ctx, "SELECT set_tenancy_context($1)", tenancyID)
+	if err != nil {
+		_ = tx.Rollback()
+		g.recordDBError(ctx, startTime, "failed to set tenancy context", err)
+		return nil, fmt.Errorf("failed to set tenancy context: %w", err)
+	}
+
+	return tx, nil
+}
+
+// scanSensorFromDB scans sensor data from database
+func (g *SensorGateway) scanSensorFromDB(ctx context.Context, tx *sql.Tx, sensorID string) (*sensorentity.Sensor, error) {
 	query := `
 		SELECT id, name, description, type, status,
 			   latitude, longitude, altitude,
@@ -375,64 +439,23 @@ func (g *SensorGateway) GetSensor(ctx context.Context, sensorID string) (*sensor
 		WHERE id = $1 AND deleted_at IS NULL
 	`
 
-	sensor := &sensorentity.Sensor{
-		Location: &sensorentity.Coordinates{},
-	}
+	sensor := &sensorentity.Sensor{Location: &sensorentity.Coordinates{}}
 	var metadataJSON string
 	var typeStr, statusStr string
 	var firmwareVersion sql.NullString
 
-	// Use a transaction to ensure tenancy context is properly set before SELECT
-	tx, err := g.db.BeginTx(ctx)
-	if err != nil {
-		duration := g.clock.Since(startTime).Seconds()
-		g.log.WithContext(ctx).Errorf("failed to begin transaction: %v", err)
-		g.metrics.IncrementDBQueries("select", "sensors", errorStatus)
-		g.metrics.ObserveDBQueryDuration("select", "sensors", duration)
-		return nil, err
-	}
-	defer func() { _ = tx.Rollback() }() // Will be no-op if Commit is called
-
 	row := tx.QueryRowContext(ctx, query, sensorID)
-	err = row.Scan(
+	err := row.Scan(
 		&sensor.ID, &sensor.Name, &sensor.Description, &typeStr, &statusStr,
 		&sensor.Location.Latitude, &sensor.Location.Longitude, &sensor.Location.Altitude,
 		&sensor.CreatedAt, &sensor.UpdatedAt, &sensor.LastSeen,
 		&metadataJSON, &sensor.BatteryLevel, &firmwareVersion, &sensor.OwnerID,
-		&sensor.Version, // This should get the version from the database
+		&sensor.Version,
 	)
 
-	if err == nil {
-		// Commit the transaction if scan was successful
-		if commitErr := tx.Commit(); commitErr != nil {
-			g.log.WithContext(ctx).Errorf("failed to commit transaction: %v", commitErr)
-			// Continue with the already successful scan, but log the commit error
-		}
-	}
-
 	if err != nil {
-		// Record metrics for failed query
-		duration := g.clock.Since(startTime).Seconds()
-		status := errorStatus
-		if errors.Is(err, sql.ErrNoRows) {
-			status = "not_found"
-			g.log.WithContext(ctx).Warnw("sensor not found", "id", sensorID)
-			g.metrics.IncrementDBQueries("select", "sensors", status)
-			g.metrics.ObserveDBQueryDuration("select", "sensors", duration)
-			return nil, serviceerrors.ErrSensorNotFound
-		}
-		g.log.WithContext(ctx).Errorf("failed to get sensor: %v", err)
-		g.metrics.IncrementDBQueries("select", "sensors", status)
-		g.metrics.ObserveDBQueryDuration("select", "sensors", duration)
 		return nil, err
 	}
-
-	// Record metrics
-	duration := g.clock.Since(startTime).Seconds()
-	status := "success"
-
-	g.metrics.IncrementDBQueries("select", "sensors", status)
-	g.metrics.ObserveDBQueryDuration("select", "sensors", duration)
 
 	sensor.Type = stringToSensorType(typeStr)
 	sensor.Status = stringToSensorStatus(statusStr)
@@ -442,6 +465,35 @@ func (g *SensorGateway) GetSensor(ctx context.Context, sensorID string) (*sensor
 	}
 
 	return sensor, nil
+}
+
+// recordDBError records database error with metrics
+func (g *SensorGateway) recordDBError(ctx context.Context, startTime time.Time, message string, err error) {
+	duration := g.clock.Since(startTime).Seconds()
+	g.log.WithContext(ctx).Errorf("%s: %v", message, err)
+	g.metrics.IncrementDBQueries("select", "sensors", errorStatus)
+	g.metrics.ObserveDBQueryDuration("select", "sensors", duration)
+}
+
+// recordQueryMetrics records query metrics based on error type
+func (g *SensorGateway) recordQueryMetrics(startTime time.Time, err error, sensorID string) {
+	duration := g.clock.Since(startTime).Seconds()
+	status := errorStatus
+	if errors.Is(err, sql.ErrNoRows) {
+		status = "not_found"
+		g.log.Warnw("sensor not found", "id", sensorID)
+	} else {
+		g.log.Errorf("failed to get sensor: %v", err)
+	}
+	g.metrics.IncrementDBQueries("select", "sensors", status)
+	g.metrics.ObserveDBQueryDuration("select", "sensors", duration)
+}
+
+// recordSuccessMetrics records successful query metrics
+func (g *SensorGateway) recordSuccessMetrics(startTime time.Time) {
+	duration := g.clock.Since(startTime).Seconds()
+	g.metrics.IncrementDBQueries("select", "sensors", "success")
+	g.metrics.ObserveDBQueryDuration("select", "sensors", duration)
 }
 
 // UpdateSensor updates an existing sensor with optimistic locking
@@ -528,8 +580,8 @@ func addTimestampField(builder *updateQueryBuilder, timestamp time.Time) {
 
 // buildFinalUpdateQuery constructs the final safe UPDATE query using parameterized queries
 func buildFinalUpdateQuery(builder *updateQueryBuilder, id string, expectedVersion int64) (string, []any) {
-	// Use fmt.Sprintf only for the parameterized placeholder index, not for user input
 	// Include version check for optimistic locking
+	// NOTE: The database trigger automatically increments version, so we don't set it in the SET clause
 	whereClause := fmt.Sprintf("WHERE id = $%d AND deleted_at IS NULL AND version = $%d",
 		builder.argIndex, builder.argIndex+1)
 
@@ -541,13 +593,32 @@ func buildFinalUpdateQuery(builder *updateQueryBuilder, id string, expectedVersi
 }
 
 // executeUpdate executes the update query and validates the result
-func executeUpdate(ctx context.Context, db *data.TenancyDatabase, logger *log.Helper, query string, args []any) error {
-	result, err := db.ExecContext(ctx, query, args...)
+func executeUpdate(ctx context.Context, db *sql.DB, logger *log.Helper, query string, args []any) error {
+	// Begin a transaction to set tenancy context
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("failed to start transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	// Set tenancy context for the transaction
+	tenancyID, err := tenancy.RequiredTenancyFromContext(ctx)
+	if err != nil {
+		return fmt.Errorf("tenancy required for database operations: %w", err)
+	}
+	_, err = tx.ExecContext(ctx, "SELECT set_tenancy_context($1)", tenancyID)
+	if err != nil {
+		return fmt.Errorf("failed to set tenancy context: %w", err)
+	}
+
+	// Execute the update query
+	result, err := tx.ExecContext(ctx, query, args...)
 	if err != nil {
 		logger.WithContext(ctx).Errorf("failed to update sensor: %v", err)
 		return err
 	}
 
+	// Check if exactly one row was affected
 	rowsAffected, err := result.RowsAffected()
 	if err != nil {
 		return err
@@ -561,6 +632,11 @@ func executeUpdate(ctx context.Context, db *data.TenancyDatabase, logger *log.He
 		return serviceerrors.ErrConcurrentModification
 	}
 
+	// Commit the transaction
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("failed to commit transaction: %w", err)
+	}
+
 	return nil
 }
 
@@ -572,7 +648,25 @@ func (g *SensorGateway) DeleteSensor(ctx context.Context, id string) error {
 		WHERE id = $2 AND deleted_at IS NULL
 	`
 
-	result, err := g.db.ExecContext(ctx, query, g.clock.Now(), id)
+	// Begin a transaction to set tenancy context
+	tx, err := g.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("failed to start transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	// Set tenancy context for the transaction
+	tenancyID, err := tenancy.RequiredTenancyFromContext(ctx)
+	if err != nil {
+		return fmt.Errorf("tenancy required for database operations: %w", err)
+	}
+	_, err = tx.ExecContext(ctx, "SELECT set_tenancy_context($1)", tenancyID)
+	if err != nil {
+		return fmt.Errorf("failed to set tenancy context: %w", err)
+	}
+
+	// Execute the delete query
+	result, err := tx.ExecContext(ctx, query, g.clock.Now(), id)
 	if err != nil {
 		g.log.WithContext(ctx).Errorf("failed to delete sensor: %v", err)
 		return err
@@ -585,6 +679,11 @@ func (g *SensorGateway) DeleteSensor(ctx context.Context, id string) error {
 
 	if rowsAffected == 0 {
 		return serviceerrors.ErrSensorNotFound
+	}
+
+	// Commit the transaction
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("failed to commit transaction: %w", err)
 	}
 
 	g.log.WithContext(ctx).Infow("sensor deleted", "id", id)
@@ -611,7 +710,29 @@ func (g *SensorGateway) ListSensors(ctx context.Context, filters *sensorentity.S
 		limit = 50
 	}
 
-	rows, err := g.db.QueryContext(ctx, query, limit)
+	// Use a transaction to ensure tenancy context is properly set
+	tx, err := g.db.BeginTx(ctx, nil)
+	if err != nil {
+		g.log.WithContext(ctx).Errorf("failed to begin transaction for ListSensors: %v", err)
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	// Set tenancy context for the transaction
+	tenancyID, err := tenancy.RequiredTenancyFromContext(ctx)
+	if err != nil {
+		_ = tx.Rollback()
+		g.log.WithContext(ctx).Errorf("tenancy required for database operations: %v", err)
+		return nil, fmt.Errorf("tenancy required for database operations: %w", err)
+	}
+	_, err = tx.ExecContext(ctx, "SELECT set_tenancy_context($1)", tenancyID)
+	if err != nil {
+		_ = tx.Rollback()
+		g.log.WithContext(ctx).Errorf("failed to set tenancy context: %v", err)
+		return nil, fmt.Errorf("failed to set tenancy context: %w", err)
+	}
+
+	rows, err := tx.QueryContext(ctx, query, limit)
 	if err != nil {
 		g.log.WithContext(ctx).Errorf("failed to list sensors: %v", err)
 		return nil, err
@@ -625,6 +746,12 @@ func (g *SensorGateway) ListSensors(ctx context.Context, filters *sensorentity.S
 	sensors, err := g.scanRowsToSensors(ctx, rows)
 	if err != nil {
 		return nil, err
+	}
+
+	// Commit the transaction
+	if err := tx.Commit(); err != nil {
+		g.log.WithContext(ctx).Errorf("failed to commit ListSensors transaction: %v", err)
+		return nil, fmt.Errorf("failed to commit transaction: %w", err)
 	}
 
 	return &sensorentity.SensorListResult{
@@ -673,13 +800,29 @@ func (g *SensorGateway) executeRadiusSearch(ctx context.Context, radiusSearch *s
 		limit = 50
 	}
 
-	tx, err := g.db.BeginTx(ctx)
+	tx, err := g.db.BeginTx(ctx, nil)
 	if err != nil {
 		g.log.WithContext(ctx).Errorf("failed to begin transaction for RadiusSearch: %v", err)
 		g.recordSearchMetrics("error", startTime)
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
+
+	// Set tenancy context for the transaction
+	tenancyID, err := tenancy.RequiredTenancyFromContext(ctx)
+	if err != nil {
+		_ = tx.Rollback()
+		g.log.WithContext(ctx).Errorf("tenancy required for database operations: %v", err)
+		g.recordSearchMetrics("error", startTime)
+		return nil, fmt.Errorf("tenancy required for database operations: %w", err)
+	}
+	_, err = tx.ExecContext(ctx, "SELECT set_tenancy_context($1)", tenancyID)
+	if err != nil {
+		_ = tx.Rollback()
+		g.log.WithContext(ctx).Errorf("failed to set tenancy context: %v", err)
+		g.recordSearchMetrics("error", startTime)
+		return nil, fmt.Errorf("failed to set tenancy context: %w", err)
+	}
 
 	rows, err := tx.QueryContext(ctx, sqlQuery,
 		radiusSearch.Center.Longitude, radiusSearch.Center.Latitude, // PostGIS uses (longitude, latitude)
@@ -748,13 +891,29 @@ func (g *SensorGateway) executePolygonSearch(ctx context.Context, polygonSearch 
 		limit = 50
 	}
 
-	tx, err := g.db.BeginTx(ctx)
+	tx, err := g.db.BeginTx(ctx, nil)
 	if err != nil {
 		g.log.WithContext(ctx).Errorf("failed to begin transaction for PolygonSearch: %v", err)
 		g.recordSearchMetrics("error", startTime)
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
+
+	// Set tenancy context for the transaction
+	tenancyID, err := tenancy.RequiredTenancyFromContext(ctx)
+	if err != nil {
+		_ = tx.Rollback()
+		g.log.WithContext(ctx).Errorf("tenancy required for database operations: %v", err)
+		g.recordSearchMetrics("error", startTime)
+		return nil, fmt.Errorf("tenancy required for database operations: %w", err)
+	}
+	_, err = tx.ExecContext(ctx, "SELECT set_tenancy_context($1)", tenancyID)
+	if err != nil {
+		_ = tx.Rollback()
+		g.log.WithContext(ctx).Errorf("failed to set tenancy context: %v", err)
+		g.recordSearchMetrics("error", startTime)
+		return nil, fmt.Errorf("failed to set tenancy context: %w", err)
+	}
 
 	rows, err := tx.QueryContext(ctx, sqlQuery, polygonWKT, limit)
 	if err != nil {
@@ -812,13 +971,29 @@ func (g *SensorGateway) executeBoundingBoxSearch(ctx context.Context, boundingBo
 		limit = 50
 	}
 
-	tx, err := g.db.BeginTx(ctx)
+	tx, err := g.db.BeginTx(ctx, nil)
 	if err != nil {
 		g.log.WithContext(ctx).Errorf("failed to begin transaction for BoundingBoxSearch: %v", err)
 		g.recordSearchMetrics("error", startTime)
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
+
+	// Set tenancy context for the transaction
+	tenancyID, err := tenancy.RequiredTenancyFromContext(ctx)
+	if err != nil {
+		_ = tx.Rollback()
+		g.log.WithContext(ctx).Errorf("tenancy required for database operations: %v", err)
+		g.recordSearchMetrics("error", startTime)
+		return nil, fmt.Errorf("tenancy required for database operations: %w", err)
+	}
+	_, err = tx.ExecContext(ctx, "SELECT set_tenancy_context($1)", tenancyID)
+	if err != nil {
+		_ = tx.Rollback()
+		g.log.WithContext(ctx).Errorf("failed to set tenancy context: %v", err)
+		g.recordSearchMetrics("error", startTime)
+		return nil, fmt.Errorf("failed to set tenancy context: %w", err)
+	}
 
 	rows, err := tx.QueryContext(ctx, sqlQuery,
 		boundingBox.Southwest.Longitude, boundingBox.Southwest.Latitude, // min_x, min_y
@@ -1114,13 +1289,29 @@ func (g *SensorGateway) FindNearestSensors(ctx context.Context, latitude, longit
 	maxResults = g.validateAndClampResults(maxResults)
 	sqlQuery, args := g.buildNearestSensorsQuery(latitude, longitude, maxResults, maxDistanceMeters)
 
-	tx, err := g.db.BeginTx(ctx)
+	tx, err := g.db.BeginTx(ctx, nil)
 	if err != nil {
 		g.log.WithContext(ctx).Errorf("failed to begin transaction for FindNearestSensors: %v", err)
 		g.recordSearchMetrics("error", startTime)
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
+
+	// Set tenancy context for the transaction
+	tenancyID, err := tenancy.RequiredTenancyFromContext(ctx)
+	if err != nil {
+		_ = tx.Rollback()
+		g.log.WithContext(ctx).Errorf("tenancy required for database operations: %v", err)
+		g.recordSearchMetrics("error", startTime)
+		return nil, fmt.Errorf("tenancy required for database operations: %w", err)
+	}
+	_, err = tx.ExecContext(ctx, "SELECT set_tenancy_context($1)", tenancyID)
+	if err != nil {
+		_ = tx.Rollback()
+		g.log.WithContext(ctx).Errorf("failed to set tenancy context: %v", err)
+		g.recordSearchMetrics("error", startTime)
+		return nil, fmt.Errorf("failed to set tenancy context: %w", err)
+	}
 
 	rows, err := tx.QueryContext(ctx, sqlQuery, args...)
 	if err != nil {

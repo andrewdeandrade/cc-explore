@@ -21,6 +21,7 @@ import (
 const (
 	unknownValue  = "unknown"
 	unknownMethod = "UNKNOWN"
+	grpcMethod    = "POST"
 )
 
 // MetricsMiddleware creates middleware for collecting HTTP and gRPC metrics
@@ -100,7 +101,7 @@ func (mm *MetricsMiddleware) extractGRPCInfo(info transport.Transporter) (string
 		endpoint = service + "." + methodName
 	}
 
-	return "POST", endpoint
+	return grpcMethod, endpoint
 }
 
 // recordServerMetrics records all server-side metrics
