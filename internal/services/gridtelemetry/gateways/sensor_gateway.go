@@ -454,6 +454,9 @@ func (g *SensorGateway) scanSensorFromDB(ctx context.Context, tx *sql.Tx, sensor
 	)
 
 	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, serviceerrors.ErrSensorNotFound
+		}
 		return nil, err
 	}
 
