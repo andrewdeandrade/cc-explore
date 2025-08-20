@@ -30,6 +30,95 @@ const (
 	dbSourceDebugPreviewLength = 60
 )
 
+// SQL query constants to avoid unnecessary string allocations
+const (
+	createSensorSQLQuery = `
+		INSERT INTO sensors (
+			id, name, description, type, status,
+			latitude, longitude, altitude,
+			created_at, updated_at, last_seen,
+			metadata, battery_level, firmware_version, owner_id
+		) VALUES (
+			$1, $2, $3, $4, $5,
+			$6, $7, $8,
+			$9, $10, $11,
+			$12, $13, $14, $15
+		) RETURNING created_at, updated_at, last_seen, version
+	`
+
+	scanSensorFromDBSQLQuery = `
+		SELECT id, name, description, type, status,
+			   latitude, longitude, altitude,
+			   created_at, updated_at, last_seen,
+			   metadata, battery_level, firmware_version, owner_id, version
+		FROM sensors
+		WHERE id = $1 AND deleted_at IS NULL
+	`
+
+	deleteSensorSQLQuery = `
+		UPDATE sensors
+		SET deleted_at = $1, updated_at = $1
+		WHERE id = $2 AND deleted_at IS NULL
+	`
+
+	listSensorsSQLQuery = `
+		SELECT id, name, description, type, status,
+			   latitude, longitude, altitude,
+			   created_at, updated_at, last_seen,
+			   metadata, battery_level, firmware_version, owner_id
+		FROM sensors
+		WHERE deleted_at IS NULL
+		ORDER BY created_at DESC
+		LIMIT $1
+	`
+
+	executeRadiusSearchSQLQuery = `
+		SELECT id, name, description, type, status,
+			   latitude, longitude, altitude,
+			   created_at, updated_at, last_seen,
+			   metadata, battery_level, firmware_version, owner_id, tenancy,
+			   ST_Distance(location::geography, ST_MakePoint($1, $2)::geography) as distance_meters
+		FROM sensors
+		WHERE deleted_at IS NULL
+		  AND ST_DWithin(location::geography, ST_MakePoint($1, $2)::geography, $3)
+		ORDER BY location <-> ST_MakePoint($1, $2)
+		LIMIT $4
+	`
+
+	executePolygonSearchSQLQuery = `
+		SELECT id, name, description, type, status,
+			   latitude, longitude, altitude,
+			   created_at, updated_at, last_seen,
+			   metadata, battery_level, firmware_version, owner_id, tenancy
+		FROM sensors
+		WHERE deleted_at IS NULL
+		  AND ST_Contains(ST_GeomFromText($1, 4326), location)
+		ORDER BY created_at DESC
+		LIMIT $2
+	`
+
+	executeBoundingBoxSearchSQLQuery = `
+		SELECT id, name, description, type, status,
+			   latitude, longitude, altitude,
+			   created_at, updated_at, last_seen,
+			   metadata, battery_level, firmware_version, owner_id, tenancy
+		FROM sensors
+		WHERE deleted_at IS NULL
+		  AND location && ST_MakeEnvelope($1, $2, $3, $4, 4326)
+		ORDER BY created_at DESC
+		LIMIT $5
+	`
+
+	buildNearestSensorsBaseSQLQuery = `
+		SELECT id, name, description, type, status,
+			   latitude, longitude, altitude,
+			   created_at, updated_at, last_seen,
+			   metadata, battery_level, firmware_version, owner_id, tenancy,
+			   ST_Distance(location::geography, ST_MakePoint($1, $2)::geography) as distance_meters
+		FROM sensors
+		WHERE deleted_at IS NULL`
+)
+
 // Config represents the configuration for the sensor gateway
 type Config struct {
 	Database struct {
@@ -304,19 +393,7 @@ func (g *SensorGateway) CreateSensor(ctx context.Context, sensor *sensorentity.S
 	// Generate UUIDv7
 	sensor.ID = uuid.NewString()
 
-	query := `
-		INSERT INTO sensors (
-			id, name, description, type, status,
-			latitude, longitude, altitude,
-			created_at, updated_at, last_seen,
-			metadata, battery_level, firmware_version, owner_id
-		) VALUES (
-			$1, $2, $3, $4, $5,
-			$6, $7, $8,
-			$9, $10, $11,
-			$12, $13, $14, $15
-		) RETURNING created_at, updated_at, last_seen, version
-	`
+	query := createSensorSQLQuery
 
 	metadataJSON := g.marshalMetadata(sensor.Metadata)
 
@@ -430,14 +507,7 @@ func (g *SensorGateway) setupTenancyTransaction(ctx context.Context, startTime t
 
 // scanSensorFromDB scans sensor data from database
 func (g *SensorGateway) scanSensorFromDB(ctx context.Context, tx *sql.Tx, sensorID string) (*sensorentity.Sensor, error) {
-	query := `
-		SELECT id, name, description, type, status,
-			   latitude, longitude, altitude,
-			   created_at, updated_at, last_seen,
-			   metadata, battery_level, firmware_version, owner_id, version
-		FROM sensors
-		WHERE id = $1 AND deleted_at IS NULL
-	`
+	query := scanSensorFromDBSQLQuery
 
 	sensor := &sensorentity.Sensor{Location: &sensorentity.Coordinates{}}
 	var metadataJSON string
@@ -645,11 +715,7 @@ func executeUpdate(ctx context.Context, db *sql.DB, logger *log.Helper, query st
 
 // DeleteSensor marks a sensor as deleted
 func (g *SensorGateway) DeleteSensor(ctx context.Context, id string) error {
-	query := `
-		UPDATE sensors
-		SET deleted_at = $1, updated_at = $1
-		WHERE id = $2 AND deleted_at IS NULL
-	`
+	query := deleteSensorSQLQuery
 
 	// Begin a transaction to set tenancy context
 	tx, err := g.db.BeginTx(ctx, nil)
@@ -697,16 +763,7 @@ func (g *SensorGateway) DeleteSensor(ctx context.Context, id string) error {
 func (g *SensorGateway) ListSensors(ctx context.Context, filters *sensorentity.SensorFilters) (*sensorentity.SensorListResult, error) {
 	// This is a simplified implementation
 	// In a real implementation, you would build the query dynamically based on filters
-	query := `
-		SELECT id, name, description, type, status,
-			   latitude, longitude, altitude,
-			   created_at, updated_at, last_seen,
-			   metadata, battery_level, firmware_version, owner_id
-		FROM sensors
-		WHERE deleted_at IS NULL
-		ORDER BY created_at DESC
-		LIMIT $1
-	`
+	query := listSensorsSQLQuery
 
 	limit := filters.PageSize
 	if limit <= 0 {
@@ -785,18 +842,7 @@ func (g *SensorGateway) SearchSensors(ctx context.Context, query *sensorentity.S
 // executeRadiusSearch performs radius-based search using PostGIS ST_DWithin and R-tree index
 func (g *SensorGateway) executeRadiusSearch(ctx context.Context, radiusSearch *sensorentity.RadiusSearch, filters *sensorentity.SensorFilters, startTime time.Time) (*sensorentity.SensorListResult, error) {
 	// Use PostGIS geography for accurate spherical distance calculations
-	sqlQuery := `
-		SELECT id, name, description, type, status,
-			   latitude, longitude, altitude,
-			   created_at, updated_at, last_seen,
-			   metadata, battery_level, firmware_version, owner_id, tenancy,
-			   ST_Distance(location::geography, ST_MakePoint($1, $2)::geography) as distance_meters
-		FROM sensors
-		WHERE deleted_at IS NULL
-		  AND ST_DWithin(location::geography, ST_MakePoint($1, $2)::geography, $3)
-		ORDER BY location <-> ST_MakePoint($1, $2)
-		LIMIT $4
-	`
+	sqlQuery := executeRadiusSearchSQLQuery
 
 	limit := filters.PageSize
 	if limit <= 0 {
@@ -877,17 +923,7 @@ func (g *SensorGateway) executePolygonSearch(ctx context.Context, polygonSearch 
 		return nil, err
 	}
 
-	sqlQuery := `
-		SELECT id, name, description, type, status,
-			   latitude, longitude, altitude,
-			   created_at, updated_at, last_seen,
-			   metadata, battery_level, firmware_version, owner_id, tenancy
-		FROM sensors
-		WHERE deleted_at IS NULL
-		  AND ST_Contains(ST_GeomFromText($1, 4326), location)
-		ORDER BY created_at DESC
-		LIMIT $2
-	`
+	sqlQuery := executePolygonSearchSQLQuery
 
 	limit := filters.PageSize
 	if limit <= 0 {
@@ -957,17 +993,7 @@ func (g *SensorGateway) executePolygonSearch(ctx context.Context, polygonSearch 
 // executeBoundingBoxSearch performs bounding box search using PostGIS ST_MakeEnvelope and R-tree index
 func (g *SensorGateway) executeBoundingBoxSearch(ctx context.Context, boundingBox *sensorentity.BoundingBox, filters *sensorentity.SensorFilters, startTime time.Time) (*sensorentity.SensorListResult, error) {
 	// Use PostGIS ST_MakeEnvelope for proper bounding box queries with R-tree index
-	sqlQuery := `
-		SELECT id, name, description, type, status,
-			   latitude, longitude, altitude,
-			   created_at, updated_at, last_seen,
-			   metadata, battery_level, firmware_version, owner_id, tenancy
-		FROM sensors
-		WHERE deleted_at IS NULL
-		  AND location && ST_MakeEnvelope($1, $2, $3, $4, 4326)
-		ORDER BY created_at DESC
-		LIMIT $5
-	`
+	sqlQuery := executeBoundingBoxSearchSQLQuery
 
 	limit := filters.PageSize
 	if limit <= 0 {
@@ -1195,14 +1221,7 @@ func (g *SensorGateway) validateAndClampResults(maxResults int32) int32 {
 
 // buildNearestSensorsQuery builds SQL query and arguments for nearest sensors search
 func (g *SensorGateway) buildNearestSensorsQuery(latitude, longitude float64, maxResults int32, maxDistanceMeters *float64) (string, []any) {
-	baseQuery := `
-		SELECT id, name, description, type, status,
-			   latitude, longitude, altitude,
-			   created_at, updated_at, last_seen,
-			   metadata, battery_level, firmware_version, owner_id, tenancy,
-			   ST_Distance(location::geography, ST_MakePoint($1, $2)::geography) as distance_meters
-		FROM sensors
-		WHERE deleted_at IS NULL`
+	baseQuery := buildNearestSensorsBaseSQLQuery
 
 	if maxDistanceMeters != nil && *maxDistanceMeters > 0 {
 		// With distance limit - use ST_DWithin for filtering + distance ordering
