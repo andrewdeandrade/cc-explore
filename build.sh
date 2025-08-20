@@ -79,6 +79,7 @@ show_help() {
     echo ""
     echo "Available commands:"
     echo "  help              Display this help message"
+    echo "  doctor            Complete dependency health check and project status"
     echo "  check-env         Check development environment setup"
     echo "  deps              Update dependencies from go.mod"
     echo "  generate          Generate protobuf files and BUILD files"
@@ -143,6 +144,200 @@ check_environment() {
     else
         print_error "Environment check script not found"
         exit 1
+    fi
+}
+
+# Complete dependency health check and project status
+doctor() {
+    echo -e "${BLUE}========================================${NC}"
+    echo -e "${BLUE}GridTelemetry Health Check${NC}"
+    echo -e "${BLUE}========================================${NC}"
+    echo
+
+    local errors=0
+    local warnings=0
+
+    print_status "Checking essential system dependencies..."
+
+    # Check essential commands
+    for cmd in git curl wget jq; do
+        if command -v "$cmd" >/dev/null 2>&1; then
+            echo "✅ $cmd: $(command -v "$cmd")"
+        else
+            echo "❌ $cmd: not found"
+            ((errors++))
+        fi
+    done
+
+    # Check Docker specifically
+    if command -v docker >/dev/null 2>&1; then
+        if docker info >/dev/null 2>&1; then
+            echo "✅ docker: $(command -v docker) (daemon running)"
+        else
+            echo "⚠️  docker: $(command -v docker) (daemon not running)"
+            ((warnings++))
+        fi
+    else
+        echo "❌ docker: not found"
+        ((errors++))
+    fi
+
+    # Check Docker Compose
+    if docker compose version >/dev/null 2>&1; then
+        echo "✅ docker-compose: plugin available"
+    elif command -v docker-compose >/dev/null 2>&1; then
+        echo "✅ docker-compose: $(command -v docker-compose)"
+    else
+        echo "❌ docker-compose: not found"
+        ((errors++))
+    fi
+
+    # Check Go
+    if command -v go >/dev/null 2>&1; then
+        go_version=$(go version | grep -oE 'go[0-9]+\.[0-9]+(\.[0-9]+)?')
+        echo "✅ go: $go_version at $(command -v go)"
+
+        # Check Go module state
+        if [[ -f "go.mod" ]]; then
+            echo "✅ go.mod: present"
+            if go mod verify >/dev/null 2>&1; then
+                echo "✅ go modules: verified"
+            else
+                echo "⚠️  go modules: verification failed"
+                ((warnings++))
+            fi
+        else
+            echo "❌ go.mod: not found"
+            ((errors++))
+        fi
+    else
+        echo "❌ go: not found"
+        ((errors++))
+    fi
+
+    # Check Bazel
+    if command -v bazel >/dev/null 2>&1; then
+        bazel_version=$(bazel version 2>/dev/null | grep "Build label" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
+        if [[ -n "$bazel_version" ]]; then
+            echo "✅ bazel: $bazel_version at $(command -v bazel)"
+        else
+            echo "⚠️  bazel: $(command -v bazel) (version detection failed)"
+            ((warnings++))
+        fi
+
+        # Check Bazel module configuration
+        if [[ -f "MODULE.bazel" ]]; then
+            echo "✅ MODULE.bazel: present (Bzlmod enabled)"
+        else
+            echo "⚠️  MODULE.bazel: not found"
+            ((warnings++))
+        fi
+    else
+        echo "❌ bazel: not found"
+        ((errors++))
+    fi
+
+    echo
+    print_status "Checking project-specific tools..."
+
+    # Check tools directory
+    if [[ -d "tools" ]]; then
+        echo "✅ tools/: directory exists"
+
+        # Check ensure-tools script
+        if [[ -f "tools/ensure-tools.sh" ]]; then
+            echo "✅ tools/ensure-tools.sh: present"
+            # Run tool check
+            if "$TOOLS_DIR/ensure-tools.sh" --check-only | grep -q "✗"; then
+                echo "⚠️  Some project tools are missing (run: ./tools/install-tools.sh)"
+                ((warnings++))
+            else
+                echo "✅ project tools: all available"
+            fi
+        else
+            echo "⚠️  tools/ensure-tools.sh: not found"
+            ((warnings++))
+        fi
+    else
+        echo "❌ tools/: directory not found"
+        ((errors++))
+    fi
+
+    echo
+    print_status "Testing project build..."
+
+    # Test basic build
+    if bazel build //:build >/dev/null 2>&1; then
+        echo "✅ project build: successful"
+    else
+        echo "❌ project build: failed"
+        ((errors++))
+    fi
+
+    # Test unit tests
+    print_status "Testing unit tests..."
+    if bazel test //... --test_tag_filters=-integration,-e2e --test_timeout=60 --norun_validations >/dev/null 2>&1; then
+        echo "✅ unit tests: passing"
+    else
+        echo "❌ unit tests: failing"
+        ((errors++))
+    fi
+
+    echo
+    print_status "Checking Docker Compose services..."
+
+    # Check if services are running
+    if command -v docker-compose >/dev/null 2>&1 || docker compose version >/dev/null 2>&1; then
+        if [[ -f "docker/docker-compose.yaml" ]]; then
+            echo "✅ docker-compose.yaml: present"
+
+            # Check if any services are running
+            if docker compose -f docker/docker-compose.yaml ps --quiet 2>/dev/null | grep -q .; then
+                running_services=$(docker compose -f docker/docker-compose.yaml ps --services --filter status=running 2>/dev/null | wc -l)
+                echo "ℹ️  docker services: $running_services running"
+            else
+                echo "ℹ️  docker services: none running (use: ./build.sh docker-up)"
+            fi
+        else
+            echo "⚠️  docker-compose.yaml: not found"
+            ((warnings++))
+        fi
+    fi
+
+    echo
+    print_status "Setup recommendations..."
+
+    if [[ $errors -gt 0 ]] || [[ $warnings -gt 0 ]]; then
+        if [[ $errors -gt 0 ]]; then
+            print_error "Found $errors critical issues"
+            echo
+            echo "🚀 Quick fix: Run the automated setup script:"
+            echo "   ./scripts/setup-dev-environment.sh"
+            echo
+        fi
+
+        if [[ $warnings -gt 0 ]]; then
+            print_warning "Found $warnings warnings"
+            echo
+        fi
+
+        echo "📋 Manual setup options:"
+        echo "   • Install tools: ./tools/install-tools.sh"
+        echo "   • Start services: ./build.sh docker-up"
+        echo "   • Run tests: ./build.sh test"
+        echo
+        return 1
+    else
+        echo
+        print_success "🎉 All dependencies are healthy!"
+        echo
+        echo "🚀 Ready for development:"
+        echo "   • Build: ./build.sh build"
+        echo "   • Test: ./build.sh test"
+        echo "   • Start services: ./build.sh docker-up"
+        echo "   • Full validation: ./build.sh build-all"
+        echo
+        return 0
     fi
 }
 
@@ -1424,6 +1619,9 @@ case "${1:-help}" in
         ;;
     check-env)
         check_environment
+        ;;
+    doctor)
+        doctor
         ;;
     deps)
         update_deps

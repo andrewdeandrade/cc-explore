@@ -6,9 +6,29 @@ A secure, scalable multi-service architecture for GPS sensor management built wi
 
 ### New Developer Setup
 
-**Recommended**: Use our Claude Code setup prompt for personalized, interactive environment setup:
+**🚀 Automated Setup (Recommended)**: One-command setup for all dependencies:
 
-=I **[Developer Setup Guide](docs/DEVELOPER_SETUP.md)** - Complete setup instructions with Claude Code prompt
+```bash
+# Clone repository
+git clone <repository-url>
+cd gridtelemetry
+
+# Run automated setup (installs all dependencies)
+./scripts/setup-dev-environment.sh
+
+# Verify installation
+./build.sh test
+```
+
+**📋 Manual Setup**: Use our Claude Code setup prompt for personalized guidance:
+
+ **[Developer Setup Guide](docs/DEVELOPER_SETUP.md)** - Step-by-step manual setup instructions
+
+**🏥 Health Check**: Verify your development environment:
+
+```bash
+./build.sh doctor  # Check all dependencies and project health
+```
 
 ### Already Have Dependencies?
 
@@ -340,6 +360,22 @@ Three-tier error system:
 - **Business Errors**: Domain logic (sensor not found, permission denied)
 
 ## =' Tools & Dependencies
+
+### Automated Installation
+
+The `./scripts/setup-dev-environment.sh` script automatically installs all required dependencies:
+
+**Supported Platforms:**
+- **Debian/Ubuntu**: apt-get based installation
+- **RHEL/CentOS/Fedora**: yum/dnf based installation
+- **macOS**: Homebrew based installation
+
+**What it installs:**
+- System build tools (curl, wget, gnupg, build-essential)
+- Docker and Docker Compose
+- Go 1.24.6 (latest stable)
+- Bazel (via Bazelisk for automatic version management)
+- All project-specific Go tools
 
 ### Required Tools
 
