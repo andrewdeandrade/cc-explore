@@ -1,4 +1,6 @@
-package middleware
+// Package tenancy provides tenancy validation middleware for GridTelemetry services.
+// It ensures all requests have valid tenancy context for multi-tenant operation.
+package tenancy
 
 import (
 	"context"

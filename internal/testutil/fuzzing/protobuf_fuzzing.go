@@ -23,7 +23,7 @@ func safeIntToInt32(value int) int32 {
 // FuzzSensorName generates a valid random sensor name using animal names
 func FuzzSensorName() string {
 	animal := AnimalNames[fuzzRand.Intn(len(AnimalNames))]
-	suffix := fuzzRand.Intn(1000)
+	suffix := fuzzRand.Intn(10000000000) // 10-digit number to reduce collisions
 	return fmt.Sprintf("%s_%d", animal, suffix)
 }
 

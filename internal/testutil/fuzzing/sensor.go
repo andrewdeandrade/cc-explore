@@ -70,7 +70,7 @@ const (
 // FuzzValidSensorName generates a valid random sensor name
 func FuzzValidSensorName() string {
 	animal := AnimalNames[sensorRand.Intn(len(AnimalNames))]
-	suffix := sensorRand.Intn(1000)
+	suffix := sensorRand.Intn(10000000000) // 10-digit number to reduce collisions
 	return fmt.Sprintf("%s-%d", animal, suffix)
 }
 

@@ -1,6 +1,6 @@
-// Package middleware provides common middleware implementations for GridTelemetry services.
-// It includes metrics collection middleware for HTTP and gRPC transport layers.
-package middleware
+// Package metrics provides metrics collection middleware for GridTelemetry services.
+// It includes middleware for HTTP and gRPC transport layers.
+package metrics
 
 import (
 	"context"

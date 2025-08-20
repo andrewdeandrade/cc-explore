@@ -1,33 +1,25 @@
 load("@rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
-    name = "middleware",
-    srcs = [
-        "metrics.go",
-        "tenancy_middleware.go",
-    ],
-    importpath = "github.com/andrewdeandrade/gridtelemetry/internal/common/middleware",
+    name = "tenancy",
+    srcs = ["tenancy.go"],
+    importpath = "github.com/andrewdeandrade/gridtelemetry/internal/common/kratos/middleware/tenancy",
     visibility = ["//visibility:public"],
     deps = [
-        "//internal/common/metrics",
         "//internal/common/tenancy",
-        "//internal/services/gridtelemetry/errors",
         "@com_github_go_kratos_kratos_v2//errors",
         "@com_github_go_kratos_kratos_v2//log",
         "@com_github_go_kratos_kratos_v2//middleware",
         "@com_github_go_kratos_kratos_v2//transport",
-        "@com_github_go_kratos_kratos_v2//transport/http",
     ],
 )
 
 go_test(
-    name = "middleware_test",
-    srcs = ["middleware_test.go"],
-    embed = [":middleware"],
+    name = "tenancy_test",
+    srcs = ["tenancy_test.go"],
+    embed = [":tenancy"],
     deps = [
-        "//internal/common/metrics",
         "//internal/common/tenancy",
-        "//internal/services/gridtelemetry/errors",
         "@com_github_go_kratos_kratos_v2//errors",
         "@com_github_go_kratos_kratos_v2//log",
         "@com_github_go_kratos_kratos_v2//transport",

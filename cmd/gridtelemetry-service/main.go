@@ -18,9 +18,10 @@ import (
 	"github.com/jonboulle/clockwork"
 	"go.uber.org/zap"
 
+	metricsMiddleware "github.com/andrewdeandrade/gridtelemetry/internal/common/kratos/middleware/metrics"
+	tenancyMiddleware "github.com/andrewdeandrade/gridtelemetry/internal/common/kratos/middleware/tenancy"
 	"github.com/andrewdeandrade/gridtelemetry/internal/common/logger"
 	"github.com/andrewdeandrade/gridtelemetry/internal/common/metrics"
-	"github.com/andrewdeandrade/gridtelemetry/internal/common/middleware"
 	sensorcontroller "github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/controllers/sensor"
 	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/gateways"
 	"github.com/andrewdeandrade/gridtelemetry/internal/services/gridtelemetry/handlers"
@@ -184,7 +185,7 @@ func setupLoggers() (*zap.Logger, log.Logger, error) {
 }
 
 // initializeInfrastructure sets up clock, metrics, and middleware
-func initializeInfrastructure(prodLogger *zap.Logger, kratosLogger log.Logger) (clockwork.Clock, metrics.Metrics, *middleware.MetricsMiddleware, error) {
+func initializeInfrastructure(prodLogger *zap.Logger, kratosLogger log.Logger) (clockwork.Clock, metrics.Metrics, *metricsMiddleware.MetricsMiddleware, error) {
 	clock := clockwork.NewRealClock()
 	prodLogger.Info("Clock initialized successfully")
 
@@ -198,9 +199,9 @@ func initializeInfrastructure(prodLogger *zap.Logger, kratosLogger log.Logger) (
 	}
 	prodLogger.Info("Metrics initialized successfully")
 
-	metricsMiddleware := middleware.NewMetricsMiddleware(metricsCollector, kratosLogger)
+	metricsMiddlewareInstance := metricsMiddleware.NewMetricsMiddleware(metricsCollector, kratosLogger)
 
-	return clock, metricsCollector, metricsMiddleware, nil
+	return clock, metricsCollector, metricsMiddlewareInstance, nil
 }
 
 // createMetricsConfig creates metrics configuration from loaded config
@@ -264,17 +265,17 @@ func initializeServices(sensorGateway sensorcontroller.SensorGateway, clock cloc
 }
 
 // initializeServers sets up gRPC and HTTP servers
-func initializeServers(metricsMiddleware *middleware.MetricsMiddleware, prodLogger *zap.Logger, kratosLogger log.Logger) (*grpc.Server, *http.Server) {
+func initializeServers(metricsMiddlewareInstance *metricsMiddleware.MetricsMiddleware, prodLogger *zap.Logger, kratosLogger log.Logger) (*grpc.Server, *http.Server) {
 	// Create tenancy middleware for request isolation
-	tenancyMiddleware := middleware.TenancyMiddleware(kratosLogger)
+	tenancyMiddlewareInstance := tenancyMiddleware.TenancyMiddleware(kratosLogger)
 
 	grpcServer := grpc.NewServer(
 		grpc.Address(conf.Server.GRPC.Addr),
 		grpc.Middleware(
 			recovery.Recovery(),
-			tenancyMiddleware, // Add tenancy middleware early in the chain
+			tenancyMiddlewareInstance, // Add tenancy middleware early in the chain
 			tracing.Server(),
-			metricsMiddleware.Server(),
+			metricsMiddlewareInstance.Server(),
 		),
 	)
 	prodLogger.Info("gRPC server initialized with tenancy middleware", zap.String("address", conf.Server.GRPC.Addr))
@@ -288,7 +289,7 @@ func initializeServers(metricsMiddleware *middleware.MetricsMiddleware, prodLogg
 	}
 
 	// Create tenancy HTTP filter for business logic endpoints
-	tenancyHTTPFilter := middleware.TenancyHTTPFilter(kratosLogger)
+	tenancyHTTPFilter := tenancyMiddleware.TenancyHTTPFilter(kratosLogger)
 
 	httpServer := http.NewServer(
 		http.Address(conf.Server.HTTP.Addr),
@@ -296,7 +297,7 @@ func initializeServers(metricsMiddleware *middleware.MetricsMiddleware, prodLogg
 		http.Middleware(
 			recovery.Recovery(),
 			tracing.Server(),
-			metricsMiddleware.Server(),
+			metricsMiddlewareInstance.Server(),
 		),
 	)
 	prodLogger.Info("HTTP server initialized with tenancy HTTP filter", zap.String("address", conf.Server.HTTP.Addr))

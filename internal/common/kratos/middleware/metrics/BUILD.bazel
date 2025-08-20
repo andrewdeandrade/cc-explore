@@ -1,0 +1,31 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "metrics",
+    srcs = ["metrics.go"],
+    importpath = "github.com/andrewdeandrade/gridtelemetry/internal/common/kratos/middleware/metrics",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//internal/common/metrics",
+        "//internal/services/gridtelemetry/errors",
+        "@com_github_go_kratos_kratos_v2//errors",
+        "@com_github_go_kratos_kratos_v2//log",
+        "@com_github_go_kratos_kratos_v2//middleware",
+        "@com_github_go_kratos_kratos_v2//transport",
+        "@com_github_go_kratos_kratos_v2//transport/http",
+    ],
+)
+
+go_test(
+    name = "metrics_test",
+    srcs = ["metrics_test.go"],
+    embed = [":metrics"],
+    deps = [
+        "//internal/common/metrics",
+        "//internal/services/gridtelemetry/errors",
+        "@com_github_go_kratos_kratos_v2//errors",
+        "@com_github_go_kratos_kratos_v2//log",
+        "@com_github_go_kratos_kratos_v2//transport",
+        "@com_github_stretchr_testify//assert",
+    ],
+)

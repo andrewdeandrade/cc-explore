@@ -22,6 +22,7 @@ type FakeSensorState struct {
 	location           *pb.Coordinates
 	tags               []string
 	uuid               string
+	version            int64 // Track version for optimistic locking
 	registered         bool
 	registrationMethod string // "http", "grpc", or ""
 	lastUpdate         time.Time
@@ -34,6 +35,7 @@ func NewFakeSensorState(name string, location *pb.Coordinates, tags []string) *F
 		name:          name,
 		location:      &pb.Coordinates{Latitude: location.Latitude, Longitude: location.Longitude, Altitude: location.Altitude},
 		tags:          append([]string{}, tags...),
+		version:       0, // Start with version 0, will be set by server after registration
 		registered:    false,
 		lastUpdate:    time.Now(),
 		updateHistory: []StateUpdate{},
@@ -160,4 +162,18 @@ func (s *FakeSensorState) GetUpdateHistory() []StateUpdate {
 	s.mutex.RLock()
 	defer s.mutex.RUnlock()
 	return append([]StateUpdate{}, s.updateHistory...)
+}
+
+// GetVersion returns the current version for optimistic locking
+func (s *FakeSensorState) GetVersion() int64 {
+	s.mutex.RLock()
+	defer s.mutex.RUnlock()
+	return s.version
+}
+
+// SetVersion updates the version after successful server operations
+func (s *FakeSensorState) SetVersion(version int64) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	s.version = version
 }

@@ -90,10 +90,12 @@ func (s *FakeSensor) SelfRegister(ctx context.Context) error {
 	// Update internal state with UUID from server
 	s.state.SetUUID(resp.UUID)
 	s.state.SetRegistrationMethod("http")
+	s.state.SetVersion(resp.Version) // Set initial version from server response
 
 	s.logger.Info("Sensor successfully self-registered",
 		zap.String("uuid", resp.UUID),
-		zap.String("server_name", resp.Name))
+		zap.String("server_name", resp.Name),
+		zap.Int64("version", resp.Version))
 
 	return nil
 }
@@ -138,7 +140,9 @@ func (s *FakeSensor) SelfRegisterGRPC(ctx context.Context) error {
 	return nil
 }
 
-// UpdateName simulates updating sensor name
+// UpdateName simulates updating sensor name with proper version synchronization
+//
+//nolint:gocognit // Acceptable complexity for E2E test client logic
 func (s *FakeSensor) UpdateName(ctx context.Context, newName string) error {
 	if !s.state.IsRegistered() {
 		return fmt.Errorf("sensor must be registered before updating")
@@ -148,11 +152,21 @@ func (s *FakeSensor) UpdateName(ctx context.Context, newName string) error {
 		zap.String("old_name", s.state.GetName()),
 		zap.String("new_name", newName))
 
-	// Get current sensor data to retrieve version for optimistic locking
-	currentSensor, err := s.client.GetSensorHTTP(ctx, s.state.GetUUID())
-	if err != nil {
-		s.logger.Error("Failed to get current sensor for version", zap.Error(err))
-		return fmt.Errorf("failed to get current sensor version: %w", err)
+	// Use local version first, fallback to server if needed
+	currentVersion := s.state.GetVersion()
+	var serverVersion int64
+
+	// If we don't have a version or suspect it might be stale, get from server
+	if currentVersion <= 0 {
+		currentSensor, err := s.client.GetSensorHTTP(ctx, s.state.GetUUID())
+		if err != nil {
+			s.logger.Error("Failed to get current sensor for version", zap.Error(err))
+			return fmt.Errorf("failed to get current sensor version: %w", err)
+		}
+		serverVersion = currentSensor.Version
+		s.state.SetVersion(serverVersion) // Update local version
+	} else {
+		serverVersion = currentVersion
 	}
 
 	req := HTTPSensorRequest{
@@ -162,21 +176,33 @@ func (s *FakeSensor) UpdateName(ctx context.Context, newName string) error {
 			Longitude: s.state.GetLocation().Longitude,
 		},
 		Tags:    s.state.GetTags(),
-		Version: currentSensor.Version, // Required for optimistic locking
+		Version: serverVersion, // Use the version we determined
 	}
 
 	resp, err := s.client.UpdateSensorHTTP(ctx, s.state.GetUUID(), req)
 	if err != nil {
 		s.logger.Error("Failed to update sensor name", zap.Error(err))
+
+		// If we got a concurrent modification error, refresh our version and don't retry
+		// Let the caller handle retry logic if needed
+		if ctx.Err() == nil { // Only refresh if context hasn't been canceled
+			if freshSensor, refreshErr := s.client.GetSensorHTTP(ctx, s.state.GetUUID()); refreshErr == nil {
+				s.state.SetVersion(freshSensor.Version)
+				s.logger.Info("Refreshed sensor version after conflict", zap.Int64("new_version", freshSensor.Version))
+			}
+		}
+
 		return fmt.Errorf("failed to update sensor name: %w", err)
 	}
 
-	// Update local state
+	// Update local state with new data
 	s.state.SetName(newName)
+	s.state.SetVersion(resp.Version) // Update version from successful response
 
 	s.logger.Info("Sensor name updated successfully",
 		zap.String("uuid", resp.UUID),
-		zap.String("new_name", resp.Name))
+		zap.String("new_name", resp.Name),
+		zap.Int64("new_version", resp.Version))
 
 	return nil
 }
@@ -350,9 +376,14 @@ func (s *FakeSensor) GetState() *FakeSensorState {
 func (s *FakeSensor) SimulateRealisticBehavior(ctx context.Context) error {
 	s.logger.Info("Starting realistic sensor behavior simulation")
 
-	// Step 1: Self-register
-	if err := s.SelfRegister(ctx); err != nil {
-		return fmt.Errorf("registration failed: %w", err)
+	// Step 1: Self-register only if not already registered
+	if !s.state.IsRegistered() {
+		if err := s.SelfRegister(ctx); err != nil {
+			return fmt.Errorf("registration failed: %w", err)
+		}
+	} else {
+		s.logger.Info("Sensor already registered, skipping self-registration",
+			zap.String("uuid", s.state.GetUUID()))
 	}
 
 	// Step 2: Wait a bit (simulating real-world delay)
