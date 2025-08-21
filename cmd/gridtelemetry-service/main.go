@@ -141,17 +141,9 @@ func initializeBootstrapLogger() (*zap.Logger, error) {
 
 // loadConfiguration loads and validates the application configuration
 func loadConfiguration(bootstrapLogger *zap.Logger) error {
-	configPath := flagconf
-	if configPath == "configs" {
-		// Default path when just "configs" is specified
-		configPath = "configs/config.yaml"
-	}
-
-	bootstrapLogger.Info("Loading configuration", zap.String("config_path", configPath))
-
 	configLoader := config.New(
 		config.WithSource(
-			file.NewSource(configPath),
+			file.NewSource("internal/services/gridtelemetry/config/config.yaml"),
 			env.NewSource(),
 		),
 	)
@@ -165,7 +157,7 @@ func loadConfiguration(bootstrapLogger *zap.Logger) error {
 		return fmt.Errorf("failed to scan configuration: %w", err)
 	}
 
-	bootstrapLogger.Info("Configuration loaded successfully")
+	bootstrapLogger.Info("Configuration loaded successfully", zap.String("config_path", flagconf))
 	return nil
 }
 
