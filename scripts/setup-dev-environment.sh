@@ -171,7 +171,7 @@ install_docker() {
         macos)
             print_info "Please install Docker Desktop for Mac from: https://docs.docker.com/desktop/install/mac-install/"
             print_info "After installation, start Docker Desktop and continue with this script."
-            read -p "Press Enter when Docker Desktop is running..."
+            read -rp "Press Enter when Docker Desktop is running..."
             ;;
     esac
 
@@ -206,7 +206,7 @@ install_go() {
 
             # Add to PATH if not already there
             if ! grep -q "/usr/local/go/bin" ~/.bashrc 2>/dev/null; then
-                echo 'export PATH=$PATH:/usr/local/go/bin' >> ~/.bashrc
+                echo 'export PATH="$PATH:/usr/local/go/bin"' >> ~/.bashrc
             fi
 
             # Export for current session

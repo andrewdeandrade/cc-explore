@@ -76,9 +76,7 @@ cd "$(dirname "$COMPOSE_FILE")"
 
 # Extract service ports and generate shell variables
 # Suppress docker-compose warnings by redirecting stderr for config command only
-COMPOSE_CONFIG=$(docker-compose config --format json 2>/dev/null)
-
-if [ $? -ne 0 ]; then
+if ! COMPOSE_CONFIG=$(docker-compose config --format json 2>/dev/null); then
     print_error "Failed to parse docker-compose configuration"
     exit 1
 fi

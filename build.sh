@@ -966,11 +966,14 @@ production_status() {
     # Check production services
     print_status "🚀 Production Services:"
     if docker network ls | grep -q "gridtelemetry-production"; then
-        local prod_containers=$(docker ps --filter "network=gridtelemetry-production" --format "table {{.Names}}\t{{.Status}}" | tail -n +2)
+        local prod_containers
+        prod_containers=$(docker ps --filter "network=gridtelemetry-production" --format "table {{.Names}}\t{{.Status}}" | tail -n +2)
         if [[ -n "$prod_containers" ]]; then
             echo "$prod_containers" | while read -r line; do
-                local name=$(echo "$line" | awk '{print $1}')
-                local status=$(echo "$line" | cut -d' ' -f2-)
+                local name
+                local status
+                name=$(echo "$line" | awk '{print $1}')
+                status=$(echo "$line" | cut -d' ' -f2-)
                 if echo "$status" | grep -q "Up"; then
                     print_success "   ✅ $name: $status"
                 else
@@ -989,11 +992,14 @@ production_status() {
     # Check management services
     print_status "📊 Management Services:"
     if docker network ls | grep -q "gridtelemetry-management"; then
-        local mgmt_containers=$(docker ps --filter "network=gridtelemetry-management" --format "table {{.Names}}\t{{.Status}}" | tail -n +2)
+        local mgmt_containers
+        mgmt_containers=$(docker ps --filter "network=gridtelemetry-management" --format "table {{.Names}}\t{{.Status}}" | tail -n +2)
         if [[ -n "$mgmt_containers" ]]; then
             echo "$mgmt_containers" | while read -r line; do
-                local name=$(echo "$line" | awk '{print $1}')
-                local status=$(echo "$line" | cut -d' ' -f2-)
+                local name
+                local status
+                name=$(echo "$line" | awk '{print $1}')
+                status=$(echo "$line" | cut -d' ' -f2-)
                 if echo "$status" | grep -q "Up"; then
                     print_success "   ✅ $name: $status"
                 else
@@ -1514,7 +1520,7 @@ run_performance_test() {
 
         # Wait for service to be ready
         print_status "Waiting for service to start..."
-        for i in {1..30}; do
+        for _ in {1..30}; do
             if curl -s -f "http://localhost:8000/health" > /dev/null; then
                 print_success "Service is ready"
                 break
@@ -1551,7 +1557,7 @@ run_custom_performance_test() {
 
         # Wait for service to be ready
         print_status "Waiting for service to start..."
-        for i in {1..30}; do
+        for _ in {1..30}; do
             if curl -s -f "http://localhost:8000/health" > /dev/null; then
                 print_success "Service is ready"
                 break
@@ -1576,7 +1582,8 @@ show_performance_results() {
     fi
 
     # List recent result files
-    local recent_results=($(find "$results_dir" -name "*_summary.json" -type f | sort -r | head -5))
+    local recent_results
+    mapfile -t recent_results < <(find "$results_dir" -name "*_summary.json" -type f | sort -r | head -5)
 
     if [[ ${#recent_results[@]} -eq 0 ]]; then
         print_warning "No performance test results found"
@@ -1588,17 +1595,22 @@ show_performance_results() {
     echo
 
     for result_file in "${recent_results[@]}"; do
-        local basename=$(basename "$result_file" _summary.json)
+        local basename
+        basename=$(basename "$result_file" _summary.json)
         local timestamp="${basename%%_*}"
         local scenario="${basename##*_}"
 
         print_status "📊 $scenario test from $timestamp"
 
         if command -v jq &> /dev/null; then
-            local total_reqs=$(jq -r '.metrics.http_reqs.total // 0' "$result_file")
-            local success_rate=$(jq -r '(.metrics.success_requests // 0) / ((.metrics.success_requests // 0) + (.metrics.error_requests // 0)) * 100' "$result_file")
-            local avg_time=$(jq -r '.metrics.http_req_duration.avg // 0' "$result_file")
-            local p95_time=$(jq -r '.metrics.http_req_duration.p95 // 0' "$result_file")
+            local total_reqs
+            local success_rate
+            local avg_time
+            local p95_time
+            total_reqs=$(jq -r '.metrics.http_reqs.total // 0' "$result_file")
+            success_rate=$(jq -r '(.metrics.success_requests // 0) / ((.metrics.success_requests // 0) + (.metrics.error_requests // 0)) * 100' "$result_file")
+            avg_time=$(jq -r '.metrics.http_req_duration.avg // 0' "$result_file")
+            p95_time=$(jq -r '.metrics.http_req_duration.p95 // 0' "$result_file")
 
             printf "   Total Requests: %s\n" "$total_reqs"
             printf "   Success Rate: %.1f%%\n" "$success_rate"

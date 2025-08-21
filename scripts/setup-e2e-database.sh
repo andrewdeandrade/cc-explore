@@ -78,7 +78,7 @@ setup_clean_database() {
 
     # Clean existing test data, but preserve schema (which is created by init scripts)
     # Use production tenancy for E2E setup to access all test tenancy data
-    PGPASSWORD="$DB_PASSWORD" "$PSQL_CMD" -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" << 'EOF'
+    if PGPASSWORD="$DB_PASSWORD" "$PSQL_CMD" -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" << 'EOF'; then
 -- Set production tenancy to access all test data for cleanup
 SELECT set_tenancy_context('production');
 
@@ -90,8 +90,6 @@ DELETE FROM sensors WHERE tenancy LIKE 'testing/%';
 SELECT COUNT(*) as table_count FROM information_schema.tables
 WHERE table_schema = 'public' AND table_name = 'sensors';
 EOF
-
-    if [ $? -eq 0 ]; then
         print_success "Database cleaned successfully"
     else
         print_error "Failed to clean database"
@@ -115,7 +113,7 @@ verify_setup() {
     print_status "Verifying database setup..."
 
     # Verify database schema and RLS are working
-    PGPASSWORD="$DB_PASSWORD" "$PSQL_CMD" -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" << 'EOF'
+    if PGPASSWORD="$DB_PASSWORD" "$PSQL_CMD" -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" << 'EOF'; then
 -- Set production tenancy to verify RLS is working
 SELECT set_tenancy_context('production');
 
@@ -145,8 +143,6 @@ SELECT COUNT(*) as verification_sensors FROM sensors WHERE name = 'RLS_Test_Sens
 -- Clean up the verification sensor
 DELETE FROM sensors WHERE name = 'RLS_Test_Sensor';
 EOF
-
-    if [ $? -eq 0 ]; then
         print_success "Database setup verified - tenancy system operational"
         return 0
     else

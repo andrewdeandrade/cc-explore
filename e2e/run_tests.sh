@@ -235,17 +235,21 @@ run_test_suite() {
     fi
 
     if [ ${#bazel_args[@]} -gt 0 ]; then
-        bazel test "$bazel_target" "${bazel_args[@]}"
+        if bazel test "$bazel_target" "${bazel_args[@]}"; then
+            print_success "$test_name tests passed"
+            return 0
+        else
+            print_error "$test_name tests failed"
+            return 1
+        fi
     else
-        bazel test "$bazel_target"
-    fi
-
-    if [ $? -eq 0 ]; then
-        print_success "$test_name tests passed"
-        return 0
-    else
-        print_error "$test_name tests failed"
-        return 1
+        if bazel test "$bazel_target"; then
+            print_success "$test_name tests passed"
+            return 0
+        else
+            print_error "$test_name tests failed"
+            return 1
+        fi
     fi
 }
 
@@ -400,14 +404,12 @@ show_kafka_logs() {
 
     # Process each log line
     local line_count=0
-    $kafka_cmd 2>/dev/null | while IFS= read -r log_line; do
+    if ! $kafka_cmd 2>/dev/null | while IFS= read -r log_line; do
         if should_include_log "$log_line"; then
             format_log_entry "$log_line"
             line_count=$((line_count + 1))
         fi
-    done
-
-    if [ $? -ne 0 ]; then
+    done; then
         print_error "Failed to consume logs from Kafka. Check if topic '$LOG_TOPIC' exists."
         return 1
     fi
@@ -437,13 +439,11 @@ follow_kafka_logs() {
     trap 'print_status "Stopping log follow..."; exit 0' INT TERM
 
     # Process each log line in real-time
-    $kafka_cmd 2>/dev/null | while IFS= read -r log_line; do
+    if ! $kafka_cmd 2>/dev/null | while IFS= read -r log_line; do
         if should_include_log "$log_line"; then
             format_log_entry "$log_line"
         fi
-    done
-
-    if [ $? -ne 0 ]; then
+    done; then
         print_error "Failed to follow logs from Kafka. Check if topic '$LOG_TOPIC' exists."
         return 1
     fi

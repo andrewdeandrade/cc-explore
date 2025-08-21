@@ -86,7 +86,8 @@ exec_sql_command() {
 
 # Get sensor count
 get_sensor_count() {
-    local count=$(docker exec -e PGPASSWORD="$DB_PASSWORD" "$DB_CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" -t -c "SELECT COUNT(*) FROM sensors;" | tr -d ' ')
+    local count
+    count=$(docker exec -e PGPASSWORD="$DB_PASSWORD" "$DB_CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" -t -c "SELECT COUNT(*) FROM sensors;" | tr -d ' ')
     echo "$count"
 }
 

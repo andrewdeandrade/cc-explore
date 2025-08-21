@@ -120,9 +120,7 @@ export_dashboard() {
 # Function to export all GridTelemetry dashboards
 export_all_dashboards() {
     local dashboards_json
-    dashboards_json=$(get_dashboard_list)
-
-    if [ $? -ne 0 ]; then
+    if ! dashboards_json=$(get_dashboard_list); then
         return 1
     fi
 
@@ -172,9 +170,7 @@ export_all_dashboards() {
 # Function to list dashboards available for export
 list_exportable_dashboards() {
     local dashboards_json
-    dashboards_json=$(get_dashboard_list)
-
-    if [ $? -ne 0 ]; then
+    if ! dashboards_json=$(get_dashboard_list); then
         return 1
     fi
 

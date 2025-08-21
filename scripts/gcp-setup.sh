@@ -241,7 +241,8 @@ create_initial_resources() {
     if ! gcloud compute addresses describe gridtelemetry-ip --global &>/dev/null; then
         print_status "Creating static IP for ingress..."
         gcloud compute addresses create gridtelemetry-ip --global
-        local static_ip=$(gcloud compute addresses describe gridtelemetry-ip --global --format="value(address)")
+        local static_ip
+        static_ip=$(gcloud compute addresses describe gridtelemetry-ip --global --format="value(address)")
         print_success "Static IP created: $static_ip"
     else
         print_success "Static IP already exists"
@@ -260,7 +261,8 @@ show_summary() {
 
     # Show static IP
     if gcloud compute addresses describe gridtelemetry-ip --global &>/dev/null; then
-        local static_ip=$(gcloud compute addresses describe gridtelemetry-ip --global --format="value(address)")
+        local static_ip
+        static_ip=$(gcloud compute addresses describe gridtelemetry-ip --global --format="value(address)")
         echo "  Static IP: $static_ip"
     fi
 
@@ -278,7 +280,8 @@ show_summary() {
     echo "     ./scripts/deploy.sh deploy"
     echo ""
     echo "  3. Configure DNS to point to the static IP:"
-    local static_ip=$(gcloud compute addresses describe gridtelemetry-ip --global --format="value(address)" 2>/dev/null || echo "NOT_CREATED")
+    local static_ip
+    static_ip=$(gcloud compute addresses describe gridtelemetry-ip --global --format="value(address)" 2>/dev/null || echo "NOT_CREATED")
     echo "     api.gridtelemetry.com  -> $static_ip"
     echo "     grpc.gridtelemetry.com -> $static_ip"
 }

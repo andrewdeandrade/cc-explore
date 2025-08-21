@@ -47,7 +47,8 @@ check_grafana_running() {
 # Function to validate JSON dashboard files
 validate_dashboard_json() {
     local file="$1"
-    local filename="$(basename "$file")"
+    local filename
+    filename="$(basename "$file")"
 
     print_status "Validating $filename..."
 
@@ -76,7 +77,8 @@ sync_dashboards_to_grafana() {
     # Copy all dashboard files from service directory
     for dashboard in "$SERVICE_DASHBOARDS_DIR"/*.json; do
         if [ -f "$dashboard" ]; then
-            local filename="$(basename "$dashboard")"
+            local filename
+            filename="$(basename "$dashboard")"
             local target="$GRAFANA_DASHBOARDS_DIR/gridtelemetry-$filename"
 
             # Validate before copying
@@ -126,8 +128,10 @@ list_dashboards() {
     local count=0
     for dashboard in "$SERVICE_DASHBOARDS_DIR"/*.json; do
         if [ -f "$dashboard" ]; then
-            local filename="$(basename "$dashboard" .json)"
-            local title="$(jq -r '.title' "$dashboard" 2>/dev/null || echo 'Unknown Title')"
+            local filename
+            filename="$(basename "$dashboard" .json)"
+            local title
+            title="$(jq -r '.title' "$dashboard" 2>/dev/null || echo 'Unknown Title')"
             echo "  📊 $filename: $title"
             ((count++))
         fi

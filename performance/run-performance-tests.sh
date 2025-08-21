@@ -126,8 +126,10 @@ get_scenario_config() {
 
     # Use yq to parse YAML if available, otherwise fall back to defaults
     if command -v yq &> /dev/null && [[ -f "$CONFIG_FILE" ]]; then
-        local vus=$(yq eval ".scenarios.${scenario}.vus // 10" "$CONFIG_FILE")
-        local duration=$(yq eval ".scenarios.${scenario}.duration // \"1m\"" "$CONFIG_FILE")
+        local vus
+        vus=$(yq eval ".scenarios.${scenario}.vus // 10" "$CONFIG_FILE")
+        local duration
+        duration=$(yq eval ".scenarios.${scenario}.duration // \"1m\"" "$CONFIG_FILE")
         echo "VUS=${vus} DURATION=${duration}"
     else
         # Fallback defaults
@@ -166,10 +168,12 @@ run_test() {
     print_status "Running $scenario performance test..."
 
     # Get k6 binary
-    local k6_bin=$(get_k6_path)
+    local k6_bin
+    k6_bin=$(get_k6_path)
 
     # Get scenario configuration
-    local scenario_config=$(get_scenario_config "$scenario")
+    local scenario_config
+    scenario_config=$(get_scenario_config "$scenario")
     eval "$scenario_config"
 
     # Override with custom values if provided
@@ -182,10 +186,12 @@ run_test() {
     fi
 
     # Generate unique session ID
-    local session_id="perf_$(date +%Y%m%d_%H%M%S)_${scenario}"
+    local session_id
+    session_id="perf_$(date +%Y%m%d_%H%M%S)_${scenario}"
 
     # Prepare output files
-    local timestamp=$(date +%Y%m%d_%H%M%S)
+    local timestamp
+    timestamp=$(date +%Y%m%d_%H%M%S)
     local result_prefix="$RESULTS_DIR/${timestamp}_${scenario}"
 
     # Environment variables for k6
