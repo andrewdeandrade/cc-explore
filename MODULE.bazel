@@ -68,13 +68,9 @@ use_repo(
     "com_github_securego_gosec_v2",
     "com_github_segmentio_kafka_go",  # REQUIRED: Direct dependency - used in kafka_writer.go
     "com_github_stretchr_testify",
-    "com_google_cloud_go_secretmanager",  # REQUIRED: Google Secret Manager client
     "io_opentelemetry_go_otel",  # REQUIRED: Direct dependency - used in tenancy baggage
-    "org_golang_google_api",  # REQUIRED: Google API client library for Secret Manager
     "org_golang_google_grpc",
     "org_golang_google_protobuf",
-    "org_golang_x_pkgsite",  # REQUIRED: Documentation generation tool
-    "org_golang_x_tools",  # REQUIRED: Go tools including godoc (already present but ensuring it's available)
     "org_uber_go_zap",
 )
 # Note: With proper Bzlmod config and latest rules versions, the circular

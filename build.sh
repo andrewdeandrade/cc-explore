@@ -276,7 +276,8 @@ doctor() {
 
     # Test unit tests
     print_status "Testing unit tests..."
-    if bazel test //... --test_tag_filters=-integration,-e2e --test_timeout=60 --norun_validations >/dev/null 2>&1; then
+    # Use same pattern as test-unit command to avoid Docker image build issues
+    if bazel test //internal/... --test_tag_filters=-integration,-e2e --test_output=errors >/dev/null 2>&1; then
         echo "✅ unit tests: passing"
     else
         echo "❌ unit tests: failing"

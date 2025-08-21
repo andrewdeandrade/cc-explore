@@ -15,6 +15,7 @@ test_suite(
 # Build test to ensure all E2E packages compile correctly
 build_test(
     name = "e2e_build_test",
+    tags = ["e2e"],
     targets = [
         "//e2e/common",
         "//e2e/tests/sensor_lifecycle_grpc:sensor_lifecycle_grpc_test",
