@@ -714,9 +714,13 @@ build_docker() {
 docker_up() {
     print_status "Starting services with Docker Compose..."
 
-    # Ensure we have the latest Bazel-built image
-    print_status "Building latest GridTelemetry service image with Bazel..."
-    build_docker
+    # Check if we need to rebuild the Docker image
+    if ! docker images | grep -q "^gridtelemetry-service.*latest"; then
+        print_status "GridTelemetry service image not found, building with Bazel..."
+        build_docker
+    else
+        print_status "Using existing GridTelemetry service image (use 'docker-build' to force rebuild)"
+    fi
 
     # Generate SSL certificates if they don't exist
     if [[ ! -d "docker/postgres/ssl" ]] || [[ ! -f "docker/postgres/ssl/server-cert.pem" ]]; then

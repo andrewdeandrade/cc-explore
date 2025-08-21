@@ -56,20 +56,50 @@ fi
 # Wait for database to be ready
 wait_for_database() {
     print_status "Waiting for PostgreSQL to be ready..."
-    local max_attempts=30
+    local max_attempts=60  # Increased from 30 to allow more time
     local attempt=1
 
-    while ! PGPASSWORD="$DB_PASSWORD" "$PSQL_CMD" -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -c "SELECT 1;" >/dev/null 2>&1; do
+    # First, wait for PostgreSQL to be accepting connections (use superuser)
+    while ! PGPASSWORD="${POSTGRES_PASSWORD:-}" "$PSQL_CMD" -h "$DB_HOST" -p "$DB_PORT" -U postgres -d "$DB_NAME" -c "SELECT 1;" >/dev/null 2>&1; do
         if [ $attempt -ge $max_attempts ]; then
-            print_error "Database not ready after $max_attempts attempts"
+            print_error "PostgreSQL not accepting connections after $max_attempts attempts"
             return 1
         fi
-        print_status "Attempt $attempt/$max_attempts - waiting for database..."
+        print_status "Attempt $attempt/$max_attempts - waiting for PostgreSQL connectivity..."
         sleep 2
         ((attempt++))
     done
 
-    print_success "Database is ready"
+    print_status "PostgreSQL connected, waiting for initialization to complete..."
+
+    # Now wait for complete schema initialization (tenancy functions, sensors table, and admin user)
+    attempt=1
+    while ! PGPASSWORD="${POSTGRES_PASSWORD:-}" "$PSQL_CMD" -h "$DB_HOST" -p "$DB_PORT" -U postgres -d "$DB_NAME" -c "
+        SELECT 1 FROM information_schema.tables WHERE table_name = 'sensors'
+        AND EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'set_tenancy_context')
+        AND EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'get_current_tenancy')
+        AND EXISTS (SELECT 1 FROM pg_user WHERE usename = '$DB_USER');
+    " >/dev/null 2>&1; do
+        if [ $attempt -ge $max_attempts ]; then
+            print_error "Database initialization not complete after $max_attempts attempts"
+            print_status "Please check PostgreSQL logs: docker logs gridtelemetry-postgres"
+            return 1
+        fi
+        print_status "Attempt $attempt/$max_attempts - waiting for initialization (schema and users)..."
+        sleep 3  # Longer sleep for initialization
+        ((attempt++))
+    done
+
+    # Final verification: can we connect as the admin user?
+    print_status "Verifying admin user access..."
+    if ! PGPASSWORD="$DB_PASSWORD" "$PSQL_CMD" -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -c "SELECT 1;" >/dev/null 2>&1; then
+        print_error "Cannot connect as admin user '$DB_USER' - password may be incorrect"
+        print_status "This usually happens when credentials change but PostgreSQL volume persists"
+        print_status "Solution: ./build.sh docker-down and remove volumes, then retry"
+        return 1
+    fi
+
+    print_success "Database is ready with admin user access"
 }
 
 # Clean existing test data
